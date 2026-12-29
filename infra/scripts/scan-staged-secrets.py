@@ -36,16 +36,16 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Credential / API Key Assignment",
         re.compile(
-            r"""(?i)[A-Za-z0-9_-]*(?:api[_-]?key|api[_-]?secret|client[_-]?secret|access[_-]?token|auth[_-]?token|secret[_-]?key|opensky[_-]?client[_-]?secret|cesium[_-]?ion[_-]?token|password|passwd)\s*[:=]\s*["']?([A-Za-z0-9_\-./+@]{8,})["']?"""
+            r"""(?i)[A-Za-z0-9_-]*(?:api[_-]?key|api[_-]?secret|client[_-]?secret|access[_-]?token|auth[_-]?token|secret[_-]?key|opensky[_-]?client[_-]?secret|cesium[_-]?ion[_-]?token|password|passwd)\s*[:=]\s*(?:["']([A-Za-z0-9_\-./+@]{8,})["']|([A-Za-z0-9_\-./+@]{8,})(?![A-Za-z0-9_\-./+@]*\())"""
         ),
     ),
 )
 
-# Non-secret placeholders and file-path references allowed in assignments.
+# Non-secret placeholders, code identifiers, and file-path references allowed in assignments.
 ALLOWED_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^/run/secrets/[A-Za-z0-9_.-]+$"),
     re.compile(r"^\$\{[A-Za-z0-9_]+(?::-[^}]*)?\}$"),
-    re.compile(r"^(?:changeme|change-me|placeholder|example|replace-me|your-[a-z0-9-]+)$", re.IGNORECASE),
+    re.compile(r"^(?:changeme|change-me|placeholder|example|replace-me|your-[a-z0-9-]+|password|passwd|passwordfile)$", re.IGNORECASE),
     re.compile(r"^<[^>]+>$"),
 )
 
@@ -114,7 +114,8 @@ def scan_staged() -> list[str]:
         added_line = raw_line[1:]
         for rule_name, pattern in SECRET_PATTERNS:
             for match in pattern.finditer(added_line):
-                secret_candidate = match.group(1) if match.lastindex else match.group(0)
+                groups = [g for g in match.groups() if g is not None]
+                secret_candidate = groups[0] if groups else match.group(0)
                 if any(allowed.match(secret_candidate) for allowed in ALLOWED_VALUE_PATTERNS):
                     continue
                 findings.append(

@@ -1,0 +1,54 @@
+# HeliTrack 3D Denmark - Core Backend Configuration (Sub-Task 1.2.1)
+# Standing security rule: bind to localhost (127.0.0.1) only until Feature 3.6.
+# No credentials are stored here (HT-PLT-02); database passwords are read from
+# file-mounted secrets via Spring Boot's configtree loader.
+
+spring:
+  application:
+    name: helitrack-backend
+  threads:
+    virtual:
+      # Enable Java 25 virtual threads for Tomcat request handling and task executors.
+      enabled: true
+  config:
+    # Load file-mounted secrets from /run/secrets (containers) or ../infra/secrets (host dev).
+    import:
+      - "optional:configtree:/run/secrets/"
+      - "optional:configtree:${HELITRACK_SECRETS_DIR:../infra/secrets}/"
+  datasource:
+    url: "jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5432}/${HELITRACK_DB:helitrack}?currentSchema=${HELITRACK_SCHEMA:helitrack},public"
+    username: "${HELITRACK_APP_ROLE:helitrack_app}"
+    password: "${SPRING_DATASOURCE_PASSWORD:${postgres_app_password:${postgres_app_password.secret:}}}"
+    hikari:
+      pool-name: helitrack-hikari
+      # Keep timeouts short so /actuator/health/readiness detects a stopped database promptly
+      # instead of waiting for Hikari's 30-second default.
+      connection-timeout: 3000
+      validation-timeout: 2000
+      # Allow the service to stay alive and recover automatically when PostgreSQL returns.
+      initialization-fail-timeout: -1
+
+server:
+  address: "${BACKEND_BIND_ADDRESS:127.0.0.1}"
+  port: "${BACKEND_PORT:8080}"
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Expose only health and info; never expose env or heapdump.
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        liveness:
+          # Liveness checks only internal JVM/application state; a DB outage must NOT trigger restarts.
+          include: livenessState
+        readiness:
+          # Readiness checks both application state and live PostgreSQL connectivity.
+          include: readinessState,db
+          show-details: always

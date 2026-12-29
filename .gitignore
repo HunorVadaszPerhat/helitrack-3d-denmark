@@ -11,6 +11,9 @@ infra/secrets/*
 *.p12
 *.jks
 
+# Build outputs
+backend/target/
+
 # OS and editor metadata
 .DS_Store
 Thumbs.db
