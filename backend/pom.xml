@@ -102,6 +102,14 @@
       <version>0.26</version>
       <scope>test</scope>
     </dependency>
+
+    <!-- ArchUnit 1.5.1 with native JUnit 6 and Java 25 (classfile v69) support -->
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit6</artifactId>
+      <version>1.5.1</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
