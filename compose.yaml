@@ -1,6 +1,8 @@
-# HeliTrack 3D Denmark - Local Infrastructure Stack (Sub-Task 1.1.1)
-# Runs PostgreSQL 17 with PostGIS 3.7 and a single-node Apache Kafka 4.4.0 broker in KRaft mode.
+# HeliTrack 3D Denmark - Local Infrastructure Stack
+# Runs PostgreSQL 17 with PostGIS 3.7, Apache Kafka 4.4.0 in KRaft mode, and one-shot topic bootstrap.
 # Standing security rule: bind published host ports strictly to 127.0.0.1 until Feature 3.6.
+# Secrets are mounted read-only as files under /run/secrets/ (HT-PLT-02); run
+# `./infra/scripts/init-local-secrets.sh` once on a clean clone before `docker compose up --wait`.
 
 name: helitrack
 
@@ -12,15 +14,24 @@ services:
     platform: linux/amd64
     container_name: helitrack-postgres
     restart: unless-stopped
+    env_file:
+      - path: ./infra/config/${HELITRACK_PROFILE:-local}.env
+        required: true
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
-      # Local-only trust authentication on 127.0.0.1 avoids committing credentials to Git
-      # (HT-PLT-02). Sub-Task 1.1.2 introduces least-privilege roles and Sub-Task 1.1.4
-      # switches passwords to file-mounted secrets.
-      POSTGRES_HOST_AUTH_METHOD: trust
+      # Require SCRAM-SHA-256 authentication on TCP connections; passwords are read from
+      # read-only file mounts under /run/secrets/ so credentials never appear in env vars.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser_password
+      HELITRACK_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
+      HELITRACK_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+    secrets:
+      - postgres_superuser_password
+      - postgres_owner_password
+      - postgres_app_password
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Mount as a single file so the upstream image's 10_postgis.sh remains intact and runs first.
@@ -30,7 +41,7 @@ services:
     healthcheck:
       # Probing TCP on 127.0.0.1 prevents a false-positive healthy state on the temporary
       # Unix socket opened while initdb and the PostGIS/bootstrap scripts are still running.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d helitrack"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d ${HELITRACK_DB:-helitrack}"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -42,7 +53,7 @@ services:
     restart: unless-stopped
     environment:
       # Deterministic KRaft cluster ID for local development (generated via kafka-storage.sh random-uuid).
-      CLUSTER_ID: "k8tgxoHOT0Oj7BrGaOu6gg"
+      CLUSTER_ID: "${KAFKA_CLUSTER_ID:-k8tgxoHOT0Oj7BrGaOu6gg}"
       KAFKA_NODE_ID: 1
       # Combined KRaft mode: one container acts as both broker and quorum controller (no ZooKeeper).
       KAFKA_PROCESS_ROLES: "broker,controller"
@@ -50,7 +61,7 @@ services:
       # Separate listeners for container-to-container traffic (29092), host-side dev processes (9092),
       # and KRaft controller quorum traffic (9093).
       KAFKA_LISTENERS: "INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
-      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-9092}"
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
       KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
@@ -66,7 +77,7 @@ services:
       # Persist KRaft metadata and log segments inside the named volume instead of ephemeral /tmp.
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
     ports:
-      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
     volumes:
       - kafka_data:/var/lib/kafka/data
     networks:
@@ -89,18 +100,24 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+    env_file:
+      - path: ./infra/config/${HELITRACK_PROFILE:-local}.env
+        required: true
     environment:
       KAFKA_BOOTSTRAP_SERVER: "kafka:29092"
-      HELITRACK_RAW_TOPIC: "surveillance.raw"
-      HELITRACK_RAW_PARTITIONS: "6"
-      HELITRACK_RAW_REPLICATION_FACTOR: "1"
-      # 48 hours in ms (EU SPA.HOFO minimum tracking data retention floor).
-      HELITRACK_RAW_RETENTION_MS: "172800000"
     volumes:
       - ./infra/kafka/bootstrap/init-topics.sh:/usr/local/bin/init-topics.sh:ro
     entrypoint: ["/bin/bash", "/usr/local/bin/init-topics.sh"]
     networks:
       - helitrack
+
+secrets:
+  postgres_superuser_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_superuser_password.secret
+  postgres_owner_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_owner_password.secret
+  postgres_app_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_app_password.secret
 
 networks:
   helitrack:

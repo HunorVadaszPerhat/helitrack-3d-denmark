@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# HeliTrack 3D Denmark - Git Pre-Commit Secret Scan Hook (Sub-Task 1.1.4, HT-PLT-02)
+# Activate once per clone with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Always run the repository's zero-dependency staged secret scanner (works offline/air-gapped).
+python3 "${REPO_ROOT}/infra/scripts/scan-staged-secrets.py"
+
+# Additionally run gitleaks when available on the developer workstation or CI runner.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --config "${REPO_ROOT}/.gitleaks.toml"
+fi

@@ -1,0 +1,24 @@
+# HeliTrack 3D Denmark - Gitleaks Configuration (Sub-Task 1.1.4, HT-PLT-02)
+# Used automatically by `.githooks/pre-commit` when `gitleaks` is installed, and in CI (Feature 1.7).
+
+title = "HeliTrack 3D Denmark Secret Scanning Rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "helitrack-generic-api-key"
+description = "Generic API key, token, or client secret assignment"
+regex = '''(?i)[A-Za-z0-9_-]*(?:api[_-]?key|api[_-]?secret|client[_-]?secret|access[_-]?token|auth[_-]?token|opensky[_-]?client[_-]?secret|cesium[_-]?ion[_-]?token)\s*[:=]\s*["']?([A-Za-z0-9_\-./+]{12,})["']?'''
+secretGroup = 1
+
+[allowlist]
+description = "Allow documented template files and deterministic non-secret identifiers"
+paths = [
+  '''^\.env\.example$''',
+  '''^infra/config/[a-z-]+\.env$''',
+]
+regexes = [
+  '''/run/secrets/[a-z0-9_]+''',
+  '''\$\{[A-Z0-9_]+(:-[^}]+)?\}''',
+]
