@@ -80,6 +80,28 @@ services:
       retries: 12
       start_period: 20s
 
+  kafka-init:
+    image: apache/kafka:4.4.0
+    container_name: helitrack-kafka-init
+    # One-shot bootstrap container: runs once after Kafka is healthy, creates initial topics,
+    # verifies keyed partition routing via a smoke-test round-trip, and exits 0.
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: "kafka:29092"
+      HELITRACK_RAW_TOPIC: "surveillance.raw"
+      HELITRACK_RAW_PARTITIONS: "6"
+      HELITRACK_RAW_REPLICATION_FACTOR: "1"
+      # 48 hours in ms (EU SPA.HOFO minimum tracking data retention floor).
+      HELITRACK_RAW_RETENTION_MS: "172800000"
+    volumes:
+      - ./infra/kafka/bootstrap/init-topics.sh:/usr/local/bin/init-topics.sh:ro
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-topics.sh"]
+    networks:
+      - helitrack
+
 networks:
   helitrack:
     name: helitrack-network
