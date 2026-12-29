@@ -27,6 +27,7 @@ public class OpenSkySchedulerConfiguration {
       OpenSkyApiProperties apiProperties,
       OpenSkySchedulerProperties schedulerProperties,
       OpenSkyCreditBudgetStore budgetStore,
+      OpenSkyFeedHealthMonitor feedHealthMonitor,
       MeterRegistry meterRegistry,
       Clock clock) {
     return new OpenSkyCreditBudgetScheduler(
@@ -34,6 +35,7 @@ public class OpenSkySchedulerConfiguration {
         apiProperties.boundingBox(),
         schedulerProperties,
         budgetStore,
+        feedHealthMonitor,
         meterRegistry,
         clock);
   }

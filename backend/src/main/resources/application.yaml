@@ -109,3 +109,14 @@ helitrack:
       default-retry-after: "${OPENSKY_DEFAULT_RETRY_AFTER:PT5M}"
       # Persisted across restarts so crash loops or redeploys cannot exceed the daily quota (HT-ING-01).
       state-file: "${HELITRACK_OPENSKY_BUDGET_FILE:${java.io.tmpdir}/helitrack-opensky-budget.properties}"
+    resilience:
+      # Spring Framework 7.1 built-in RetryTemplate with exponential backoff and jitter (Sub-Task 1.3.5).
+      max-retries: "${OPENSKY_RETRY_MAX_RETRIES:2}"
+      initial-delay: "${OPENSKY_RETRY_INITIAL_DELAY:PT0.25S}"
+      jitter: "${OPENSKY_RETRY_JITTER:PT0.1S}"
+      multiplier: "${OPENSKY_RETRY_MULTIPLIER:2.0}"
+      max-delay: "${OPENSKY_RETRY_MAX_DELAY:PT2S}"
+      retry-timeout: "${OPENSKY_RETRY_TIMEOUT:PT5S}"
+      # Mark feed STALE after 3 consecutive failed polls (HT-ING-02) or 90 seconds without fresh data.
+      stale-failure-threshold: "${OPENSKY_FEED_STALE_FAILURE_THRESHOLD:3}"
+      stale-after: "${OPENSKY_FEED_STALE_AFTER:PT90S}"

@@ -48,6 +48,8 @@ class HeliTrackApplicationTests {
 
   @Autowired private ToggleableDataSource dataSource;
 
+  @Autowired private dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor feedHealthMonitor;
+
   @AfterEach
   void restoreHealthyDatabase() {
     dataSource.setHealthy(true);
@@ -102,6 +104,48 @@ class HeliTrackApplicationTests {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"))
         .andExpect(jsonPath("$.components.db.status").value("UP"));
+  }
+
+  @Test
+  void feedStaleStatusIsVisibleToOperatorsWhileServiceProbesStayUp() throws Exception {
+    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    java.time.Instant now = java.time.Instant.now();
+
+    // Record 3 consecutive failed polls (HT-ING-02) -> feed becomes STALE.
+    feedHealthMonitor.recordFailure(now, "Simulated connection cut #1");
+    feedHealthMonitor.recordFailure(now.plusSeconds(30), "Simulated connection cut #2");
+    feedHealthMonitor.recordFailure(now.plusSeconds(60), "Simulated connection cut #3");
+
+    // Operator REST endpoint and Actuator health visibly report STALE.
+    mockMvc
+        .perform(get("/api/v1/feeds/status"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].feedId").value("opensky-live"))
+        .andExpect(jsonPath("$[0].state").value("STALE"))
+        .andExpect(jsonPath("$[0].consecutiveFailures").value(3));
+
+    mockMvc
+        .perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.openskyFeed.status").value("STALE"));
+
+    // Service liveness and readiness stay 200 UP so the backend keeps running.
+    mockMvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+    mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+
+    // Recording a successful poll recovers operator status to HEALTHY / UP automatically.
+    feedHealthMonitor.recordSuccess(now.plusSeconds(90));
+
+    mockMvc
+        .perform(get("/api/v1/feeds/status"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].state").value("HEALTHY"))
+        .andExpect(jsonPath("$[0].consecutiveFailures").value(0));
+
+    mockMvc
+        .perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.openskyFeed.status").value("UP"));
   }
 
   @TestConfiguration

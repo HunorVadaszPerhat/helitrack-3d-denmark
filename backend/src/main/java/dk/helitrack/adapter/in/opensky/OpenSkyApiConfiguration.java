@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-/** Spring wiring for the OpenSky Network {@code /states/all} state-vector client (1.3.2). */
+/** Spring wiring for the OpenSky Network {@code /states/all} client, retry policy, and feed health (1.3.2 & 1.3.5). */
 @Configuration
-@EnableConfigurationProperties(OpenSkyApiProperties.class)
+@EnableConfigurationProperties({OpenSkyApiProperties.class, OpenSkyResilienceProperties.class})
 public class OpenSkyApiConfiguration {
 
   @Bean
@@ -24,11 +24,33 @@ public class OpenSkyApiConfiguration {
   }
 
   @Bean
+  OpenSkyFeedHealthMonitor openSkyFeedHealthMonitor(
+      OpenSkyApiProperties apiProperties,
+      OpenSkyResilienceProperties resilienceProperties,
+      MeterRegistry meterRegistry,
+      Clock clock) {
+    return new OpenSkyFeedHealthMonitor(
+        apiProperties.sourceId(),
+        resilienceProperties.staleFailureThreshold(),
+        resilienceProperties.staleAfter(),
+        meterRegistry,
+        clock);
+  }
+
+  @Bean("openskyFeed")
+  OpenSkyFeedHealthIndicator openSkyFeedHealthIndicator(
+      OpenSkyFeedHealthMonitor feedHealthMonitor) {
+    return new OpenSkyFeedHealthIndicator(feedHealthMonitor);
+  }
+
+  @Bean
   OpenSkyStateClient openSkyStateClient(
       RestClient.Builder restClientBuilder,
       OpenSkyTokenProvider tokenProvider,
       OpenSkyStateVectorMapper mapper,
       OpenSkyApiProperties properties,
+      OpenSkyResilienceProperties resilienceProperties,
+      MeterRegistry meterRegistry,
       Clock clock) {
     HttpClient httpClient =
         HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
@@ -36,7 +58,8 @@ public class OpenSkyApiConfiguration {
     requestFactory.setReadTimeout(properties.readTimeout());
 
     RestClient restClient = restClientBuilder.requestFactory(requestFactory).build();
-    return new RestClientOpenSkyStateClient(
-        restClient, tokenProvider, mapper, properties, clock);
+    OpenSkyStateClient rawClient =
+        new RestClientOpenSkyStateClient(restClient, tokenProvider, mapper, properties, clock);
+    return new RetryingOpenSkyStateClient(rawClient, resilienceProperties, meterRegistry);
   }
 }

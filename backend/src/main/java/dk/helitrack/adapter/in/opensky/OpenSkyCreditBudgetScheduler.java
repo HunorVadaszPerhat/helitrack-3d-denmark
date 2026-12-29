@@ -40,6 +40,7 @@ public class OpenSkyCreditBudgetScheduler {
   private final GeoBoundingBox boundingBox;
   private final OpenSkySchedulerProperties properties;
   private final OpenSkyCreditBudgetStore budgetStore;
+  private final OpenSkyFeedHealthMonitor feedHealthMonitor;
   private final Clock clock;
   private final int costPerPoll;
   private final int maxUsableCredits;
@@ -58,10 +59,22 @@ public class OpenSkyCreditBudgetScheduler {
       OpenSkyCreditBudgetStore budgetStore,
       MeterRegistry meterRegistry,
       Clock clock) {
+    this(stateClient, boundingBox, properties, budgetStore, null, meterRegistry, clock);
+  }
+
+  public OpenSkyCreditBudgetScheduler(
+      OpenSkyStateClient stateClient,
+      GeoBoundingBox boundingBox,
+      OpenSkySchedulerProperties properties,
+      OpenSkyCreditBudgetStore budgetStore,
+      OpenSkyFeedHealthMonitor feedHealthMonitor,
+      MeterRegistry meterRegistry,
+      Clock clock) {
     this.stateClient = Objects.requireNonNull(stateClient, "stateClient must not be null");
     this.boundingBox = Objects.requireNonNull(boundingBox, "boundingBox must not be null");
     this.properties = Objects.requireNonNull(properties, "properties must not be null");
     this.budgetStore = Objects.requireNonNull(budgetStore, "budgetStore must not be null");
+    this.feedHealthMonitor = feedHealthMonitor;
     Objects.requireNonNull(meterRegistry, "meterRegistry must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
 
@@ -189,6 +202,9 @@ public class OpenSkyCreditBudgetScheduler {
                 null,
                 nextInterval);
         budgetStore.save(state);
+        if (feedHealthMonitor != null) {
+          feedHealthMonitor.recordSuccess(completedAt);
+        }
 
         return recordOutcome(
             ScheduledPollOutcome.Status.EXECUTED, Optional.of(pollResult), nextEligible);
@@ -211,6 +227,9 @@ public class OpenSkyCreditBudgetScheduler {
                 pausedUntil,
                 state.currentInterval());
         budgetStore.save(state);
+        if (feedHealthMonitor != null) {
+          feedHealthMonitor.recordFailure(failedAt, ex.getMessage());
+        }
 
         log.warn(
             "OpenSky returned HTTP 429 Too Many Requests; pausing polling for {}s until {}",
@@ -232,6 +251,9 @@ public class OpenSkyCreditBudgetScheduler {
                 null,
                 state.currentInterval());
         budgetStore.save(state);
+        if (feedHealthMonitor != null) {
+          feedHealthMonitor.recordFailure(failedAt, ex.getMessage());
+        }
 
         log.warn("OpenSky poll failed ({}); next attempt at {}", ex.getMessage(), nextEligible);
         return recordOutcome(ScheduledPollOutcome.Status.FAILED, Optional.empty(), nextEligible);
