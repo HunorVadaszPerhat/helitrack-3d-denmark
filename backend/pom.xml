@@ -58,6 +58,14 @@
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
       <scope>test</scope>
     </dependency>
+
+    <!-- Property-based testing library (Apache 2.0, integrates directly with JUnit 6 @Test) -->
+    <dependency>
+      <groupId>org.quicktheories</groupId>
+      <artifactId>quicktheories</artifactId>
+      <version>0.26</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
