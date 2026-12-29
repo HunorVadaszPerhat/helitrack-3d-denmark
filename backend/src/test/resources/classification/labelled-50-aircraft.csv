@@ -1,0 +1,54 @@
+# HeliTrack 3D Denmark - 50 Labelled Aircraft Benchmark Dataset (Sub-Task 1.3.4)
+# Synthetic ICAO24 hex addresses and realistic OpenSky emitter category / type combinations.
+# Format: sample_id,icao24,emitter_category,icao_type,expected_class,notes
+sample_id,icao24,emitter_category,icao_type,expected_class,notes
+H01,458001,8,AW39,HELICOPTER,Offshore shuttle AW139 with category 8 and type match
+H02,458002,8,S92,HELICOPTER,Offshore S-92A with category 8 and type match
+H03,458003,8,EH10,HELICOPTER,SAR AW101 Merlin with category 8 and type match
+H04,458004,8,EC35,HELICOPTER,HEMS H135 with category 8 and type match
+H05,458005,8,EC45,HELICOPTER,Wind farm hoist H145 with category 8 and type match
+H06,458006,8,H160,HELICOPTER,Airbus H160 with category 8 and type match
+H07,458007,8,EC75,HELICOPTER,Airbus H175 with category 8 and type match
+H08,458008,8,H60,HELICOPTER,Maritime MH-60R with category 8 and type match
+H09,458009,,R44,HELICOPTER,Robinson R44 with null category rescued by type table
+H10,458010,0,B06,HELICOPTER,Bell 206 with category 0 rescued by type table
+H11,458011,1,AS50,HELICOPTER,Airbus H125 with category 1 rescued by type table
+H12,458012,,A169,HELICOPTER,Leonardo AW169 with null category rescued by type table
+H13,458013,0,BK17,HELICOPTER,BK117 with category 0 rescued by type table
+H14,458014,1,EC20,HELICOPTER,Airbus H120 with category 1 rescued by type table
+H15,458015,2,AW39,HELICOPTER,AW139 misconfigured as Light(2) overridden by type table
+H16,458016,2,R66,HELICOPTER,Robinson R66 misconfigured as Light(2) overridden by type table
+H17,458017,8,,HELICOPTER,Unregistered helicopter caught via OpenSky category 8
+H18,458018,8,,HELICOPTER,Visiting foreign helicopter caught via OpenSky category 8
+H19,458019,8,XHEL,HELICOPTER,Unindexed custom rotorcraft caught via OpenSky category 8
+H20,458020,0,,HELICOPTER,Hard real-world FN: unregistered helicopter broadcasting category 0 (honestly stays UNKNOWN)
+N01,458021,4,A320,NON_HELICOPTER,Commercial A320 with category 4 and type match
+N02,458022,4,B738,NON_HELICOPTER,Commercial B738 with category 4 and type match
+N03,458023,3,AT76,NON_HELICOPTER,Regional ATR 72 with category 3 and type match
+N04,458024,3,DH8D,NON_HELICOPTER,Regional Dash 8 with category 3 and type match
+N05,458025,4,CRJ9,NON_HELICOPTER,Regional CRJ-900 with category 4 and type match
+N06,458026,2,C172,NON_HELICOPTER,GA Cessna 172 with category 2 and type match
+N07,458027,2,PA28,NON_HELICOPTER,GA Piper PA-28 with category 2 and type match
+N08,458028,2,SR22,NON_HELICOPTER,GA Cirrus SR22 with category 2 and type match
+N09,458029,2,PC12,NON_HELICOPTER,Pilatus PC-12 with category 2 and type match
+N10,458030,3,B350,NON_HELICOPTER,King Air 350 with category 3 and type match
+N11,458031,,A20N,NON_HELICOPTER,A320neo with null category resolved by type table
+N12,458032,0,B789,NON_HELICOPTER,B787-9 with category 0 resolved by type table
+N13,458033,1,DA40,NON_HELICOPTER,Diamond DA40 with category 1 resolved by type table
+N14,458034,0,F35,NON_HELICOPTER,F-35A with category 0 resolved by type table
+N15,458035,,C130,NON_HELICOPTER,C-130J with null category resolved by type table
+N16,458036,8,C172,NON_HELICOPTER,Cessna 172 erroneously broadcasting category 8 overridden by type table
+N17,458037,8,DA42,NON_HELICOPTER,Diamond DA42 erroneously broadcasting category 8 overridden by type table
+N18,458038,4,,NON_HELICOPTER,Unregistered large airliner classified via category 4
+N19,458039,9,,NON_HELICOPTER,Sailplane classified via category 9 (Glider)
+N20,458040,14,,NON_HELICOPTER,Drone classified via category 14 (UAV)
+N21,458041,17,,NON_HELICOPTER,Airfield vehicle classified via category 17 (Service Vehicle)
+N22,458042,8,,NON_HELICOPTER,Hard real-world FP: unregistered fixed-wing erroneously broadcasting category 8
+U01,458043,,,UNKNOWN,Null category and no type designator must stay UNKNOWN
+U02,458044,0,,UNKNOWN,Category 0 (No info) and no type must stay UNKNOWN
+U03,458045,1,,UNKNOWN,Category 1 (No emitter info) and no type must stay UNKNOWN
+U04,458046,13,,UNKNOWN,Category 13 (Reserved) and no type must stay UNKNOWN
+U05,458047,,ZZZZ,UNKNOWN,Null category and unknown ICAO code ZZZZ must stay UNKNOWN
+U06,458048,0,ULAC,UNKNOWN,Category 0 and unindexed ultralight code must stay UNKNOWN
+U07,458049,1,EXPT,UNKNOWN,Category 1 and unindexed experimental code must stay UNKNOWN
+U08,458050,13,UNKN,UNKNOWN,Category 13 and unindexed type code must stay UNKNOWN
