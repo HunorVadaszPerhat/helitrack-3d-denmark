@@ -83,3 +83,16 @@ helitrack:
       refresh-margin: "${OPENSKY_OAUTH_REFRESH_MARGIN:PT2M}"
       connect-timeout: "${OPENSKY_OAUTH_CONNECT_TIMEOUT:PT5S}"
       read-timeout: "${OPENSKY_OAUTH_READ_TIMEOUT:PT10S}"
+    api:
+      # OpenSky Network REST API base URL for /states/all live surveillance polling (Sub-Task 1.3.2).
+      base-url: "${OPENSKY_API_BASE_URL:https://opensky-network.org/api}"
+      source-id: "${OPENSKY_SOURCE_ID:opensky-live}"
+      # Request extended=1 to receive ADS-B emitter category (index 17, 8 = Rotorcraft) at no extra credit cost.
+      extended: "${OPENSKY_API_EXTENDED:true}"
+      # Danish bounding box: 3.3 deg lat x 7.5 deg lon = 24.75 sq deg (1 credit per poll).
+      min-lat: "${HELITRACK_BBOX_MIN_LAT:54.5}"
+      max-lat: "${HELITRACK_BBOX_MAX_LAT:57.8}"
+      min-lon: "${HELITRACK_BBOX_MIN_LON:7.8}"
+      max-lon: "${HELITRACK_BBOX_MAX_LON:15.3}"
+      connect-timeout: "${OPENSKY_API_CONNECT_TIMEOUT:PT5S}"
+      read-timeout: "${OPENSKY_API_READ_TIMEOUT:PT10S}"
