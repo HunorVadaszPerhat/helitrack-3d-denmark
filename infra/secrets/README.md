@@ -16,3 +16,9 @@ This creates three random local-only password files (never overwriting existing 
 - `postgres_superuser_password.secret`
 - `postgres_owner_password.secret`
 - `postgres_app_password.secret`
+
+## Optional Live Surveillance Secret (Feature 1.3)
+
+Live OpenSky Network polling is disabled by default (`HELITRACK_TRAFFIC_SOURCE=simulator`). When you enable live polling with your own OpenSky OAuth2 client:
+- Set `OPENSKY_CLIENT_ID` in your local `.env` (non-secret).
+- Save your OAuth2 client secret in `infra/secrets/opensky_client_secret.secret` (gitignored and loaded automatically via Spring Boot `configtree`). Never place it in `.env`, `application.yaml`, or Git.

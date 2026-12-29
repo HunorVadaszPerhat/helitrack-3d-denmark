@@ -36,7 +36,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Credential / API Key Assignment",
         re.compile(
-            r"""(?i)[A-Za-z0-9_-]*(?:api[_-]?key|api[_-]?secret|client[_-]?secret|access[_-]?token|auth[_-]?token|secret[_-]?key|opensky[_-]?client[_-]?secret|cesium[_-]?ion[_-]?token|password|passwd)\s*[:=]\s*(?:["']([A-Za-z0-9_\-./+@]{8,})["']|([A-Za-z0-9_\-./+@]{8,})(?![A-Za-z0-9_\-./+@]*\())"""
+            r"""(?i)([A-Za-z0-9_-]*(?:api[_-]?key|api[_-]?secret|client[_-]?secret|access[_-]?token|auth[_-]?token|secret[_-]?key|opensky[_-]?client[_-]?secret|cesium[_-]?ion[_-]?token|password|passwd))\s*[:=]\s*(?:["']([A-Za-z0-9_\-./+@]{8,})["']|([A-Za-z0-9_\-./+@]{8,})(?![A-Za-z0-9_\-./+@]*\())"""
         ),
     ),
 )
@@ -114,8 +114,15 @@ def scan_staged() -> list[str]:
         added_line = raw_line[1:]
         for rule_name, pattern in SECRET_PATTERNS:
             for match in pattern.finditer(added_line):
-                groups = [g for g in match.groups() if g is not None]
-                secret_candidate = groups[0] if groups else match.group(0)
+                if rule_name == "Credential / API Key Assignment":
+                    lhs_name, quoted_val, unquoted_val = match.groups()
+                    if unquoted_val is not None and unquoted_val.lower() == lhs_name.lower():
+                        # Ignore self-referential code assignments such as `clientSecret = clientSecret != null ? ...`
+                        continue
+                    secret_candidate = quoted_val if quoted_val is not None else unquoted_val
+                else:
+                    groups = [g for g in match.groups() if g is not None]
+                    secret_candidate = groups[0] if groups else match.group(0)
                 if any(allowed.match(secret_candidate) for allowed in ALLOWED_VALUE_PATTERNS):
                     continue
                 findings.append(

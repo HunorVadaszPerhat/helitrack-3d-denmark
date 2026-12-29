@@ -55,8 +55,8 @@ management:
   endpoints:
     web:
       exposure:
-        # Expose only health and info; never expose env or heapdump.
-        include: health,info
+        # Expose only health, info, and metrics on localhost; never expose env or heapdump.
+        include: health,info,metrics
   endpoint:
     health:
       probes:
@@ -70,3 +70,16 @@ management:
           # Readiness checks both application state and live PostgreSQL connectivity.
           include: readinessState,db
           show-details: always
+
+helitrack:
+  opensky:
+    oauth:
+      # OpenSky Network OIDC token endpoint (OAuth2 client credentials flow, 30-minute access tokens).
+      token-uri: "${OPENSKY_OAUTH_TOKEN_URI:https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token}"
+      client-id: "${OPENSKY_CLIENT_ID:}"
+      # Read client secret from file-mounted secret (/run/secrets/opensky_client_secret or ../infra/secrets/opensky_client_secret.secret).
+      client-secret: "${OPENSKY_CLIENT_SECRET:${opensky_client_secret:${opensky_client_secret.secret:}}}"
+      # Proactively refresh 2 minutes before the 30-minute token expiry to prevent 401s on live polls.
+      refresh-margin: "${OPENSKY_OAUTH_REFRESH_MARGIN:PT2M}"
+      connect-timeout: "${OPENSKY_OAUTH_CONNECT_TIMEOUT:PT5S}"
+      read-timeout: "${OPENSKY_OAUTH_READ_TIMEOUT:PT10S}"
