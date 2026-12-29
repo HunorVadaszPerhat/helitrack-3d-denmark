@@ -23,12 +23,14 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Mount as a single file so the upstream image's 10_postgis.sh remains intact and runs first.
+      - ./infra/postgres/init/20-bootstrap-helitrack.sh:/docker-entrypoint-initdb.d/20-bootstrap-helitrack.sh:ro
     networks:
       - helitrack
     healthcheck:
       # Probing TCP on 127.0.0.1 prevents a false-positive healthy state on the temporary
-      # Unix socket opened while initdb and the PostGIS bootstrap scripts are still running.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      # Unix socket opened while initdb and the PostGIS/bootstrap scripts are still running.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d helitrack"]
       interval: 5s
       timeout: 5s
       retries: 12
