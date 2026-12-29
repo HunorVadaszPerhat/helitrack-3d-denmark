@@ -1,4 +1,4 @@
-# HeliTrack 3D Denmark - Core Backend Configuration (Sub-Task 1.2.1)
+# HeliTrack 3D Denmark - Core Backend Configuration
 # Standing security rule: bind to localhost (127.0.0.1) only until Feature 3.6.
 # No credentials are stored here (HT-PLT-02); database passwords are read from
 # file-mounted secrets via Spring Boot's configtree loader.
@@ -16,6 +16,7 @@ spring:
       - "optional:configtree:/run/secrets/"
       - "optional:configtree:${HELITRACK_SECRETS_DIR:../infra/secrets}/"
   datasource:
+    # Application runtime connects with the DML-only role (cannot DROP tables or CREATE extensions).
     url: "jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5432}/${HELITRACK_DB:helitrack}?currentSchema=${HELITRACK_SCHEMA:helitrack},public"
     username: "${HELITRACK_APP_ROLE:helitrack_app}"
     password: "${SPRING_DATASOURCE_PASSWORD:${postgres_app_password:${postgres_app_password.secret:}}}"
@@ -27,6 +28,23 @@ spring:
       validation-timeout: 2000
       # Allow the service to stay alive and recover automatically when PostgreSQL returns.
       initialization-fail-timeout: -1
+  flyway:
+    # Flyway connects with the separate schema-owner role so DDL never requires granting DDL to helitrack_app.
+    enabled: true
+    schemas:
+      - "${HELITRACK_SCHEMA:helitrack}"
+    default-schema: "${HELITRACK_SCHEMA:helitrack}"
+    create-schemas: false
+    user: "${HELITRACK_OWNER_ROLE:helitrack_owner}"
+    password: "${SPRING_FLYWAY_PASSWORD:${postgres_owner_password:${postgres_owner_password.secret:}}}"
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema changes are owned strictly by Flyway migrations; Hibernate only validates mappings.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: "${HELITRACK_SCHEMA:helitrack}"
 
 server:
   address: "${BACKEND_BIND_ADDRESS:127.0.0.1}"

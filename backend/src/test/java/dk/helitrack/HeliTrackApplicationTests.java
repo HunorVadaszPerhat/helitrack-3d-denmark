@@ -35,7 +35,10 @@ import org.springframework.web.context.WebApplicationContext;
 @SpringBootTest(
     properties = {
       "spring.main.allow-bean-definition-overriding=true",
-      "spring.config.import="
+      "spring.config.import=",
+      "spring.flyway.enabled=false",
+      "spring.jpa.hibernate.ddl-auto=none",
+      "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect"
     })
 class HeliTrackApplicationTests {
 
