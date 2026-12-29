@@ -1,0 +1,12 @@
+# Local environment and secret files (managed in 1.1.4; never commit secrets - HT-PLT-02)
+.env
+.env.local
+*.secret
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

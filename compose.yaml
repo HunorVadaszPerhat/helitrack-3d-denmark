@@ -1,0 +1,90 @@
+# HeliTrack 3D Denmark - Local Infrastructure Stack (Sub-Task 1.1.1)
+# Runs PostgreSQL 17 with PostGIS 3.7 and a single-node Apache Kafka 4.4.0 broker in KRaft mode.
+# Standing security rule: bind published host ports strictly to 127.0.0.1 until Feature 3.6.
+
+name: helitrack
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.7
+    # postgis/postgis:17-3.7 publishes linux/amd64 manifests only; declaring the platform
+    # ensures Docker on ARM hosts transparently runs the amd64 image under emulation.
+    platform: linux/amd64
+    container_name: helitrack-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      # Local-only trust authentication on 127.0.0.1 avoids committing credentials to Git
+      # (HT-PLT-02). Sub-Task 1.1.2 introduces least-privilege roles and Sub-Task 1.1.4
+      # switches passwords to file-mounted secrets.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - helitrack
+    healthcheck:
+      # Probing TCP on 127.0.0.1 prevents a false-positive healthy state on the temporary
+      # Unix socket opened while initdb and the PostGIS bootstrap scripts are still running.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: helitrack-kafka
+    restart: unless-stopped
+    environment:
+      # Deterministic KRaft cluster ID for local development (generated via kafka-storage.sh random-uuid).
+      CLUSTER_ID: "k8tgxoHOT0Oj7BrGaOu6gg"
+      KAFKA_NODE_ID: 1
+      # Combined KRaft mode: one container acts as both broker and quorum controller (no ZooKeeper).
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      # Separate listeners for container-to-container traffic (29092), host-side dev processes (9092),
+      # and KRaft controller quorum traffic (9093).
+      KAFKA_LISTENERS: "INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      # Single-broker replication settings so Kafka's internal state topics do not stall.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Disable implicit topic creation so every topic has explicit partitions and retention (1.1.3 / 2.1.1).
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Persist KRaft metadata and log segments inside the named volume instead of ephemeral /tmp.
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - helitrack
+    healthcheck:
+      # Confirms KRaft quorum election and broker registration have finished and the broker
+      # responds to Kafka wire-protocol requests.
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+networks:
+  helitrack:
+    name: helitrack-network
+    driver: bridge
+
+volumes:
+  postgres_data:
+    name: helitrack-postgres-data
+  kafka_data:
+    name: helitrack-kafka-data
