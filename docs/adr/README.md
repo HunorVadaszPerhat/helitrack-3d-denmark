@@ -1,0 +1,25 @@
+# Architecture Decision Records (ADRs)
+
+This directory holds the permanent Architecture Decision Records for **HeliTrack 3D Denmark**.
+
+Every technology or structural decision that is costly to reverse receives a numbered ADR (`NNNN-short-title.md`) that explicitly documents the context, the chosen design, the **rejected options** and why they were not selected, and the operational consequences (`HT-PLT-03`).
+
+Version upgrades to baseline components happen in one planned step per phase gate (`G1`, `G2`, `G3`), each recorded as a new ADR that supersedes the earlier one.
+
+## Decision Log
+
+| ID | Title | Status | Date | Feature | Linked Requirement |
+| --- | --- | --- | --- | --- | --- |
+| [ADR-0001](0001-monorepo-repository-shape.md) | Monorepo repository shape and modular monolith backend | Accepted | 2026-12-29 | 1.1 | `HT-PLT-01`, `HT-PLT-03` |
+| [ADR-0002](0002-event-platform-apache-kafka-4-4.md) | Apache Kafka 4.4.0 (KRaft mode) as the event backbone | Accepted | 2026-12-29 | 1.1 | `HT-PLT-01`, `HT-PLT-03` |
+| [ADR-0003](0003-spatial-database-postgresql-17-postgis-3-7.md) | PostgreSQL 17 with PostGIS 3.7 and least-privilege role separation | Accepted | 2026-12-29 | 1.1 | `HT-PLT-01`, `HT-PLT-02`, `HT-PLT-03` |
+| [ADR-0004](0004-frontend-typescript-7-1.md) | TypeScript 7.1.2 with `oxlint` and `orval` for the operator frontend | Accepted | 2026-12-29 | 1.1 | `HT-PLT-03` |
+
+## Standard Structure
+
+Every ADR in this repository uses the same five sections:
+1. **Context** — The aviation, operational, and engineering constraints driving the choice.
+2. **Decision** — What we chose and its exact pinned version or boundary.
+3. **Rejected Options** — Every realistic alternative weighed and the concrete reason it was rejected (`HT-PLT-03`).
+4. **Consequences** — Positive effects, trade-offs, and mitigations we accept.
+5. **Traceability** — Feature IDs, requirements (`HT-*`), and follow-up milestones.
