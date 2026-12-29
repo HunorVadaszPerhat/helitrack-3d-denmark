@@ -1,0 +1,62 @@
+{
+  "scenarioId": "horns-rev-hoist",
+  "name": "Horns Rev Wind Farm Hoist",
+  "description": "Simulated H145 offshore technician hoist from Esbjerg (EKEB) to Horns Rev offshore wind farm, hovering over Turbine A and Turbine B in crosswind.",
+  "offshore": true,
+  "wind": {
+    "fromDirectionTrueDeg": 280.0,
+    "speedKnots": 22.0
+  },
+  "flights": [
+    {
+      "icao24": "458805",
+      "callsign": "SIMWND1",
+      "squawk": "4321",
+      "profile": "H145_HOIST",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.5259,
+        "longitude": 8.5534
+      },
+      "initialAltitudeFeet": 100.0,
+      "initialHeadingDegrees": 265.0,
+      "initialAirspeedKnots": 40.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "Blavand Coast Transit",
+          "latitude": 55.5100,
+          "longitude": 8.1500,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 115.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Horns Rev Turbine A Hoist",
+          "latitude": 55.4850,
+          "longitude": 7.9050,
+          "altitudeFeet": 350.0,
+          "airspeedKnots": 70.0,
+          "hoverSeconds": 240
+        },
+        {
+          "name": "Horns Rev Turbine B Hoist",
+          "latitude": 55.4920,
+          "longitude": 7.8900,
+          "altitudeFeet": 350.0,
+          "airspeedKnots": 60.0,
+          "hoverSeconds": 180
+        },
+        {
+          "name": "Esbjerg Return Transit",
+          "latitude": 55.5259,
+          "longitude": 8.5534,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 120.0,
+          "hoverSeconds": 60
+        }
+      ]
+    }
+  ]
+}

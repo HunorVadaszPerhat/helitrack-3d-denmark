@@ -1,0 +1,70 @@
+{
+  "scenarioId": "roskilde-circuits",
+  "name": "Roskilde Training Circuits (EKRK)",
+  "description": "Robinson R44 training helicopter flying repeated left-hand circuits around Roskilde Airport (EKRK) with low approach hover checks.",
+  "offshore": false,
+  "wind": {
+    "fromDirectionTrueDeg": 240.0,
+    "speedKnots": 10.0
+  },
+  "flights": [
+    {
+      "icao24": "458801",
+      "callsign": "SIMR44A",
+      "squawk": "7000",
+      "profile": "R44_TRAINING",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.5856,
+        "longitude": 12.1314
+      },
+      "initialAltitudeFeet": 150.0,
+      "initialHeadingDegrees": 210.0,
+      "initialAirspeedKnots": 40.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "EKRK Upwind",
+          "latitude": 55.5660,
+          "longitude": 12.1050,
+          "altitudeFeet": 800.0,
+          "airspeedKnots": 80.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "EKRK Crosswind",
+          "latitude": 55.5600,
+          "longitude": 12.1450,
+          "altitudeFeet": 800.0,
+          "airspeedKnots": 85.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "EKRK Downwind",
+          "latitude": 55.5950,
+          "longitude": 12.1700,
+          "altitudeFeet": 800.0,
+          "airspeedKnots": 85.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "EKRK Base",
+          "latitude": 55.6030,
+          "longitude": 12.1380,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 65.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "EKRK Helipad Approach Hover",
+          "latitude": 55.5856,
+          "longitude": 12.1314,
+          "altitudeFeet": 150.0,
+          "airspeedKnots": 45.0,
+          "hoverSeconds": 20
+        }
+      ]
+    }
+  ]
+}

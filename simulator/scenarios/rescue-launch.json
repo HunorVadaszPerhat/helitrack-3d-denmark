@@ -1,0 +1,70 @@
+{
+  "scenarioId": "rescue-launch",
+  "name": "Skagerrak Rescue Launch (EKYT)",
+  "description": "Simulated AW101 search-and-rescue launch from Aalborg (EKYT) out over the Skagerrak with low-altitude box search and hover winch recovery.",
+  "offshore": true,
+  "wind": {
+    "fromDirectionTrueDeg": 300.0,
+    "speedKnots": 24.0
+  },
+  "flights": [
+    {
+      "icao24": "458806",
+      "callsign": "SIMSAR1",
+      "squawk": "4331",
+      "profile": "AW101_SAR",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 57.0928,
+        "longitude": 9.8492
+      },
+      "initialAltitudeFeet": 100.0,
+      "initialHeadingDegrees": 325.0,
+      "initialAirspeedKnots": 40.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "Skagerrak Coast Departure",
+          "latitude": 57.2800,
+          "longitude": 9.5500,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 140.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Search Datum Entry",
+          "latitude": 57.4500,
+          "longitude": 9.2500,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Search Leg West",
+          "latitude": 57.4800,
+          "longitude": 9.1500,
+          "altitudeFeet": 400.0,
+          "airspeedKnots": 90.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Winch Hover Recovery",
+          "latitude": 57.5000,
+          "longitude": 9.2100,
+          "altitudeFeet": 150.0,
+          "airspeedKnots": 65.0,
+          "hoverSeconds": 180
+        },
+        {
+          "name": "Aalborg Return Transit",
+          "latitude": 57.0928,
+          "longitude": 9.8492,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 140.0,
+          "hoverSeconds": 60
+        }
+      ]
+    }
+  ]
+}

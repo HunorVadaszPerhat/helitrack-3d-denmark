@@ -77,6 +77,29 @@ public final class Wgs84Geodesy {
     return distanceMetres(a, b) / METRES_PER_NAUTICAL_MILE;
   }
 
+  /**
+   * Computes true bearing in degrees {@code [0.0, 360.0)} from {@code from} toward {@code to} using
+   * local WGS-84 ellipsoidal tangent displacements.
+   */
+  public static double bearingDegrees(Wgs84Position from, Wgs84Position to) {
+    Objects.requireNonNull(from, "from must not be null");
+    Objects.requireNonNull(to, "to must not be null");
+
+    double lat1 = Math.toRadians(from.latitudeDegrees());
+    double lat2 = Math.toRadians(to.latitudeDegrees());
+    double midLat = 0.5 * (lat1 + lat2);
+
+    double north = (lat2 - lat1) * meridionalRadius(midLat);
+    double east =
+        Math.toRadians(shortestLongitudeDelta(from.longitudeDegrees(), to.longitudeDegrees()))
+            * primeVerticalRadius(midLat)
+            * Math.cos(midLat);
+    if (north == 0.0 && east == 0.0) {
+      return 0.0;
+    }
+    return normalizeDegrees360(Math.toDegrees(Math.atan2(east, north)));
+  }
+
   /** Normalizes any angle in degrees into the canonical half-open interval {@code [0.0, 360.0)}. */
   public static double normalizeDegrees360(double degrees) {
     double normalized = degrees % 360.0;

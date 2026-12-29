@@ -1,0 +1,62 @@
+{
+  "scenarioId": "air-ambulance-call",
+  "name": "Air Ambulance Dispatch (Billund to Fyn)",
+  "description": "Simulated H145 air ambulance responding from Billund (EKBI) to a rural landing site on Fyn, hovering/loading on scene, and departing to hospital pad.",
+  "offshore": false,
+  "wind": {
+    "fromDirectionTrueDeg": 210.0,
+    "speedKnots": 14.0
+  },
+  "flights": [
+    {
+      "icao24": "458802",
+      "callsign": "SIMMED1",
+      "squawk": "4301",
+      "profile": "H145_HOIST",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.7403,
+        "longitude": 9.1518
+      },
+      "initialAltitudeFeet": 250.0,
+      "initialHeadingDegrees": 115.0,
+      "initialAirspeedKnots": 0.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "EKBI Departure Climb",
+          "latitude": 55.7100,
+          "longitude": 9.3200,
+          "altitudeFeet": 1800.0,
+          "airspeedKnots": 125.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Little Belt Crossing",
+          "latitude": 55.5200,
+          "longitude": 9.7500,
+          "altitudeFeet": 1800.0,
+          "airspeedKnots": 130.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Fyn Rural Scene Landing",
+          "latitude": 55.4350,
+          "longitude": 10.1200,
+          "altitudeFeet": 150.0,
+          "airspeedKnots": 70.0,
+          "hoverSeconds": 300
+        },
+        {
+          "name": "Odense Hospital Transit",
+          "latitude": 55.3850,
+          "longitude": 10.3650,
+          "altitudeFeet": 1200.0,
+          "airspeedKnots": 115.0,
+          "hoverSeconds": 180
+        }
+      ]
+    }
+  ]
+}

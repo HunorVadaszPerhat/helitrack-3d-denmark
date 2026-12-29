@@ -1,0 +1,96 @@
+{
+  "scenarioId": "esbjerg-tyra-shuttle",
+  "name": "Esbjerg to Tyra East Morning Shuttle",
+  "description": "Two AW139 offshore shuttles depart Esbjerg (EKEB) westbound toward Tyra East helideck (128 NM offshore), crossing the 60 NM coastal radio horizon.",
+  "offshore": true,
+  "wind": {
+    "fromDirectionTrueDeg": 270.0,
+    "speedKnots": 20.0
+  },
+  "flights": [
+    {
+      "icao24": "458803",
+      "callsign": "SIMSHU1",
+      "squawk": "4311",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.5259,
+        "longitude": 8.5534
+      },
+      "initialAltitudeFeet": 100.0,
+      "initialHeadingDegrees": 276.0,
+      "initialAirspeedKnots": 40.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "EKEB Westbound Climbout",
+          "latitude": 55.5450,
+          "longitude": 8.2000,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 135.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "North Sea Corridor Alpha",
+          "latitude": 55.6100,
+          "longitude": 7.0000,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 145.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Tyra East Helideck",
+          "latitude": 55.7190,
+          "longitude": 4.7970,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 140.0,
+          "hoverSeconds": 180
+        }
+      ]
+    },
+    {
+      "icao24": "458804",
+      "callsign": "SIMSHU2",
+      "squawk": "4312",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 180,
+      "initialPosition": {
+        "latitude": 55.5259,
+        "longitude": 8.5534
+      },
+      "initialAltitudeFeet": 100.0,
+      "initialHeadingDegrees": 276.0,
+      "initialAirspeedKnots": 40.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "EKEB Westbound Climbout",
+          "latitude": 55.5450,
+          "longitude": 8.2000,
+          "altitudeFeet": 2000.0,
+          "airspeedKnots": 135.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "North Sea Corridor Alpha",
+          "latitude": 55.6100,
+          "longitude": 7.0000,
+          "altitudeFeet": 2000.0,
+          "airspeedKnots": 145.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Tyra East Helideck",
+          "latitude": 55.7190,
+          "longitude": 4.7970,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 140.0,
+          "hoverSeconds": 180
+        }
+      ]
+    }
+  ]
+}
