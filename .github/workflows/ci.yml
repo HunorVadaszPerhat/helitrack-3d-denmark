@@ -273,13 +273,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: backend-verification-reports
-          path: backend/target/surefire-reports
+          path: backend/target
 
       - name: Download frontend Vitest JUnit XML report
         uses: actions/download-artifact@v4
         with:
           name: frontend-verification-reports
-          path: frontend/reports
+          path: frontend
 
       - name: Enforce traceability gate & publish Phase 1 matrix (HT-ASR-01)
         run: |

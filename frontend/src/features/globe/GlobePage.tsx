@@ -29,6 +29,8 @@ import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 import { selectRenderMode } from './renderPerformance';
+import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
+import type { FeedConnectivityState } from '../live/frozenPictureWatchdog';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
 // (Sub-Task 1.6.1: no access token in code, no third-party calls except configured imagery).
@@ -54,6 +56,10 @@ export default function GlobePage() {
   const [selectedIcao24, setSelectedIcao24] = useState<string | null>(null);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<DanishPresetId>('denmark');
+  const [startedAtMs] = useState<number>(() => Date.now());
+  const [lastUpdateMs, setLastUpdateMs] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [feedState, setFeedState] = useState<FeedConnectivityState>('HEALTHY');
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -84,18 +90,29 @@ export default function GlobePage() {
           if (!active) return;
           if (res.status === 200) {
             setTracks(res.data.tracks);
+            setLastUpdateMs(Date.now());
+            setFeedState('HEALTHY');
             viewerRef.current?.cesiumElement?.scene.requestRender();
+          } else {
+            setFeedState('DEGRADED');
           }
         })
         .catch(() => {
-          // Keep globe operational even when backend is offline.
+          if (!active) return;
+          setFeedState('OFFLINE');
         });
     };
     poll();
     const timer = window.setInterval(poll, 2000);
+    const watchdogTimer = window.setInterval(() => {
+      if (active) {
+        setNowMs(Date.now());
+      }
+    }, 1000);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.clearInterval(watchdogTimer);
     };
   }, []);
 
@@ -165,6 +182,12 @@ export default function GlobePage() {
           </p>
         </div>
         <div className="ht-filters">
+          <FrozenPictureOverlay
+            lastUpdateMs={lastUpdateMs}
+            nowMs={nowMs}
+            feedState={feedState}
+            startedAtMs={startedAtMs}
+          />
           <span
             className={
               imageryConfig.offline ? 'ht-status ht-status-fresh' : 'ht-status ht-status-stale'
