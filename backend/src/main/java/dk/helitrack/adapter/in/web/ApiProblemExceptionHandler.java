@@ -1,0 +1,53 @@
+package dk.helitrack.adapter.in.web;
+
+import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.application.traffic.InvalidTrackQueryException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/**
+ * Translates API validation and parameter errors into RFC 9457 Problem Details ({@code
+ * application/problem+json}) carrying a stable {@code errorCode} extension property (Sub-Task
+ * 1.5.1, HT-HMI-03).
+ */
+@RestControllerAdvice
+public class ApiProblemExceptionHandler {
+
+  public static final String PROPERTY_ERROR_CODE = "errorCode";
+
+  @ExceptionHandler(InvalidTrackQueryException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidTrackQuery(
+      InvalidTrackQueryException ex, HttpServletRequest request) {
+    return buildProblem(HttpStatus.BAD_REQUEST, ex.errorCode(), ex.getMessage(), request);
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ProblemDetail> handleTypeMismatch(
+      MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+    String detail =
+        String.format(
+            "Query parameter '%s' has invalid value '%s'", ex.getName(), ex.getValue());
+    return buildProblem(HttpStatus.BAD_REQUEST, ApiErrorCode.HT_INVALID_PARAMETER, detail, request);
+  }
+
+  private static ResponseEntity<ProblemDetail> buildProblem(
+      HttpStatus status, ApiErrorCode errorCode, String detail, HttpServletRequest request) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setType(URI.create(errorCode.problemTypeUri()));
+    problem.setTitle(errorCode.title());
+    if (request != null && request.getRequestURI() != null) {
+      problem.setInstance(URI.create(request.getRequestURI()));
+    }
+    problem.setProperty(PROPERTY_ERROR_CODE, errorCode.name());
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+}
