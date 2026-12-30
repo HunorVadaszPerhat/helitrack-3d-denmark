@@ -199,4 +199,26 @@ describe('Traffic list and detail panel (1.5.4, HT-HMI-01, HT-HMI-02)', () => {
     expect(detail.textContent).toContain('EMERG 7700');
     expect(detail.textContent).toContain('2026-12-30T09:59:50Z');
   });
+
+  it('never renders any timestamp without a trailing Z even if input carried a local offset', () => {
+    const withLocalOffset: TrackView = {
+      ...FRESH_SIM,
+      timeOfApplicability: '2026-12-30T11:00:00+01:00',
+      timeOfReceipt: '2026-12-30T11:00:01+01:00',
+    };
+
+    const { container } = render(<InteractiveTrafficHarness tracks={[withLocalOffset]} />);
+    const timeElements = Array.from(container.querySelectorAll('code'))
+      .map((el) => el.textContent?.trim() ?? '')
+      .filter((value) => /\d{2}:\d{2}:\d{2}/.test(value));
+
+    expect(timeElements).toEqual(['2026-12-30T10:00:00Z', '2026-12-30T10:00:01Z']);
+    for (const renderedTime of timeElements) {
+      expect(renderedTime.endsWith('Z')).toBe(true);
+    }
+    const text = container.textContent ?? '';
+    expect(text).toContain('1,200 ft');
+    expect(text).toContain('85 kt');
+    expect(text).toContain('090° T');
+  });
 });

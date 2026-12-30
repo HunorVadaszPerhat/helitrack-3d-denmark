@@ -1,4 +1,5 @@
 import type { TrackView } from '../../api/generated/model';
+import { formatAltitudeFeet, formatSpeedKnots } from '../../shared/aviationFormat';
 import { EmergencySquawkBadge, FreshnessBadge, ProvenanceBadge } from './FreshnessBadge';
 import {
   isTrackStale,
@@ -113,16 +114,8 @@ export function TrafficTable({
                     <span>{track.aircraftClass}</span>
                     <span className="ht-sub-meta"> ({track.classificationConfidence})</span>
                   </td>
-                  <td className="ht-num">
-                    {track.pressureAltitudeFeet !== null
-                      ? `${Math.round(track.pressureAltitudeFeet)} ft`
-                      : '—'}
-                  </td>
-                  <td className="ht-num">
-                    {track.groundSpeedKnots !== null
-                      ? `${Math.round(track.groundSpeedKnots)} kt`
-                      : '—'}
-                  </td>
+                  <td className="ht-num">{formatAltitudeFeet(track.pressureAltitudeFeet)}</td>
+                  <td className="ht-num">{formatSpeedKnots(track.groundSpeedKnots)}</td>
                   <td>
                     <ProvenanceBadge provenance={track.provenance} sourceId={track.sourceId} />
                   </td>

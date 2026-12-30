@@ -1,4 +1,5 @@
 import type { DataProvenance, TrackView } from '../../api/generated/model';
+import { formatDataAge } from '../../shared/aviationFormat';
 import { isTrackStale } from './trackSorting';
 
 interface FreshnessBadgeProps {
@@ -56,7 +57,7 @@ export function FreshnessBadge({ track }: FreshnessBadgeProps) {
         </svg>
       )}
       <span className="ht-status-label">{stale ? 'STALE' : 'FRESH'}</span>
-      <span className="ht-status-age">{track.dataAgeSeconds} s</span>
+      <span className="ht-status-age">{formatDataAge(track.dataAgeSeconds)}</span>
     </span>
   );
 }

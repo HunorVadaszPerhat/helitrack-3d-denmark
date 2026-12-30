@@ -6,6 +6,7 @@ import type {
   TracksResponse,
   TrackView,
 } from '../../api/generated/model';
+import { formatUtcIso } from '../../shared/aviationFormat';
 import { TrackDetailPanel } from './TrackDetailPanel';
 import { TrafficTable } from './TrafficTable';
 import {
@@ -82,7 +83,7 @@ export function TrafficPage() {
             {data ? (
               <>
                 Showing <strong>{data.totalCount}</strong> tracks · Evaluated{' '}
-                <code>{data.evaluatedAt}</code>
+                <code>{formatUtcIso(data.evaluatedAt)}</code>
               </>
             ) : (
               'Loading active tracks…'

@@ -1,4 +1,11 @@
 import type { TrackView } from '../../api/generated/model';
+import {
+  formatAltitudeFeet,
+  formatDegreesTrue,
+  formatSpeedKnots,
+  formatUtcIso,
+  formatWgs84Position,
+} from '../../shared/aviationFormat';
 import { EmergencySquawkBadge, FreshnessBadge, ProvenanceBadge } from './FreshnessBadge';
 
 interface TrackDetailPanelProps {
@@ -7,7 +14,7 @@ interface TrackDetailPanelProps {
 
 /**
  * Aircraft detail panel displaying the full telemetry data block, source, provenance, data age,
- * and UTC timestamps for one selected track (Sub-Task 1.5.4, HT-HMI-01, HT-HMI-02).
+ * and UTC timestamps formatted through {@code aviationFormat.ts} (Sub-Tasks 1.5.4 & 1.5.5).
  */
 export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
   if (!track) {
@@ -57,9 +64,7 @@ export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
         <div>
           <dt>Position (WGS-84)</dt>
           <dd>
-            <code>
-              {track.latitude.toFixed(4)}°, {track.longitude.toFixed(4)}°
-            </code>
+            <code>{formatWgs84Position(track.latitude, track.longitude)}</code>
           </dd>
         </div>
         <div>
@@ -68,44 +73,30 @@ export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
         </div>
         <div>
           <dt>Pressure Altitude (1013.25 hPa)</dt>
-          <dd>
-            {track.pressureAltitudeFeet !== null
-              ? `${Math.round(track.pressureAltitudeFeet)} ft`
-              : '—'}
-          </dd>
+          <dd>{formatAltitudeFeet(track.pressureAltitudeFeet)}</dd>
         </div>
         <div>
           <dt>Geometric Altitude (WGS-84)</dt>
-          <dd>
-            {track.geometricAltitudeFeet !== null
-              ? `${Math.round(track.geometricAltitudeFeet)} ft`
-              : '—'}
-          </dd>
+          <dd>{formatAltitudeFeet(track.geometricAltitudeFeet)}</dd>
         </div>
         <div>
           <dt>Ground Speed</dt>
-          <dd>
-            {track.groundSpeedKnots !== null ? `${Math.round(track.groundSpeedKnots)} kt` : '—'}
-          </dd>
+          <dd>{formatSpeedKnots(track.groundSpeedKnots)}</dd>
         </div>
         <div>
           <dt>True Track</dt>
-          <dd>
-            {track.trueTrackDegrees !== null
-              ? `${String(Math.round(track.trueTrackDegrees) % 360).padStart(3, '0')}° T`
-              : '—'}
-          </dd>
+          <dd>{formatDegreesTrue(track.trueTrackDegrees)}</dd>
         </div>
         <div>
           <dt>Time of Applicability (UTC)</dt>
           <dd>
-            <code>{track.timeOfApplicability}</code>
+            <code>{formatUtcIso(track.timeOfApplicability)}</code>
           </dd>
         </div>
         <div>
           <dt>Time of Receipt (UTC)</dt>
           <dd>
-            <code>{track.timeOfReceipt}</code>
+            <code>{formatUtcIso(track.timeOfReceipt)}</code>
           </dd>
         </div>
       </dl>

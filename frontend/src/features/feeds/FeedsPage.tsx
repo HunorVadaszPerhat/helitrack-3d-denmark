@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { feedStatuses } from '../../api/generated/helitrack';
 import type { FeedHealthSnapshot } from '../../api/generated/model';
+import { formatUtcIso } from '../../shared/aviationFormat';
 
 /**
  * Surveillance feed health feature route wired to {@code GET /api/v1/feeds/status} (Sub-Task
@@ -42,7 +43,8 @@ export function FeedsPage() {
           {feeds.map((feed) => (
             <li key={feed.feedId}>
               <strong>{feed.feedId}</strong> — [{feed.state}] · Successes: {feed.totalSuccesses} ·
-              Failures: {feed.totalFailures} · Evaluated: <code>{feed.evaluatedAt}</code>
+              Failures: {feed.totalFailures} · Evaluated:{' '}
+              <code>{formatUtcIso(feed.evaluatedAt)}</code>
             </li>
           ))}
         </ul>
