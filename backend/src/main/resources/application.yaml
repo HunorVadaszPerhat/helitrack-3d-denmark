@@ -10,6 +10,10 @@ spring:
     virtual:
       # Enable Java 25 virtual threads for Tomcat request handling and task executors.
       enabled: true
+  task:
+    execution:
+      # Keep Spring Boot's virtual-thread applicationTaskExecutor active alongside WebSocket STOMP executors.
+      mode: force
   config:
     # Load file-mounted secrets from /run/secrets (containers) or ../infra/secrets (host dev).
     import:

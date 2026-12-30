@@ -28,6 +28,12 @@
       <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
 
+    <!-- STOMP over WebSocket live situation-picture push (Feature 2.3, ADR-0008) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-websocket</artifactId>
+    </dependency>
+
     <!-- Focused Spring Boot 4.2 RestClient starter (replaces deprecated RestTemplate) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

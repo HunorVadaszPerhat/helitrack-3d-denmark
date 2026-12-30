@@ -45,7 +45,9 @@ class HeliTrackApplicationTests {
 
   @Autowired private WebApplicationContext webApplicationContext;
 
-  @Autowired private AsyncTaskExecutor applicationTaskExecutor;
+  @Autowired
+  @org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor")
+  private AsyncTaskExecutor applicationTaskExecutor;
 
   @Autowired private ToggleableDataSource dataSource;
 
