@@ -1,0 +1,24 @@
+# EUROCONTROL ASTERIX Category 062 Edition 1.21 — Machine-readable UAP definition
+# Format: FRN|ITEM_ID|FORMAT|NAME
+# Supported FORMAT values: FIXED:<bytes>, EXTENDED:<primary>:<ext>, REPETITIVE:<itemBytes>, EXPLICIT
+CATEGORY=62
+EDITION=1.21
+NAME=System Track Data
+1|I062/010|FIXED:2|Data Source Identifier
+3|I062/015|FIXED:1|Service Identification
+4|I062/070|FIXED:3|Time of Track Information
+5|I062/105|FIXED:8|Calculated Track Position (WGS-84)
+6|I062/100|FIXED:6|Calculated Track Position (Cartesian)
+7|I062/185|FIXED:4|Calculated Track Velocity (Cartesian)
+8|I062/210|FIXED:2|Calculated Acceleration (Cartesian)
+9|I062/060|FIXED:2|Track Mode 3/A Code
+10|I062/245|FIXED:7|Target Identification
+12|I062/040|FIXED:2|Track Number
+13|I062/080|EXTENDED:1:1|Track Status
+15|I062/200|FIXED:1|Mode of Movement
+17|I062/136|FIXED:2|Measured Flight Level
+18|I062/130|FIXED:2|Calculated Track Geometric Altitude
+19|I062/135|FIXED:2|Calculated Track Barometric Altitude
+20|I062/220|FIXED:2|Calculated Rate of Climb/Descent
+27|I062/RE|EXPLICIT|Reserved Expansion Field
+28|I062/SP|EXPLICIT|Special Purpose Field
