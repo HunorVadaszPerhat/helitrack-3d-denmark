@@ -94,6 +94,29 @@ class TrafficSourceSwitchTest {
             });
   }
 
+  @Test
+  void simulatorSpeedMultiplierAndStartTimeBindToSimulationClock() {
+    runner
+        .withPropertyValues(
+            "helitrack.simulator.speed-multiplier=60.0",
+            "helitrack.simulator.start-time=2026-12-29T08:00:00Z")
+        .run(
+            context -> {
+              assertThat(context).hasNotFailed();
+              SimulationClock simClock = context.getBean(SimulationClock.class);
+              assertThat(simClock.speedMultiplier()).isEqualTo(60.0);
+              assertThat(simClock.startTime())
+                  .isEqualTo(java.time.Instant.parse("2026-12-29T08:00:00Z"));
+            });
+  }
+
+  @Test
+  void invalidSimulatorSpeedMultiplierFailsContextStartup() {
+    runner
+        .withPropertyValues("helitrack.simulator.speed-multiplier=100.0")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
   @Configuration
   static class SupportBeans {
 

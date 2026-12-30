@@ -8,9 +8,10 @@ import dk.helitrack.domain.model.SurveillanceSource;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +19,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Wires the simulated traffic source when {@code helitrack.traffic.source=simulator} (the default)
- * (Sub-Task 1.4.3).
+ * (Sub-Tasks 1.4.3 and 1.4.4).
  *
  * <p>Together with the live-only beans in {@code OpenSkyApiConfiguration}, which are active for
  * {@code helitrack.traffic.source=opensky}, exactly one {@link OpenSkyStateClient} exists at any
@@ -44,8 +45,19 @@ public class SimulatorTrafficConfiguration {
   }
 
   @Bean
+  @ConditionalOnMissingBean
+  SimulationClock simulationClock(SimulatorProperties properties, Clock clock) {
+    Instant start =
+        properties.startTime() != null
+            ? properties.startTime()
+            : Instant.ofEpochSecond(clock.instant().getEpochSecond());
+    return SimulationClock.scaled(start, properties.speedMultiplier(), clock);
+  }
+
+  @Bean
   SensorModel simulatedSensorModel(SimulatorProperties properties) {
-    return new SensorModel(properties.sensor(), new Random(properties.sensor().seed()));
+    return new SensorModel(
+        properties.sensor(), SeededRandomFactory.create(properties.sensor().seed()));
   }
 
   @Bean
@@ -54,12 +66,12 @@ public class SimulatorTrafficConfiguration {
       SensorModel sensorModel,
       OpenSkyStateVectorMapper simulatedStateVectorMapper,
       OpenSkyApiProperties apiProperties,
-      Clock clock) {
+      SimulationClock simulationClock) {
     return new SimulatedOpenSkyStateClient(
         loadScenarios(properties.scenarios()),
         sensorModel,
         simulatedStateVectorMapper,
-        clock,
+        simulationClock.asClock(),
         apiProperties.boundingBox());
   }
 

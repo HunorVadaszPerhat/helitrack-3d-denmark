@@ -35,3 +35,10 @@ HELITRACK_TRAFFIC_SOURCE=opensky     # live feed, needs OpenSky credentials
 Sensor tuning lives under `helitrack.simulator.sensor.*` (see `backend/src/main/resources/application.yaml`).
 The scheduler polls the configured bounding box (Denmark by default), so offshore flights only appear
 when `HELITRACK_BBOX_*` is widened to cover the North Sea and a platform receiver is configured.
+
+## Repeatable time and chance (Sub-Task 1.4.4, HT-SIM-01)
+
+- `SeededRandomFactory` creates deterministic `L64X128MixRandom` generators from `helitrack.simulator.sensor.seed` (`HELITRACK_SIM_SEED`).
+- `SimulationClock` is an injectable UTC clock supporting `1.0` to `60.0` speed acceleration (`HELITRACK_SIM_SPEED_MULTIPLIER`) and an optional fixed start instant (`HELITRACK_SIM_START_TIME`).
+- Running the same scenarios with the same seed and start time produces byte-identical serialized output, whether stepped at 1× or 60× speed.
+
