@@ -31,6 +31,8 @@ import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 import { selectRenderMode } from './renderPerformance';
 import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
 import type { FeedConnectivityState } from '../live/frozenPictureWatchdog';
+import type { RegionalWeatherResponse } from '../weather/RegionalWeatherPanel';
+import { WeatherLayerOverlay } from '../weather/WeatherLayerOverlay';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
 // (Sub-Task 1.6.1: no access token in code, no third-party calls except configured imagery).
@@ -41,8 +43,8 @@ Ion.defaultAccessToken = '';
  * 1.29.0 (Sub-Tasks 1.6.1, 1.6.2 & 1.6.3).
  *
  * Includes offline-first imagery and terrain, keyboard-reachable camera presets for Roskilde,
- * Kastrup, Esbjerg, Tyra East, and Denmark, and distance-switched 3D helicopter tracks with
- * callsign/altitude/speed/source/age data blocks.
+ * Kastrup, Esbjerg, Tyra East, and Denmark, distance-switched 3D helicopter tracks with
+ * callsign/altitude/speed/source/age data blocks, and the regional DMI weather layer (2.4.5).
  */
 export default function GlobePage() {
   const imageryConfig = useMemo(() => resolveImageryConfig(import.meta.env), []);
@@ -60,6 +62,9 @@ export default function GlobePage() {
   const [lastUpdateMs, setLastUpdateMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [feedState, setFeedState] = useState<FeedConnectivityState>('HEALTHY');
+  const [showWeatherLayer, setShowWeatherLayer] = useState<boolean>(true);
+  const [weatherRegionId, setWeatherRegionId] = useState<string>('denmark');
+  const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -147,8 +152,38 @@ export default function GlobePage() {
     };
   }, [tracks]);
 
+  // Fetch regional DMI weather for the 3D globe weather layer (Sub-Task 2.4.5).
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/weather/regions')
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as RegionalWeatherResponse;
+      })
+      .then((data) => {
+        if (active && data) {
+          setWeather(data);
+        }
+      })
+      .catch(() => {
+        // Weather overlay gracefully stays in loading state if backend is unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const flyToPreset = useCallback((preset: CameraPreset) => {
     setActivePresetId(preset.id);
+    if (preset.id === 'roskilde' || preset.id === 'kastrup') {
+      setWeatherRegionId('zealand');
+    } else if (preset.id === 'esbjerg') {
+      setWeatherRegionId('jutland');
+    } else if (preset.id === 'tyra') {
+      setWeatherRegionId('north-sea');
+    } else {
+      setWeatherRegionId('denmark');
+    }
     const viewer = viewerRef.current?.cesiumElement;
     if (!viewer) {
       return;
@@ -188,6 +223,14 @@ export default function GlobePage() {
             feedState={feedState}
             startedAtMs={startedAtMs}
           />
+          <button
+            type="button"
+            className="ht-status ht-status-fresh"
+            aria-pressed={showWeatherLayer}
+            onClick={() => setShowWeatherLayer((prev) => !prev)}
+          >
+            {showWeatherLayer ? '[WEATHER: ON]' : '[WEATHER: OFF]'}
+          </button>
           <span
             className={
               imageryConfig.offline ? 'ht-status ht-status-fresh' : 'ht-status ht-status-stale'
@@ -208,6 +251,14 @@ export default function GlobePage() {
       </div>
 
       <CameraPresetBar activePresetId={activePresetId} onSelectPreset={flyToPreset} />
+
+      {showWeatherLayer && (
+        <WeatherLayerOverlay
+          weather={weather}
+          selectedRegionId={weatherRegionId}
+          onSelectRegion={setWeatherRegionId}
+        />
+      )}
 
       {tracks.length > 0 && (
         <ul className="ht-globe-tracks" aria-label="Active tracks on globe">
