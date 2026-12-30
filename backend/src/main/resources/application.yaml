@@ -152,3 +152,6 @@ helitrack:
     # Daily position_report partition retention in hours (default 30 days = 720h; never under 48h per HT-TRL-01).
     position-retention-hours: "${HELITRACK_POSITION_RETENTION_HOURS:720}"
     partition-lookahead-days: "${HELITRACK_PARTITION_LOOKAHEAD_DAYS:7}"
+  trails:
+    # Maximum tolerated time gap between consecutive reports before splitting a flight leg (HT-TRL-02).
+    max-gap: "${HELITRACK_TRAIL_MAX_GAP:PT2M}"

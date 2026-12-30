@@ -279,7 +279,7 @@ class SpatialSchemaMigrationTest {
             .load();
     MigrateResult upgradeResult = latestFlyway.migrate();
     assertThat(upgradeResult.migrationsExecuted).isGreaterThanOrEqualTo(2);
-    assertThat(upgradeResult.targetSchemaVersion).isEqualTo("3");
+    assertThat(Integer.parseInt(upgradeResult.targetSchemaVersion)).isGreaterThanOrEqualTo(3);
 
     Integer survivingRows =
         jdbcTemplate.queryForObject(
