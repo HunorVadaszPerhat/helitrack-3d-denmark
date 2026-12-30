@@ -18,8 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (with history for Protobuf backward-compatibility diff)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Node.js 22 (for Protobuf backward-compatibility gate)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Protobuf backward-compatibility detector tests and schema diff
+        run: |
+          node infra/scripts/test-proto-breaking.mjs
+          node infra/scripts/check-proto-breaking.mjs
 
       - name: Set up Java 25 (Temurin)
         uses: actions/setup-java@v4
@@ -29,7 +41,7 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Run Maven verify (tests, ArchUnit, OpenAPI sync, PostGIS Testcontainers & JaCoCo >= 70% gate)
+      - name: Run Maven verify (tests, ArchUnit, OpenAPI sync, PostGIS/Kafka Testcontainers & JaCoCo >= 70% gate)
         working-directory: backend
         run: ./mvnw -B verify
 

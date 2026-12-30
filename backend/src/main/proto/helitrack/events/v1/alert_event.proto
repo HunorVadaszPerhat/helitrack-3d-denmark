@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package helitrack.events.v1;
+
+option java_package = "dk.helitrack.adapter.out.messaging.proto.v1";
+option java_multiple_files = true;
+
+import "helitrack/events/v1/common.proto";
+
+// Append-only alert state transition published to the `alert.event` topic.
+// Only genuine state changes (e.g., UNSPECIFIED -> ACTIVE, ACTIVE -> CLEARED) are emitted.
+message AlertTransitionEvent {
+  string schema_version = 1;
+  string alert_id = 2;
+  string icao24 = 3;
+  AlertType alert_type = 4;
+  AlertSeverity severity = 5;
+  AlertLifecycleState previous_state = 6;
+  AlertLifecycleState current_state = 7;
+  string cause = 8;
+  int64 occurred_at_epoch_ms = 9;
+  DataProvenance provenance = 10;
+}

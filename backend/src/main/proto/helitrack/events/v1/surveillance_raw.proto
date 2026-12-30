@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package helitrack.events.v1;
+
+option java_package = "dk.helitrack.adapter.out.messaging.proto.v1";
+option java_multiple_files = true;
+
+import "helitrack/events/v1/common.proto";
+
+// Validated surveillance position report published to the `surveillance.raw` topic.
+// Keyed by canonical 6-character uppercase ICAO 24-bit hex address (`icao24`).
+//
+// Backward-compatibility rules (ADR-0006):
+// - Never remove or rename an existing field or reuse its tag number.
+// - Never change a field's type or cardinality.
+// - Add new fields as `optional` with a new unused tag number so older consumers
+//   continue reading newer events seamlessly.
+message SurveillanceRawEvent {
+  string schema_version = 1;
+  string icao24 = 2;
+  int64 time_of_applicability_epoch_ms = 3;
+  int64 time_of_receipt_epoch_ms = 4;
+  SurveillanceSource source = 5;
+  Wgs84Position position = 6;
+  optional double pressure_altitude_ft = 7;
+  optional double geometric_altitude_ft = 8;
+  optional string callsign = 9;
+  optional string squawk = 10;
+  optional double ground_speed_kt = 11;
+  optional double true_track_deg = 12;
+  ReportQuality quality = 13;
+  optional GeometricAltitudeReference geometric_altitude_reference = 14;
+}

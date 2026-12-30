@@ -15,6 +15,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0003](0003-spatial-database-postgresql-17-postgis-3-7.md) | PostgreSQL 17 with PostGIS 3.7 and least-privilege role separation | Accepted | 2026-12-29 | 1.1 | `HT-PLT-01`, `HT-PLT-02`, `HT-PLT-03` |
 | [ADR-0004](0004-frontend-typescript-7-1.md) | TypeScript 7.1.2 with `oxlint` and `orval` for the operator frontend | Accepted | 2026-12-29 | 1.1 | `HT-PLT-03` |
 | [ADR-0005](0005-kafka-topic-and-key-design.md) | Kafka topic, partitioning, keying, and retention design | Accepted | 2026-12-30 | 2.1 | `HT-EVT-01`, `HT-PLT-03` |
+| [ADR-0006](0006-event-format-protobuf.md) | Versioned Protocol Buffers (`proto3`) as the Kafka event format | Accepted | 2026-12-30 | 2.1 | `HT-EVT-01`, `HT-PLT-03` |
 
 ## Standard Structure
 

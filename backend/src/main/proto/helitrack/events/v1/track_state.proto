@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package helitrack.events.v1;
+
+option java_package = "dk.helitrack.adapter.out.messaging.proto.v1";
+option java_multiple_files = true;
+
+import "helitrack/events/v1/common.proto";
+import "helitrack/events/v1/surveillance_raw.proto";
+
+// Latest per-aircraft track state published to the log-compacted `track.state` topic.
+// Keyed by canonical 6-character uppercase ICAO 24-bit hex address (`icao24`).
+message TrackStateEvent {
+  string schema_version = 1;
+  string icao24 = 2;
+  SurveillanceSource source = 3;
+  SurveillanceRawEvent latest_report = 4;
+  optional string last_known_callsign = 5;
+  optional string last_known_squawk = 6;
+  int64 accepted_count = 7;
+  int64 rejected_late_count = 8;
+  int64 rejected_duplicate_count = 9;
+  int64 emitted_at_epoch_ms = 10;
+}
