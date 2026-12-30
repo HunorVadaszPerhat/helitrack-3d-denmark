@@ -1,0 +1,132 @@
+{
+  "airacCycle": "2026-13",
+  "effectiveFrom": "2026-12-24",
+  "effectiveUntil": null,
+  "synthetic": true,
+  "notice": "Invented synthetic Danish airspace polygons for training and public builds (not AIP Denmark; not for navigation).",
+  "volumes": [
+    {
+      "designator": "EKCH-CTR-SYN",
+      "name": "Synthetic Kastrup Control Zone",
+      "type": "CTR",
+      "airspaceClass": "D",
+      "lowerLimit": { "value": 0, "datum": "SFC" },
+      "upperLimit": { "value": 1500, "datum": "AMSL" },
+      "activity": {
+        "alwaysActive": true,
+        "notes": "H24"
+      },
+      "polygon": [
+        [55.52, 12.42],
+        [55.52, 12.82],
+        [55.72, 12.82],
+        [55.72, 12.42],
+        [55.52, 12.42]
+      ]
+    },
+    {
+      "designator": "EKCH-TMA-SYN",
+      "name": "Synthetic Copenhagen Terminal Control Area",
+      "type": "TMA",
+      "airspaceClass": "C",
+      "lowerLimit": { "value": 1500, "datum": "AMSL" },
+      "upperLimit": { "value": 95, "datum": "FL" },
+      "activity": {
+        "alwaysActive": true,
+        "notes": "H24"
+      },
+      "polygon": [
+        [55.30, 11.90],
+        [55.30, 13.00],
+        [55.95, 13.00],
+        [55.95, 11.90],
+        [55.30, 11.90]
+      ]
+    },
+    {
+      "designator": "EKR-101-SYN",
+      "name": "Synthetic Bornholm Restricted Area",
+      "type": "RESTRICTED",
+      "airspaceClass": "UNCLASSIFIED",
+      "lowerLimit": { "value": 0, "datum": "SFC" },
+      "upperLimit": { "value": 3500, "datum": "AMSL" },
+      "activity": {
+        "alwaysActive": false,
+        "activeFromUtc": "07:00",
+        "activeUntilUtc": "17:00",
+        "activeDays": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        "notes": "MON-FRI 0700-1700 UTC"
+      },
+      "polygon": [
+        [54.98, 14.65],
+        [54.98, 15.15],
+        [55.28, 15.15],
+        [55.28, 14.65],
+        [54.98, 14.65]
+      ]
+    },
+    {
+      "designator": "EKD-201-SYN",
+      "name": "Synthetic North Sea Offshore Danger Area",
+      "type": "DANGER",
+      "airspaceClass": "UNCLASSIFIED",
+      "lowerLimit": { "value": 0, "datum": "SFC" },
+      "upperLimit": { "value": 100, "datum": "FL" },
+      "activity": {
+        "alwaysActive": false,
+        "activeFromUtc": "06:00",
+        "activeUntilUtc": "16:00",
+        "activeDays": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        "notes": "MON-FRI 0600-1600 UTC"
+      },
+      "polygon": [
+        [55.70, 6.20],
+        [55.70, 7.10],
+        [56.20, 7.10],
+        [56.20, 6.20],
+        [55.70, 6.20]
+      ]
+    },
+    {
+      "designator": "EKM-301-SYN",
+      "name": "Synthetic Skrydstrup Military Exercise Area",
+      "type": "MILITARY",
+      "airspaceClass": "UNCLASSIFIED",
+      "lowerLimit": { "value": 1000, "datum": "AGL" },
+      "upperLimit": { "value": 195, "datum": "FL" },
+      "activity": {
+        "alwaysActive": false,
+        "activeFromUtc": "07:00",
+        "activeUntilUtc": "15:00",
+        "activeDays": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        "notes": "MON-FRI 0700-1500 UTC"
+      },
+      "polygon": [
+        [55.05, 8.95],
+        [55.05, 9.60],
+        [55.45, 9.60],
+        [55.45, 8.95],
+        [55.05, 8.95]
+      ]
+    },
+    {
+      "designator": "EKHTZ-401-SYN",
+      "name": "Synthetic Tyra Offshore Helicopter Traffic Zone",
+      "type": "HELICOPTER_ZONE",
+      "airspaceClass": "G",
+      "lowerLimit": { "value": 0, "datum": "SFC" },
+      "upperLimit": { "value": 2000, "datum": "AMSL" },
+      "activity": {
+        "alwaysActive": true,
+        "notes": "H24 Offshore Helideck Traffic Zone"
+      },
+      "polygon": [
+        [55.62, 4.62],
+        [55.62, 4.98],
+        [55.82, 4.98],
+        [55.82, 4.62],
+        [55.62, 4.62]
+      ]
+    }
+  ]
+}
