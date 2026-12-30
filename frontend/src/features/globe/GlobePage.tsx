@@ -40,6 +40,11 @@ import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
 import type { FeedConnectivityState } from '../live/frozenPictureWatchdog';
 import type { RegionalWeatherResponse } from '../weather/RegionalWeatherPanel';
 import { WeatherLayerOverlay } from '../weather/WeatherLayerOverlay';
+import { LinkedAttitudeInspector } from '../attitude/LinkedAttitudeInspector';
+import {
+  buildLinkedInspectorState,
+  type TrackMotionSample,
+} from '../attitude/linkedViewSync';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
 // (Sub-Task 1.6.1: no access token in code, no third-party calls except configured imagery).
@@ -59,6 +64,7 @@ export default function GlobePage() {
   const terrainConfig = useMemo(() => resolveTerrainConfig(import.meta.env), []);
 
   const viewerRef = useRef<CesiumComponentRef<CesiumViewer> | null>(null);
+  const prevMotionSamplesRef = useRef<Map<string, TrackMotionSample>>(new Map());
   const [imageryProvider, setImageryProvider] = useState<ImageryProvider | null>(null);
   const [terrainProvider, setTerrainProvider] = useState<TerrainProvider | undefined>(undefined);
   const [tracks, setTracks] = useState<TrackView[]>([]);
@@ -79,6 +85,15 @@ export default function GlobePage() {
   const [obstacleData, setObstacleData] = useState<TurbineGeometryResponseDto | null>(null);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
+
+  const linkedInspectorState = useMemo(() => {
+    if (!selectedIcao24) return null;
+    const selected = tracks.find((t) => t.icao24 === selectedIcao24);
+    if (!selected) return null;
+    const sharedClockMs = lastUpdateMs ?? nowMs;
+    const prevSample = prevMotionSamplesRef.current.get(selected.icao24) ?? null;
+    return buildLinkedInspectorState(selected, prevSample, sharedClockMs);
+  }, [selectedIcao24, tracks, lastUpdateMs, nowMs]);
 
   useEffect(() => {
     let active = true;
@@ -106,8 +121,19 @@ export default function GlobePage() {
         .then((res) => {
           if (!active) return;
           if (res.status === 200) {
-            setTracks(res.data.tracks);
-            setLastUpdateMs(Date.now());
+            const tickMs = Date.now();
+            setTracks((prevTracks) => {
+              const map = prevMotionSamplesRef.current;
+              for (const t of prevTracks) {
+                map.set(t.icao24, {
+                  trueTrackDegrees: t.trueTrackDegrees,
+                  altitudeFeet: t.pressureAltitudeFeet ?? t.geometricAltitudeFeet,
+                  timestampMs: lastUpdateMs ?? tickMs,
+                });
+              }
+              return res.data.tracks;
+            });
+            setLastUpdateMs(tickMs);
             setFeedState('HEALTHY');
             viewerRef.current?.cesiumElement?.scene.requestRender();
           } else {
@@ -417,6 +443,14 @@ export default function GlobePage() {
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
       </div>
+
+      {linkedInspectorState && (
+        <LinkedAttitudeInspector
+          linkedState={linkedInspectorState}
+          nowMs={nowMs}
+          onClose={() => setSelectedIcao24(null)}
+        />
+      )}
     </section>
   );
 }
