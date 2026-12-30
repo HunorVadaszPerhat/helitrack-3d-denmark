@@ -7,6 +7,7 @@ public sealed interface DecodedAdsbMessage
     permits DecodedAdsbMessage.IdentificationMessage,
         DecodedAdsbMessage.AirbornePositionMessage,
         DecodedAdsbMessage.AirborneVelocityMessage,
+        DecodedAdsbMessage.OperationalStatusMessage,
         DecodedAdsbMessage.UnsupportedTypeCodeMessage {
 
   String icao24();
@@ -18,11 +19,12 @@ public sealed interface DecodedAdsbMessage
       String icao24, int typeCode, int emitterCategory, String callsign)
       implements DecodedAdsbMessage {}
 
-  /** TC 9..18 (barometric altitude) or TC 20..22 (GNSS altitude): Airborne position (CPR). */
+  /** TC 9..18 (barometric altitude) or TC 20..22 (GNSS altitude): Airborne position (CPR) + NIC. */
   record AirbornePositionMessage(
       String icao24,
       int typeCode,
       int surveillanceStatus,
+      int nic,
       int altitudeFeet,
       boolean barometricAltitude,
       boolean oddFlag,
@@ -40,6 +42,18 @@ public sealed interface DecodedAdsbMessage
       boolean isAirspeedHeading,
       int verticalRateFpm,
       boolean verticalRateBarometric)
+      implements DecodedAdsbMessage {}
+
+  /** TC 31: Aircraft operational status carrying ADS-B version, NIC-a, NACp, and SIL (Sub-Task 3.2.2). */
+  record OperationalStatusMessage(
+      String icao24,
+      int typeCode,
+      int subtype,
+      int adsbVersion,
+      boolean nicSupplementA,
+      int nacp,
+      int sil,
+      boolean silPerSample)
       implements DecodedAdsbMessage {}
 
   /** Any valid DF17 frame whose Type Code is outside the decoded operational subset. */

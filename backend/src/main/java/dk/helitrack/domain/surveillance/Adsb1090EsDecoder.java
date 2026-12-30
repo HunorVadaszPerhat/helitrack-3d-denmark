@@ -4,6 +4,7 @@ import dk.helitrack.domain.surveillance.CprDecoder.CprPosition;
 import dk.helitrack.domain.surveillance.DecodedAdsbMessage.AirbornePositionMessage;
 import dk.helitrack.domain.surveillance.DecodedAdsbMessage.AirborneVelocityMessage;
 import dk.helitrack.domain.surveillance.DecodedAdsbMessage.IdentificationMessage;
+import dk.helitrack.domain.surveillance.DecodedAdsbMessage.OperationalStatusMessage;
 import dk.helitrack.domain.surveillance.DecodedAdsbMessage.UnsupportedTypeCodeMessage;
 import java.util.HexFormat;
 import java.util.Objects;
@@ -79,6 +80,9 @@ public final class Adsb1090EsDecoder {
     }
     if (typeCode == 19) {
       return decodeAirborneVelocity(icao24, typeCode, frame14);
+    }
+    if (typeCode == 31) {
+      return decodeOperationalStatus(icao24, typeCode, frame14);
     }
     return new UnsupportedTypeCodeMessage(icao24, typeCode);
   }
@@ -163,6 +167,8 @@ public final class Adsb1090EsDecoder {
   private static AirbornePositionMessage decodeAirbornePosition(
       String icao24, int typeCode, byte[] frame) {
     int ss = (frame[4] >>> 1) & 0x03;
+    boolean nicSupplementB = (frame[4] & 0x01) == 1;
+    int nic = SurveillanceQuality.nicFromTypeCode(typeCode, nicSupplementB);
     int alt12 = ((frame[5] & 0xFF) << 4) | ((frame[6] >>> 4) & 0x0F);
     boolean barometric = typeCode <= 18;
     int altitudeFeet = decodeAltitude12(alt12, barometric);
@@ -173,7 +179,20 @@ public final class Adsb1090EsDecoder {
     int cprLonRaw = ((frame[8] & 0x01) << 16) | ((frame[9] & 0xFF) << 8) | (frame[10] & 0xFF);
 
     return new AirbornePositionMessage(
-        icao24, typeCode, ss, altitudeFeet, barometric, oddFlag, cprLatRaw, cprLonRaw);
+        icao24, typeCode, ss, nic, altitudeFeet, barometric, oddFlag, cprLatRaw, cprLonRaw);
+  }
+
+  /** Decodes TC 31 Aircraft Operational Status (ADS-B version, NIC-a, NACp, SIL; Sub-Task 3.2.2). */
+  private static OperationalStatusMessage decodeOperationalStatus(
+      String icao24, int typeCode, byte[] frame) {
+    int subtype = frame[4] & 0x07;
+    int version = (frame[9] >>> 5) & 0x07;
+    boolean nicSupplementA = ((frame[9] >>> 4) & 0x01) == 1;
+    int nacp = frame[9] & 0x0F;
+    int sil = (frame[10] >>> 4) & 0x03;
+    boolean silPerSample = ((frame[10] >>> 1) & 0x01) == 1;
+    return new OperationalStatusMessage(
+        icao24, typeCode, subtype, version, nicSupplementA, nacp, sil, silPerSample);
   }
 
   private static int decodeAltitude12(int alt12, boolean barometric) {

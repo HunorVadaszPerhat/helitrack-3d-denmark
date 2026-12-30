@@ -47,9 +47,18 @@ public final class ModeSCrc {
     if (payload11.length != 11) {
       throw new IllegalArgumentException("DF17 payload must be 11 bytes, got " + payload11.length);
     }
-    byte[] padded = new byte[14];
-    System.arraycopy(payload11, 0, padded, 0, 11);
-    return computeRemainder(padded);
+    int crc = 0;
+    for (byte b : payload11) {
+      crc ^= (b & 0xFF) << 16;
+      for (int bit = 0; bit < 8; bit++) {
+        if ((crc & 0x800000) != 0) {
+          crc = ((crc << 1) ^ GENERATOR_POLY) & 0xFFFFFF;
+        } else {
+          crc = (crc << 1) & 0xFFFFFF;
+        }
+      }
+    }
+    return crc;
   }
 
   /** Returns {@code true} iff the 14-byte DF17 frame passes its 24-bit CRC parity check. */
