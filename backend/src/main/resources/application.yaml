@@ -72,6 +72,27 @@ management:
           show-details: always
 
 helitrack:
+  traffic:
+    # Single switch between live and simulated surveillance: "simulator" (default) or "opensky" (Sub-Task 1.4.3).
+    source: "${HELITRACK_TRAFFIC_SOURCE:simulator}"
+  simulator:
+    # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
+    scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"
+    sensor:
+      # Standard deviations per axis; reports are clipped at 4 sigma.
+      position-noise-metres: "${HELITRACK_SIM_POSITION_NOISE_M:10.0}"
+      altitude-noise-feet: "${HELITRACK_SIM_ALTITUDE_NOISE_FT:25.0}"
+      speed-noise-knots: "${HELITRACK_SIM_SPEED_NOISE_KT:1.0}"
+      track-noise-degrees: "${HELITRACK_SIM_TRACK_NOISE_DEG:1.0}"
+      # A report is this old when it arrives: base delay plus uniform jitter.
+      base-delay: "${HELITRACK_SIM_BASE_DELAY:PT0.5S}"
+      delay-jitter: "${HELITRACK_SIM_DELAY_JITTER:PT0.5S}"
+      dropout-probability: "${HELITRACK_SIM_DROPOUT_PROBABILITY:0.03}"
+      burst-duration: "${HELITRACK_SIM_DROPOUT_BURST:PT8S}"
+      max-range-nm: "${HELITRACK_SIM_MAX_RANGE_NM:250.0}"
+      # 1013.25 = standard day; use e.g. 990 for the low-pressure Kastrup scenario S3.
+      qnh-hpa: "${HELITRACK_SIM_QNH_HPA:1013.25}"
+      seed: "${HELITRACK_SIM_SEED:20261229}"
   opensky:
     oauth:
       # OpenSky Network OIDC token endpoint (OAuth2 client credentials flow, 30-minute access tokens).

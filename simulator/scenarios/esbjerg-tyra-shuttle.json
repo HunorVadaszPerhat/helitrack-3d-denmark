@@ -41,6 +41,14 @@
           "hoverSeconds": 0
         },
         {
+          "name": "Tyra East Descent Point",
+          "latitude": 55.6920,
+          "longitude": 5.3500,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 140.0,
+          "hoverSeconds": 0
+        },
+        {
           "name": "Tyra East Helideck",
           "latitude": 55.7190,
           "longitude": 4.7970,
@@ -80,6 +88,14 @@
           "longitude": 7.0000,
           "altitudeFeet": 2000.0,
           "airspeedKnots": 145.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Tyra East Descent Point",
+          "latitude": 55.6920,
+          "longitude": 5.3500,
+          "altitudeFeet": 2000.0,
+          "airspeedKnots": 140.0,
           "hoverSeconds": 0
         },
         {

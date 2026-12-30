@@ -15,3 +15,23 @@ All five canonical scenario files live in `simulator/scenarios/` and are package
 | `esbjerg-tyra-shuttle` | Offshore | `SIMSHU1`, `SIMSHU2` (AW139) | Morning shuttle departing Esbjerg (EKEB) 3 min apart westbound toward Tyra East (128 NM offshore, Scenario S1) |
 | `horns-rev-hoist` | Offshore | `SIMWND1` (H145) | Offshore technician hoist from Esbjerg to Horns Rev wind farm turbines in 22 kt crosswind (Scenario S2) |
 | `rescue-launch` | Offshore | `SIMSAR1` (AW101) | Search-and-rescue launch from Aalborg (EKYT) over the Skagerrak with low-level search pattern and winch hover |
+
+
+## Sensor model and the simulated feed (Sub-Task 1.4.3)
+
+`SimulatedOpenSkyStateClient` runs the scenarios above, degrades them through `SensorModel`
+(Gaussian position/altitude/speed/track noise clipped at 4 sigma, reporting delay, random and burst
+dropouts, radio-horizon coverage from a receiver network) and answers with the same
+`OpenSkyPollResult` as the live client. Reports carry `SIMULATED` provenance and source
+`helitrack-simulator`.
+
+Switch the whole backend between sources with one value:
+
+```
+HELITRACK_TRAFFIC_SOURCE=simulator   # default
+HELITRACK_TRAFFIC_SOURCE=opensky     # live feed, needs OpenSky credentials
+```
+
+Sensor tuning lives under `helitrack.simulator.sensor.*` (see `backend/src/main/resources/application.yaml`).
+The scheduler polls the configured bounding box (Denmark by default), so offshore flights only appear
+when `HELITRACK_BBOX_*` is widened to cover the North Sea and a platform receiver is configured.
