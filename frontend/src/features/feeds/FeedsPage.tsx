@@ -6,17 +6,23 @@ import {
   PipelineHealthPanel,
   type PipelineMetricsSnapshot,
 } from './PipelineHealthPanel';
+import {
+  RegionalWeatherPanel,
+  type RegionalWeatherResponse,
+} from '../weather/RegionalWeatherPanel';
 
 /**
- * Surveillance feed health and Kafka pipeline lag / event age dashboard wired to
- * {@code GET /api/v1/feeds/status} and {@code GET /api/v1/diagnostics/pipeline-metrics}
- * (Sub-Tasks 1.5.3 and 2.1.5).
+ * Surveillance feed health, Kafka pipeline lag / event age, and regional DMI weather dashboard
+ * wired to {@code GET /api/v1/feeds/status}, {@code GET /api/v1/diagnostics/pipeline-metrics}, and
+ * {@code GET /api/v1/weather/regions} (Sub-Tasks 1.5.3, 2.1.5, and 2.4.1).
  */
 export function FeedsPage() {
   const [feeds, setFeeds] = useState<FeedHealthSnapshot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pipelineMetrics, setPipelineMetrics] = useState<PipelineMetricsSnapshot | null>(null);
   const [pipelineError, setPipelineError] = useState<string | null>(null);
+  const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +56,23 @@ export function FeedsPage() {
         );
       });
 
+    fetch('/api/v1/weather/regions')
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Weather API returned HTTP ${res.status}`);
+        }
+        return (await res.json()) as RegionalWeatherResponse;
+      })
+      .then((data) => {
+        if (!active) return;
+        setWeather(data);
+        setWeatherError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setWeatherError(err instanceof Error ? err.message : 'Unable to reach weather API');
+      });
+
     return () => {
       active = false;
     };
@@ -77,6 +100,8 @@ export function FeedsPage() {
           </ul>
         )}
       </section>
+
+      <RegionalWeatherPanel weather={weather} error={weatherError} />
 
       <PipelineHealthPanel metrics={pipelineMetrics} error={pipelineError} />
     </>

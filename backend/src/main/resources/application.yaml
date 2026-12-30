@@ -163,3 +163,10 @@ helitrack:
   trails:
     # Maximum tolerated time gap between consecutive reports before splitting a flight leg (HT-TRL-02).
     max-gap: "${HELITRACK_TRAIL_MAX_GAP:PT2M}"
+  weather:
+    # "local" (offline stand-in, default) or "dmi" (live DMI Open Data v2; no API key required since 2 Dec 2025).
+    source: "${HELITRACK_WEATHER_SOURCE:local}"
+    dmi-base-url: "${HELITRACK_DMI_BASE_URL:https://opendataapi.dmi.dk/v2/metObs/collections/observation/items}"
+    connect-timeout: "${HELITRACK_DMI_CONNECT_TIMEOUT:PT5S}"
+    read-timeout: "${HELITRACK_DMI_READ_TIMEOUT:PT10S}"
+    local-qnh-hpa: "${HELITRACK_LOCAL_QNH_HPA:1013.25}"

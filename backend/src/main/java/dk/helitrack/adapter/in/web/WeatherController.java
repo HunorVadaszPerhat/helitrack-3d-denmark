@@ -1,0 +1,101 @@
+package dk.helitrack.adapter.in.web;
+
+import dk.helitrack.application.live.AirspaceRegion;
+import dk.helitrack.application.weather.WeatherCatalogService;
+import dk.helitrack.domain.weather.RegionalWeatherSnapshot;
+import dk.helitrack.domain.weather.WeatherObservation;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * REST endpoint exposing regional Danish sea-level pressure (QNH stand-in), wind, visibility,
+ * cloud cover, temperature, observation age, station identity, and DMI CC BY 4.0 attribution
+ * (Sub-Task 2.4.1).
+ */
+@RestController
+@RequestMapping("/api/v1/weather")
+public class WeatherController {
+
+  private final WeatherCatalogService weatherCatalogService;
+  private final Clock clock;
+
+  public WeatherController(WeatherCatalogService weatherCatalogService, Clock clock) {
+    this.weatherCatalogService = weatherCatalogService;
+    this.clock = clock;
+  }
+
+  @GetMapping("/regions")
+  public RegionalWeatherResponse allRegions() {
+    List<RegionalWeatherView> regions =
+        weatherCatalogService.allRegions().stream().map(WeatherController::toView).toList();
+    return new RegionalWeatherResponse(
+        RegionalWeatherSnapshot.DMI_ATTRIBUTION, clock.instant(), regions);
+  }
+
+  @GetMapping("/regions/{regionId}")
+  public ResponseEntity<RegionalWeatherView> forRegion(@PathVariable String regionId) {
+    AirspaceRegion region;
+    try {
+      region = AirspaceRegion.fromId(regionId);
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+    return weatherCatalogService
+        .forRegion(region)
+        .map(WeatherController::toView)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
+  private static RegionalWeatherView toView(RegionalWeatherSnapshot snapshot) {
+    WeatherObservation obs = snapshot.observation();
+    return new RegionalWeatherView(
+        snapshot.regionId(),
+        snapshot.regionName(),
+        obs.stationId(),
+        obs.stationName(),
+        obs.latitude(),
+        obs.longitude(),
+        obs.pressureHpa(),
+        obs.windSpeedKnots(),
+        obs.windDirectionDeg(),
+        obs.visibilityMetres(),
+        obs.cloudCoverPercent(),
+        obs.temperatureCelsius(),
+        obs.observedAt(),
+        snapshot.ageSeconds(),
+        snapshot.stale(),
+        obs.simulated(),
+        obs.source(),
+        snapshot.attribution());
+  }
+
+  public record RegionalWeatherResponse(
+      String attribution, Instant evaluatedAt, List<RegionalWeatherView> regions) {}
+
+  public record RegionalWeatherView(
+      String regionId,
+      String regionName,
+      String stationId,
+      String stationName,
+      double latitude,
+      double longitude,
+      double pressureHpa,
+      Double windSpeedKnots,
+      Double windDirectionDeg,
+      Double visibilityMetres,
+      Double cloudCoverPercent,
+      Double temperatureCelsius,
+      Instant observedAt,
+      long ageSeconds,
+      boolean stale,
+      boolean simulated,
+      String source,
+      String attribution) {}
+}
