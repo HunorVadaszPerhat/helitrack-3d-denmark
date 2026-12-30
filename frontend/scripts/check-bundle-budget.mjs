@@ -7,7 +7,7 @@
  *      chunk rather than bundled into the entry chunk.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -30,6 +30,15 @@ const globeChunk = Object.entries(manifest).find(([key]) => key.includes('GlobeP
 if (!globeChunk || !globeChunk[1].isDynamicEntry) {
   console.error('Expected GlobePage to be a separate dynamic chunk (React.lazy)');
   process.exit(1);
+}
+
+// Verify Cesium static assets are copied locally to dist/cesium/ (Sub-Task 1.6.1).
+for (const dir of ['Workers', 'ThirdParty', 'Assets', 'Widgets']) {
+  const fullPath = resolve(distDir, 'cesium', dir);
+  if (!existsSync(fullPath)) {
+    console.error(`Missing local Cesium asset directory: ${fullPath}`);
+    process.exit(1);
+  }
 }
 
 // Collect all assets loaded on initial startup (entry + static imports + entry CSS).
@@ -73,4 +82,5 @@ if (totalGzip >= MAX_COMPRESSED_BYTES) {
   );
   process.exit(1);
 }
+console.log('Local Cesium assets verified (dist/cesium/{Workers,ThirdParty,Assets,Widgets}).');
 console.log('Bundle budget check PASSED.');
