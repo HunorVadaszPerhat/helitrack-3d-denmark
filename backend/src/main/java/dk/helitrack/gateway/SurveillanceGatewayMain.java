@@ -18,7 +18,10 @@ import java.util.List;
 public final class SurveillanceGatewayMain {
 
   private static final List<String> BUILTIN_DEFINITIONS =
-      List.of("/asterix/definitions/cat062-ed1.21.def");
+      List.of(
+          "/asterix/definitions/cat021-ed2.7.def",
+          "/asterix/definitions/cat048-ed1.32.def",
+          "/asterix/definitions/cat062-ed1.21.def");
 
   private final AsterixDecoder decoder;
 

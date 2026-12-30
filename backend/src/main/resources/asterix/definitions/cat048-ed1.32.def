@@ -1,0 +1,19 @@
+# EUROCONTROL ASTERIX Category 048 Edition 1.32 — Monoradar Target Reports
+# Format: FRN|ITEM_ID|FORMAT|NAME
+CATEGORY=48
+EDITION=1.32
+NAME=Monoradar Target Reports
+1|I048/010|FIXED:2|Data Source Identifier
+2|I048/140|FIXED:3|Time of Day
+3|I048/020|EXTENDED:1:1|Target Report Descriptor
+4|I048/040|FIXED:4|Measured Position in Polar Co-ordinates
+5|I048/070|FIXED:2|Mode-3/A Code in Octal Representation
+6|I048/090|FIXED:2|Flight Level in Binary Representation
+8|I048/220|FIXED:3|Aircraft Address
+9|I048/240|FIXED:6|Aircraft Identification
+11|I048/161|FIXED:2|Track Number
+12|I048/042|FIXED:4|Calculated Position in Cartesian Co-ordinates
+13|I048/200|FIXED:4|Calculated Track Velocity in Polar Co-ordinates
+14|I048/170|EXTENDED:1:1|Track Status
+27|I048/SP|EXPLICIT|Special Purpose Field
+28|I048/RE|EXPLICIT|Reserved Expansion Field

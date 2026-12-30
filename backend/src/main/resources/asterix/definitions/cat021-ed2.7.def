@@ -1,0 +1,30 @@
+# EUROCONTROL ASTERIX Category 021 Edition 2.7 — ADS-B Target Reports
+# Format: FRN|ITEM_ID|FORMAT|NAME
+CATEGORY=21
+EDITION=2.7
+NAME=ADS-B Target Reports
+1|I021/010|FIXED:2|Data Source Identification
+2|I021/040|EXTENDED:1:1|Target Report Descriptor
+3|I021/161|FIXED:2|Track Number
+4|I021/015|FIXED:1|Service Identification
+5|I021/071|FIXED:3|Time of Applicability for Position
+6|I021/130|FIXED:6|Position in WGS-84 Co-ordinates
+7|I021/131|FIXED:8|High-Resolution Position in WGS-84 Co-ordinates
+8|I021/072|FIXED:3|Time of Applicability for Velocity
+9|I021/150|FIXED:2|Air Speed
+10|I021/151|FIXED:2|True Airspeed
+11|I021/080|FIXED:3|Target Address
+12|I021/073|FIXED:3|Time of Message Reception for Position
+16|I021/140|FIXED:2|Geometric Height
+17|I021/090|EXTENDED:1:1|Quality Indicators
+18|I021/210|FIXED:1|MOPS Version
+19|I021/070|FIXED:2|Mode 3/A Code
+20|I021/230|FIXED:2|Roll Angle
+21|I021/145|FIXED:2|Flight Level
+22|I021/152|FIXED:2|Magnetic Heading
+24|I021/155|FIXED:2|Barometric Vertical Rate
+25|I021/157|FIXED:2|Geometric Vertical Rate
+26|I021/160|FIXED:4|Airborne Ground Vector
+29|I021/170|FIXED:6|Target Identification
+48|I021/RE|EXPLICIT|Reserved Expansion Field
+49|I021/SP|EXPLICIT|Special Purpose Field
