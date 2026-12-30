@@ -16,6 +16,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0004](0004-frontend-typescript-7-1.md) | TypeScript 7.1.2 with `oxlint` and `orval` for the operator frontend | Accepted | 2026-12-29 | 1.1 | `HT-PLT-03` |
 | [ADR-0005](0005-kafka-topic-and-key-design.md) | Kafka topic, partitioning, keying, and retention design | Accepted | 2026-12-30 | 2.1 | `HT-EVT-01`, `HT-PLT-03` |
 | [ADR-0006](0006-event-format-protobuf.md) | Versioned Protocol Buffers (`proto3`) as the Kafka event format | Accepted | 2026-12-30 | 2.1 | `HT-EVT-01`, `HT-PLT-03` |
+| [ADR-0007](0007-position-storage-native-partitions.md) | Native PostgreSQL 17 daily range partitioning for position storage | Accepted | 2026-12-30 | 2.2 | `HT-TRL-01`, `HT-PLT-03` |
 
 ## Standard Structure
 

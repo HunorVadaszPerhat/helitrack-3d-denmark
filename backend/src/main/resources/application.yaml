@@ -148,3 +148,7 @@ helitrack:
       # Mark feed STALE after 3 consecutive failed polls (HT-ING-02) or 90 seconds without fresh data.
       stale-failure-threshold: "${OPENSKY_FEED_STALE_FAILURE_THRESHOLD:3}"
       stale-after: "${OPENSKY_FEED_STALE_AFTER:PT90S}"
+  storage:
+    # Daily position_report partition retention in hours (default 30 days = 720h; never under 48h per HT-TRL-01).
+    position-retention-hours: "${HELITRACK_POSITION_RETENTION_HOURS:720}"
+    partition-lookahead-days: "${HELITRACK_PARTITION_LOOKAHEAD_DAYS:7}"

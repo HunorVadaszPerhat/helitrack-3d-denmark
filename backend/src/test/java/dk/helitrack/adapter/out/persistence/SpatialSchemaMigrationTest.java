@@ -269,7 +269,7 @@ class SpatialSchemaMigrationTest {
         )
         """);
 
-    // Step 3: Upgrade from V1 to latest (V2) and confirm data survival + GiST index creation.
+    // Step 3: Upgrade from V1 to latest (V2 -> V3 partitioned) and confirm data survival + GiST index creation.
     Flyway latestFlyway =
         Flyway.configure()
             .dataSource(dataSource)
@@ -277,9 +277,9 @@ class SpatialSchemaMigrationTest {
             .defaultSchema(upgradeSchema)
             .locations("classpath:db/migration")
             .load();
-    MigrateResult v2Result = latestFlyway.migrate();
-    assertThat(v2Result.migrationsExecuted).isEqualTo(1);
-    assertThat(v2Result.targetSchemaVersion).isEqualTo("2");
+    MigrateResult upgradeResult = latestFlyway.migrate();
+    assertThat(upgradeResult.migrationsExecuted).isGreaterThanOrEqualTo(2);
+    assertThat(upgradeResult.targetSchemaVersion).isEqualTo("3");
 
     Integer survivingRows =
         jdbcTemplate.queryForObject(
