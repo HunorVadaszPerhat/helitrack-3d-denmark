@@ -15,18 +15,25 @@ import {
   SYMBOL_DISTANCE_CONDITION,
   trackToCartesian3,
 } from './helicopterGlobe';
+import { PrimitiveTrackLayer } from './PrimitiveTrackLayer';
+import { selectRenderMode } from './renderPerformance';
 
 interface HelicopterTrackLayerProps {
   tracks: readonly TrackView[];
 }
 
 /**
- * Draws active tracks on the Cesium 3D globe with automatic distance-based LOD:
- * - Close-up (0–15 km): local glTF 2.0 helicopter model oriented nose along true track
- * - At distance (> 15 km): crisp directional SVG rotorcraft symbol
- * - Always paired with a callsign / altitude / speed / source / age data block (Sub-Task 1.6.3).
+ * Draws active tracks on the Cesium 3D globe:
+ * - Below 100 tracks: Resium Entities with close-up glTF model (0–15 km), distant symbol, and
+ *   individual data blocks (Sub-Task 1.6.3).
+ * - At or above 100 tracks: imperative BillboardCollection + clustered LabelCollection primitives
+ *   for 50+ FPS performance (Sub-Task 1.6.5, HT-GEO-03).
  */
 export function HelicopterTrackLayer({ tracks }: HelicopterTrackLayerProps) {
+  if (selectRenderMode(tracks.length) === 'primitive-collection') {
+    return <PrimitiveTrackLayer tracks={tracks} />;
+  }
+
   return (
     <>
       {tracks.map((track) => {

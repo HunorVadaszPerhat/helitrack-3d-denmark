@@ -21,6 +21,7 @@ import {
 } from './danishPresets';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
+import { selectRenderMode } from './renderPerformance';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
 // (Sub-Task 1.6.1: no access token in code, no third-party calls except configured imagery).
@@ -130,6 +131,10 @@ export default function GlobePage() {
             <span aria-hidden="true">▲ </span>
             {terrainConfig.label}
           </span>
+          <span className="ht-status ht-status-fresh">
+            <span aria-hidden="true">◎ </span>
+            {selectRenderMode(tracks.length) === 'primitive-collection' ? 'PRIMITIVES' : 'ENTITIES'}
+          </span>
         </div>
       </div>
 
@@ -160,6 +165,7 @@ export default function GlobePage() {
           infoBox={false}
           selectionIndicator={false}
           requestRenderMode={true}
+          maximumRenderTimeChange={Number.POSITIVE_INFINITY}
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
           <HelicopterTrackLayer tracks={tracks} />
