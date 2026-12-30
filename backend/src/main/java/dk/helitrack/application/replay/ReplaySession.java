@@ -81,6 +81,11 @@ public final class ReplaySession {
     return events.size();
   }
 
+  /** Returns the immutable chronological list of recorded events in this session. */
+  public List<RecordedSurveillanceEvent> recordedEvents() {
+    return events;
+  }
+
   public int totalAlerts() {
     return alerts.size();
   }
