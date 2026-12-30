@@ -435,4 +435,57 @@ body {
   height: 100%;
 }
 
+.ht-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.ht-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--ht-border);
+  background: var(--ht-surface-alt);
+  color: var(--ht-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.ht-preset-btn:hover,
+.ht-preset-btn:focus-visible {
+  border-color: var(--ht-accent);
+  outline: 2px solid var(--ht-accent);
+  outline-offset: 1px;
+}
+
+.ht-preset-btn-active {
+  border-color: var(--ht-accent);
+  background: rgba(74, 168, 255, 0.18);
+  font-weight: 700;
+}
+
+.ht-kbd {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--ht-border);
+  background: var(--ht-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--ht-accent);
+}
+
+.ht-preset-icao {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--ht-text-muted);
+}
+
+
 

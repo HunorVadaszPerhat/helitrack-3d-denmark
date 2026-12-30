@@ -1,7 +1,22 @@
-import { Ion, type ImageryProvider } from 'cesium';
+import {
+  Ion,
+  type ImageryProvider,
+  type TerrainProvider,
+  type Viewer as CesiumViewer,
+} from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { useEffect, useMemo, useState } from 'react';
-import { ImageryLayer, Viewer } from 'resium';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
+import { formatWgs84Position } from '../../shared/aviationFormat';
+import { CameraPresetBar } from './CameraPresetBar';
+import {
+  buildFlyToOptions,
+  createTerrainProvider,
+  findPresetById,
+  resolveTerrainConfig,
+  type CameraPreset,
+  type DanishPresetId,
+} from './danishPresets';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
@@ -10,33 +25,63 @@ Ion.defaultAccessToken = '';
 
 /**
  * Lazy-loaded 3D globe of Danish and North Sea airspace powered by CesiumJS 1.148.1 + Resium
- * 1.29.0 (Sub-Task 1.6.1).
+ * 1.29.0 (Sub-Tasks 1.6.1 & 1.6.2).
  *
- * All Cesium static assets (Workers, ThirdParty, Assets, Widgets) are served locally from
- * {@code /cesium/}, and imagery defaults to local offline tiles replaceable by a local tile folder.
+ * Includes offline-first imagery and terrain plus keyboard-reachable camera presets for Roskilde,
+ * Kastrup, Esbjerg, Tyra East, and the full Denmark overview (arriving within 3 s).
  */
 export default function GlobePage() {
   const imageryConfig = useMemo(() => resolveImageryConfig(import.meta.env), []);
+  const terrainConfig = useMemo(() => resolveTerrainConfig(import.meta.env), []);
+
+  const viewerRef = useRef<CesiumComponentRef<CesiumViewer> | null>(null);
   const [imageryProvider, setImageryProvider] = useState<ImageryProvider | null>(null);
-  const [imageryError, setImageryError] = useState<string | null>(null);
+  const [terrainProvider, setTerrainProvider] = useState<TerrainProvider | undefined>(undefined);
+  const [sceneError, setSceneError] = useState<string | null>(null);
+  const [activePresetId, setActivePresetId] = useState<DanishPresetId>('denmark');
+
+  const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
   useEffect(() => {
     let active = true;
-    createImageryProvider(imageryConfig)
-      .then((provider) => {
+    Promise.all([createImageryProvider(imageryConfig), createTerrainProvider(terrainConfig)])
+      .then(([imagery, terrain]) => {
         if (!active) return;
-        setImageryProvider(provider);
-        setImageryError(null);
+        setImageryProvider(imagery);
+        setTerrainProvider(terrain);
+        setSceneError(null);
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setImageryError(err instanceof Error ? err.message : 'Unable to initialize globe imagery');
+        setSceneError(err instanceof Error ? err.message : 'Unable to initialize 3D scene');
       });
 
     return () => {
       active = false;
     };
-  }, [imageryConfig]);
+  }, [imageryConfig, terrainConfig]);
+
+  const flyToPreset = useCallback((preset: CameraPreset) => {
+    setActivePresetId(preset.id);
+    const viewer = viewerRef.current?.cesiumElement;
+    if (!viewer) {
+      return;
+    }
+    viewer.camera.flyTo(buildFlyToOptions(preset));
+    viewer.scene.requestRender();
+  }, []);
+
+  // Position camera over Denmark immediately once the Viewer mounts.
+  useEffect(() => {
+    const viewer = viewerRef.current?.cesiumElement;
+    if (!viewer) return;
+    const initial = buildFlyToOptions(findPresetById('denmark'));
+    viewer.camera.setView({
+      destination: initial.destination,
+      orientation: initial.orientation,
+    });
+    viewer.scene.requestRender();
+  }, [imageryProvider]);
 
   return (
     <section className="ht-panel">
@@ -44,30 +89,42 @@ export default function GlobePage() {
         <div>
           <h1>3D Globe — Danish &amp; North Sea Airspace</h1>
           <p className="ht-muted">
-            CesiumJS assets served locally from <code>/cesium/</code> · Zero Ion access token
+            Camera: <strong>{activePreset.label}</strong> ({activePreset.icaoCode}) ·{' '}
+            <code>{formatWgs84Position(activePreset.latitude, activePreset.longitude)}</code> ·
+            Press keys <code>0–4</code> to switch view
           </p>
         </div>
-        <span
-          className={
-            imageryConfig.offline ? 'ht-status ht-status-fresh' : 'ht-status ht-status-stale'
-          }
-        >
-          <span aria-hidden="true">{imageryConfig.offline ? '◆ ' : '● '}</span>
-          {imageryConfig.label}
-        </span>
+        <div className="ht-filters">
+          <span
+            className={
+              imageryConfig.offline ? 'ht-status ht-status-fresh' : 'ht-status ht-status-stale'
+            }
+          >
+            <span aria-hidden="true">{imageryConfig.offline ? '◆ ' : '● '}</span>
+            {imageryConfig.label}
+          </span>
+          <span className="ht-status ht-status-fresh">
+            <span aria-hidden="true">▲ </span>
+            {terrainConfig.label}
+          </span>
+        </div>
       </div>
 
-      {imageryError && (
+      <CameraPresetBar activePresetId={activePresetId} onSelectPreset={flyToPreset} />
+
+      {sceneError && (
         <p role="alert" className="ht-error-panel ht-error-detail">
           <span aria-hidden="true">[!] </span>
-          {imageryError}
+          {sceneError}
         </p>
       )}
 
       <div className="ht-globe-frame" aria-label="3D Danish airspace globe">
         <Viewer
+          ref={viewerRef}
           full={false}
           className="ht-globe-canvas"
+          terrainProvider={terrainProvider}
           baseLayer={false}
           baseLayerPicker={false}
           geocoder={false}
