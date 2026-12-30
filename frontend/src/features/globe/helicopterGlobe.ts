@@ -18,8 +18,7 @@ import {
   formatSpeedKnots,
 } from '../../shared/aviationFormat';
 import { isTrackStale } from '../traffic/trackSorting';
-
-export const FEET_TO_METRES = 0.3048;
+import { heightReferenceService } from './heightReferenceService';
 
 /** Local glTF 2.0 procedural helicopter model (nose along +X, Y-up, zero external assets). */
 export const HELICOPTER_MODEL_URL = '/models/helicopter.gltf';
@@ -56,13 +55,13 @@ export const HELICOPTER_SYMBOL_DATA_URI =
 
 /**
  * Converts a track's WGS-84 position and altitude into Cesium Earth-centred Cartesian3
- * coordinates (HT-GEO-02: horizontal placement matches reported lat/lon to sub-centimetre accuracy).
+ * coordinates via the single {@link heightReferenceService} (HT-GEO-01, HT-GEO-02).
  */
 export function trackToCartesian3(
   track: Pick<TrackView, 'latitude' | 'longitude' | 'geometricAltitudeFeet' | 'pressureAltitudeFeet'>
 ): Cartesian3 {
-  const altFeet = track.geometricAltitudeFeet ?? track.pressureAltitudeFeet ?? 0;
-  return Cartesian3.fromDegrees(track.longitude, track.latitude, altFeet * FEET_TO_METRES);
+  const ellipsoidHeightMetres = heightReferenceService.resolveTrackEllipsoidHeightMetres(track);
+  return Cartesian3.fromDegrees(track.longitude, track.latitude, ellipsoidHeightMetres);
 }
 
 /**
