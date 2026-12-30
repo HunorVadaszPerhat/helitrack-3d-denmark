@@ -3,6 +3,7 @@ package dk.helitrack.adapter.out.weather;
 import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.application.weather.WeatherObservationPort;
+import dk.helitrack.domain.altimetry.CoarseDanishTerrainService;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -13,8 +14,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Spring configuration wiring {@link WeatherObservationPort} (live DMI Open Data vs offline local
- * stand-in), {@link WeatherCatalogService}, {@link RegionalAltimetryService}, and {@link
- * DanishGeoidService} (Sub-Tasks 2.4.1–2.4.3).
+ * stand-in), {@link WeatherCatalogService}, {@link RegionalAltimetryService}, {@link
+ * DanishGeoidService}, and {@link CoarseDanishTerrainService} (Sub-Tasks 2.4.1–2.4.4).
  */
 @Configuration
 @EnableConfigurationProperties(WeatherProperties.class)
@@ -49,5 +50,10 @@ public class WeatherAdapterConfiguration {
   @Bean
   DanishGeoidService danishGeoidService() {
     return new DanishGeoidService();
+  }
+
+  @Bean
+  CoarseDanishTerrainService coarseDanishTerrainService() {
+    return new CoarseDanishTerrainService();
   }
 }

@@ -9,9 +9,11 @@ import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.domain.altimetry.AltimetryCorrection;
+import dk.helitrack.domain.altimetry.CoarseDanishTerrainService;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
 import dk.helitrack.domain.altimetry.GeoidModelId;
 import dk.helitrack.domain.altimetry.GeoidUndulation;
+import dk.helitrack.domain.altimetry.HeightAboveGround;
 import dk.helitrack.domain.model.AltitudeReference;
 import java.time.Clock;
 import java.time.Instant;
@@ -22,7 +24,8 @@ import org.springframework.http.ResponseEntity;
 
 /**
  * Verifies {@link WeatherController} exposes current pressure, age, station, DMI attribution, ISA
- * pressure-to-MSL altimetry correction, and DVR90/EGM2008 geoid undulation (Sub-Tasks 2.4.1–2.4.3).
+ * pressure-to-MSL altimetry correction, DVR90/EGM2008 geoid undulation, and coarse-terrain height
+ * above ground (Sub-Tasks 2.4.1–2.4.4).
  */
 class WeatherControllerTest {
 
@@ -37,7 +40,8 @@ class WeatherControllerTest {
         new WeatherCatalogService(new LocalWeatherStandInAdapter(props, clock), clock);
     RegionalAltimetryService altimetry = new RegionalAltimetryService(catalog, clock);
     DanishGeoidService geoid = new DanishGeoidService();
-    WeatherController controller = new WeatherController(catalog, altimetry, geoid, clock);
+    CoarseDanishTerrainService terrain = new CoarseDanishTerrainService();
+    WeatherController controller = new WeatherController(catalog, altimetry, geoid, terrain, clock);
 
     WeatherController.RegionalWeatherResponse response = controller.allRegions();
     assertThat(response.attribution()).contains("Danish Meteorological Institute (DMI)");
@@ -76,6 +80,12 @@ class WeatherControllerTest {
     assertThat(tyraGeoid.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(tyraGeoid.getBody()).isNotNull();
     assertThat(tyraGeoid.getBody().model()).isEqualTo(GeoidModelId.EGM2008);
+
+    ResponseEntity<HeightAboveGround> roskildeParked =
+        controller.heightAboveGround(146.0, 55.5856, 12.1314);
+    assertThat(roskildeParked.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(roskildeParked.getBody()).isNotNull();
+    assertThat(roskildeParked.getBody().heightAglFeet()).isCloseTo(0.0, within(15.0));
 
     assertThat(controller.forRegion("unknown-region").getStatusCode())
         .isEqualTo(HttpStatus.BAD_REQUEST);

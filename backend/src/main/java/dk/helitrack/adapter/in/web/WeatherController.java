@@ -4,8 +4,10 @@ import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.domain.altimetry.AltimetryCorrection;
+import dk.helitrack.domain.altimetry.CoarseDanishTerrainService;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
 import dk.helitrack.domain.altimetry.GeoidUndulation;
+import dk.helitrack.domain.altimetry.HeightAboveGround;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.PressureAltitude;
 import dk.helitrack.domain.weather.RegionalWeatherSnapshot;
@@ -23,7 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * REST endpoint exposing regional Danish sea-level pressure (QNH stand-in), wind, visibility,
  * cloud cover, temperature, observation age, station identity, DMI CC BY 4.0 attribution, ISA
- * pressure-to-MSL altimetry correction, and DVR90/EGM2008 geoid undulation (Sub-Tasks 2.4.1–2.4.3).
+ * pressure-to-MSL altimetry correction, DVR90/EGM2008 geoid undulation, and coarse-terrain height
+ * above ground (Sub-Tasks 2.4.1–2.4.4).
  */
 @RestController
 @RequestMapping("/api/v1/weather")
@@ -32,16 +35,19 @@ public class WeatherController {
   private final WeatherCatalogService weatherCatalogService;
   private final RegionalAltimetryService altimetryService;
   private final DanishGeoidService geoidService;
+  private final CoarseDanishTerrainService terrainService;
   private final Clock clock;
 
   public WeatherController(
       WeatherCatalogService weatherCatalogService,
       RegionalAltimetryService altimetryService,
       DanishGeoidService geoidService,
+      CoarseDanishTerrainService terrainService,
       Clock clock) {
     this.weatherCatalogService = weatherCatalogService;
     this.altimetryService = altimetryService;
     this.geoidService = geoidService;
+    this.terrainService = terrainService;
     this.clock = clock;
   }
 
@@ -89,6 +95,16 @@ public class WeatherController {
       @RequestParam double lat, @RequestParam double lon) {
     try {
       return ResponseEntity.ok(geoidService.undulationAt(lat, lon));
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  @GetMapping("/agl")
+  public ResponseEntity<HeightAboveGround> heightAboveGround(
+      @RequestParam double altitudeMslFt, @RequestParam double lat, @RequestParam double lon) {
+    try {
+      return ResponseEntity.ok(terrainService.heightAboveGround(altitudeMslFt, lat, lon));
     } catch (IllegalArgumentException ex) {
       return ResponseEntity.badRequest().build();
     }
