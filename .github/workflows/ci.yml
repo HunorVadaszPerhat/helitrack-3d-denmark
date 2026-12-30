@@ -279,3 +279,46 @@ jobs:
         with:
           name: phase1-traceability-matrix
           path: docs/traceability/phase1-traceability-matrix.md
+
+  e2e-playwright:
+    name: End-to-end Playwright test (simulator -> API -> 3D globe < 10 s)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [backend-test, frontend-check]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start PostgreSQL 17 + PostGIS 3.7
+        run: |
+          ./infra/scripts/init-local-secrets.sh
+          docker compose --env-file infra/config/pipeline.env up -d --wait postgres
+
+      - name: Package backend JAR and install frontend + Playwright Chromium
+        run: |
+          (cd backend && ./mvnw -B -DskipTests package)
+          (cd frontend && npm ci --no-audit --no-fund && npx playwright install chromium)
+
+      - name: Run Playwright E2E test (1.7.5)
+        run: |
+          chmod +x infra/scripts/run-e2e.sh
+          ./infra/scripts/run-e2e.sh
+
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose --env-file infra/config/pipeline.env down -v

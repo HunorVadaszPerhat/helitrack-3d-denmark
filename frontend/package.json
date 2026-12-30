@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "bundle:check": "node scripts/check-bundle-budget.mjs",
     "sbom": "cyclonedx-npm --spec-version 1.5 --output-format JSON --output-file dist/bom.json --omit dev",
     "api:generate": "orval --config orval.config.ts",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "7.0.1",
+    "@playwright/test": "1.66.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "19.3.4",

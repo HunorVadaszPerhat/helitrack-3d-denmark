@@ -38,7 +38,8 @@ import org.springframework.web.context.WebApplicationContext;
       "spring.config.import=",
       "spring.flyway.enabled=false",
       "spring.jpa.hibernate.ddl-auto=none",
-      "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect"
+      "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect",
+      "helitrack.simulator.feeder.enabled=false"
     })
 class HeliTrackApplicationTests {
 

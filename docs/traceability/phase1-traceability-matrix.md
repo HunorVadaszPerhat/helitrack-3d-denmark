@@ -1,6 +1,6 @@
 # HeliTrack 3D Denmark — Phase 1 Requirements Traceability Matrix
 
-Generated automatically by `infra/scripts/generate-traceability-matrix.mjs` (2026-12-30T11:25:19Z).
+Generated automatically by `infra/scripts/generate-traceability-matrix.mjs` (2026-12-30T11:54:08Z).
 
 | Requirement | Feature | Proven by | Evidence | Result |
 |---|---|---|---|---|

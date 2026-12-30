@@ -9,7 +9,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
 import { listTracks } from '../../api/generated/helitrack';
 import type { TrackView } from '../../api/generated/model';
-import { formatWgs84Position } from '../../shared/aviationFormat';
+import {
+  formatAltitudeFeet,
+  formatDataAge,
+  formatWgs84Position,
+} from '../../shared/aviationFormat';
+import { trackKey } from '../traffic/trackSorting';
 import { CameraPresetBar } from './CameraPresetBar';
 import {
   buildFlyToOptions,
@@ -69,19 +74,24 @@ export default function GlobePage() {
 
   useEffect(() => {
     let active = true;
-    listTracks()
-      .then((res) => {
-        if (!active) return;
-        if (res.status === 200) {
-          setTracks(res.data.tracks);
-          viewerRef.current?.cesiumElement?.scene.requestRender();
-        }
-      })
-      .catch(() => {
-        // Keep globe operational even when backend is offline.
-      });
+    const poll = () => {
+      listTracks()
+        .then((res) => {
+          if (!active) return;
+          if (res.status === 200) {
+            setTracks(res.data.tracks);
+            viewerRef.current?.cesiumElement?.scene.requestRender();
+          }
+        })
+        .catch(() => {
+          // Keep globe operational even when backend is offline.
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, 2000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -139,6 +149,19 @@ export default function GlobePage() {
       </div>
 
       <CameraPresetBar activePresetId={activePresetId} onSelectPreset={flyToPreset} />
+
+      {tracks.length > 0 && (
+        <ul className="ht-globe-tracks" aria-label="Active tracks on globe">
+          {tracks.slice(0, 12).map((track) => (
+            <li key={trackKey(track)} className="ht-globe-track-pill">
+              <strong>{track.callsign ?? track.icao24}</strong>
+              <span className="ht-sub-meta"> [{track.provenance}]</span>
+              <span> · {formatAltitudeFeet(track.pressureAltitudeFeet)}</span>
+              <span className="ht-sub-meta"> · {formatDataAge(track.dataAgeSeconds)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {sceneError && (
         <p role="alert" className="ht-error-panel ht-error-detail">

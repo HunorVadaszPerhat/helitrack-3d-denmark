@@ -82,6 +82,9 @@ helitrack:
     speed-multiplier: "${HELITRACK_SIM_SPEED_MULTIPLIER:1.0}"
     # Optional fixed ISO-8601 UTC start instant for byte-identical runs (empty uses startup UTC time).
     start-time: "${HELITRACK_SIM_START_TIME:}"
+    feeder:
+      enabled: "${HELITRACK_SIM_FEEDER_ENABLED:true}"
+      interval-ms: "${HELITRACK_SIM_FEEDER_INTERVAL_MS:1000}"
     sensor:
       # Standard deviations per axis; reports are clipped at 4 sigma.
       position-noise-metres: "${HELITRACK_SIM_POSITION_NOISE_M:10.0}"
