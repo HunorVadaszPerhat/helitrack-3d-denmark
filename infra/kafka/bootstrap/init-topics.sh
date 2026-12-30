@@ -73,29 +73,41 @@ kafka_murmur2_partition() {
   echo $(( positive % num_partitions ))
 }
 
-echo "Creating topic '${TOPIC_NAME}' (partitions=${TOPIC_PARTITIONS}, rf=${TOPIC_REPLICATION_FACTOR}, retention.ms=${TOPIC_RETENTION_MS})..."
-/opt/kafka/bin/kafka-topics.sh \
-  --bootstrap-server "${BOOTSTRAP_SERVER}" \
-  --create \
-  --if-not-exists \
-  --topic "${TOPIC_NAME}" \
-  --partitions "${TOPIC_PARTITIONS}" \
-  --replication-factor "${TOPIC_REPLICATION_FACTOR}" \
-  --config "retention.ms=${TOPIC_RETENTION_MS}" \
-  --config "cleanup.policy=delete"
+create_and_verify_topic() {
+  local name="$1"
+  local partitions="$2"
+  local retention_ms="$3"
+  local cleanup_policy="$4"
 
-echo "Verifying topic configuration..."
-TOPIC_DESC="$(/opt/kafka/bin/kafka-topics.sh --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic "${TOPIC_NAME}")"
-echo "${TOPIC_DESC}"
+  echo "Creating topic '${name}' (partitions=${partitions}, rf=${TOPIC_REPLICATION_FACTOR}, retention.ms=${retention_ms}, cleanup.policy=${cleanup_policy})..."
+  /opt/kafka/bin/kafka-topics.sh \
+    --bootstrap-server "${BOOTSTRAP_SERVER}" \
+    --create \
+    --if-not-exists \
+    --topic "${name}" \
+    --partitions "${partitions}" \
+    --replication-factor "${TOPIC_REPLICATION_FACTOR}" \
+    --config "retention.ms=${retention_ms}" \
+    --config "cleanup.policy=${cleanup_policy}"
 
-if ! grep -q "PartitionCount: ${TOPIC_PARTITIONS}" <<< "${TOPIC_DESC}"; then
-  echo "ERROR: Expected PartitionCount ${TOPIC_PARTITIONS} for topic '${TOPIC_NAME}'." >&2
-  exit 1
-fi
-if ! grep -q "retention.ms=${TOPIC_RETENTION_MS}" <<< "${TOPIC_DESC}"; then
-  echo "ERROR: Expected retention.ms=${TOPIC_RETENTION_MS} for topic '${TOPIC_NAME}'." >&2
-  exit 1
-fi
+  local desc
+  desc="$(/opt/kafka/bin/kafka-topics.sh --bootstrap-server "${BOOTSTRAP_SERVER}" --describe --topic "${name}")"
+  echo "${desc}"
+
+  if ! grep -q "PartitionCount: ${partitions}" <<< "${desc}"; then
+    echo "ERROR: Expected PartitionCount ${partitions} for topic '${name}'." >&2
+    exit 1
+  fi
+  if ! grep -q "retention.ms=${retention_ms}" <<< "${desc}"; then
+    echo "ERROR: Expected retention.ms=${retention_ms} for topic '${name}'." >&2
+    exit 1
+  fi
+}
+
+# ADR-0005 core topics (all co-partitioned by uppercase ICAO24 key).
+create_and_verify_topic "${TOPIC_NAME}" "${TOPIC_PARTITIONS}" "${TOPIC_RETENTION_MS}" "delete"
+create_and_verify_topic "${HELITRACK_TRACK_TOPIC:-track.state}" "${TOPIC_PARTITIONS}" "${HELITRACK_TRACK_RETENTION_MS:-86400000}" "compact,delete"
+create_and_verify_topic "${HELITRACK_ALERT_TOPIC:-alert.event}" "${TOPIC_PARTITIONS}" "${HELITRACK_ALERT_RETENTION_MS:-2592000000}" "delete"
 
 EXPECTED_PARTITION="$(kafka_murmur2_partition "${SMOKE_ICAO24}" "${TOPIC_PARTITIONS}")"
 SMOKE_ID="bootstrap-$(date -u +%Y%m%dT%H%M%SZ)-$$"
