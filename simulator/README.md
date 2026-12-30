@@ -42,3 +42,9 @@ when `HELITRACK_BBOX_*` is widened to cover the North Sea and a platform receive
 - `SimulationClock` is an injectable UTC clock supporting `1.0` to `60.0` speed acceleration (`HELITRACK_SIM_SPEED_MULTIPLIER`) and an optional fixed start instant (`HELITRACK_SIM_START_TIME`).
 - Running the same scenarios with the same seed and start time produces byte-identical serialized output, whether stepped at 1× or 60× speed.
 
+## Attitude and rotor data (Sub-Task 1.4.5, HT-SIM-02)
+
+- ADS-B carries neither pitch nor rotor speed. `HelicopterAttitudeSynthesizer` derives pitch, coordinated-turn roll, yaw, and main/tail rotor speed (% nominal) from simulated kinematics and unconditionally stamps `provenance=SIMULATED`.
+- `backend/src/main/resources/schemas/attitude-sample.schema.json` (Draft 2020-12) and `AttitudeSampleSchemaValidator` refuse any attitude sample without a valid `provenance` field (`SIMULATED`, `DERIVED`, or `RECORDED`).
+
+

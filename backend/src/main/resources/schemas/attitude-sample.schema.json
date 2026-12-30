@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helitrack.dk/schemas/attitude-sample.schema.json",
+  "title": "HeliTrack Helicopter Attitude and Rotor Sample",
+  "description": "Pitch, roll, yaw, and main/tail rotor speed telemetry for a helicopter. ADS-B carries neither pitch nor rotor speed, so every sample must carry an explicit provenance field (Sub-Task 1.4.5, HT-SIM-02, HT-ATT-01).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "icao24",
+    "timeOfApplicability",
+    "timeOfReceipt",
+    "sourceId",
+    "provenance",
+    "pitchDegrees",
+    "rollDegrees",
+    "yawDegrees",
+    "mainRotorSpeedPercent",
+    "tailRotorSpeedPercent"
+  ],
+  "properties": {
+    "icao24": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{6}$",
+      "description": "24-bit ICAO Mode-S aircraft address as 6 hex characters."
+    },
+    "timeOfApplicability": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC instant when the attitude state applied."
+    },
+    "timeOfReceipt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC instant when the sample was received by HeliTrack."
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the surveillance or simulator source."
+    },
+    "provenance": {
+      "type": "string",
+      "enum": [
+        "SIMULATED",
+        "DERIVED",
+        "RECORDED"
+      ],
+      "description": "Mandatory origin label for attitude and rotor values. Simulated samples are always SIMULATED."
+    },
+    "pitchDegrees": {
+      "type": "number",
+      "minimum": -90.0,
+      "maximum": 90.0,
+      "description": "Fuselage pitch in degrees (NED convention: positive raises the nose)."
+    },
+    "rollDegrees": {
+      "type": "number",
+      "minimum": -180.0,
+      "maximum": 180.0,
+      "description": "Fuselage roll/bank angle in degrees (NED convention: positive lowers the right side)."
+    },
+    "yawDegrees": {
+      "type": "number",
+      "minimum": 0.0,
+      "exclusiveMaximum": 360.0,
+      "description": "Nose heading True in degrees [0, 360) (090 points east)."
+    },
+    "mainRotorSpeedPercent": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 130.0,
+      "description": "Main rotor speed (Nr) as a percentage of nominal flight RPM."
+    },
+    "tailRotorSpeedPercent": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 130.0,
+      "description": "Tail rotor speed as a percentage of nominal flight RPM."
+    }
+  }
+}

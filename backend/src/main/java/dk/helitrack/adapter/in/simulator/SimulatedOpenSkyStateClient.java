@@ -45,6 +45,7 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
   private final List<ScenarioSimulationRunner> runners;
   private final SensorModel sensorModel;
   private final OpenSkyStateVectorMapper mapper;
+  private final HelicopterAttitudeSynthesizer attitudeSynthesizer;
   private final Clock clock;
   private final GeoBoundingBox defaultBoundingBox;
   private final Deque<Frame> history = new ArrayDeque<>();
@@ -63,6 +64,8 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
     }
     this.sensorModel = Objects.requireNonNull(sensorModel, "sensorModel must not be null");
     this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
+    this.attitudeSynthesizer =
+        new HelicopterAttitudeSynthesizer(SimulatorTrafficConfiguration.SIMULATED_SOURCE_ID);
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
     this.defaultBoundingBox =
         Objects.requireNonNull(defaultBoundingBox, "defaultBoundingBox must not be null");
@@ -97,6 +100,29 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
       }
     }
     return mapper.mapEnvelope(now.getEpochSecond(), rows, now, OptionalInt.empty());
+  }
+
+  /**
+   * Returns synthesized attitude and rotor-speed samples for all departed flights at the current
+   * simulation instant, unconditionally marked {@code SIMULATED} (Sub-Task 1.4.5, HT-SIM-02).
+   */
+  public synchronized List<dk.helitrack.domain.model.AttitudeSample> fetchAttitudeSamples() {
+    Instant now = clock.instant();
+    advanceTo(now);
+
+    Frame latest = history.peekLast();
+    if (latest == null) {
+      return List.of();
+    }
+    List<dk.helitrack.domain.model.AttitudeSample> samples = new ArrayList<>();
+    for (ScenarioSimulationRunner.SimulatedFlightSample flight : latest.flights()) {
+      if (!flight.departed()) {
+        continue;
+      }
+      samples.add(
+          attitudeSynthesizer.synthesize(flight.flightPlan().icao24(), flight.state(), now));
+    }
+    return List.copyOf(samples);
   }
 
   /** Steps all scenarios in lockstep up to {@code now} and records one history frame per step. */
