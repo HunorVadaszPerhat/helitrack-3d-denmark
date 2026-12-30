@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.out.weather;
 
+import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.application.weather.WeatherObservationPort;
 import java.time.Clock;
@@ -11,7 +12,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Spring configuration wiring {@link WeatherObservationPort} (live DMI Open Data vs offline local
- * stand-in) and {@link WeatherCatalogService} (Sub-Task 2.4.1).
+ * stand-in), {@link WeatherCatalogService}, and {@link RegionalAltimetryService} (Sub-Tasks 2.4.1
+ * and 2.4.2).
  */
 @Configuration
 @EnableConfigurationProperties(WeatherProperties.class)
@@ -35,5 +37,11 @@ public class WeatherAdapterConfiguration {
     WeatherCatalogService service = new WeatherCatalogService(port, clock);
     service.refresh();
     return service;
+  }
+
+  @Bean
+  RegionalAltimetryService regionalAltimetryService(
+      WeatherCatalogService weatherCatalogService, Clock clock) {
+    return new RegionalAltimetryService(weatherCatalogService, clock);
   }
 }

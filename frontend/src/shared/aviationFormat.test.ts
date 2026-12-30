@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatAltitudeFeet,
+  formatAltitudeWithReference,
   formatDataAge,
   formatDegreesTrue,
   formatSpeedKnots,
@@ -9,7 +10,7 @@ import {
   formatWgs84Position,
 } from './aviationFormat';
 
-describe('Centralized aviation units and UTC Z time formatting (1.5.5)', () => {
+describe('Centralized aviation units and UTC Z time formatting (1.5.5, 2.4.2)', () => {
   it('formats altitudes in feet with thousands separator and safe missing handling', () => {
     expect(formatAltitudeFeet(1500)).toBe('1,500 ft');
     expect(formatAltitudeFeet(1499.6)).toBe('1,500 ft');
@@ -19,6 +20,21 @@ describe('Centralized aviation units and UTC Z time formatting (1.5.5)', () => {
     expect(formatAltitudeFeet(null)).toBe('—');
     expect(formatAltitudeFeet(undefined)).toBe('—');
     expect(formatAltitudeFeet(Number.NaN)).toBe('—');
+  });
+
+  it('labels every altitude with its vertical reference datum and UNCORRECTED flag (HT-ALT-01, HT-ALT-03)', () => {
+    expect(formatAltitudeWithReference(1500, 'STANDARD_PRESSURE_1013_25_HPA')).toBe(
+      '1,500 ft FL (1013.25 hPa)'
+    );
+    expect(formatAltitudeWithReference(859, 'MEAN_SEA_LEVEL')).toBe('859 ft MSL');
+    expect(formatAltitudeWithReference(713, 'GROUND_LEVEL')).toBe('713 ft AGL');
+    expect(formatAltitudeWithReference(979, 'WGS84_ELLIPSOID')).toBe(
+      '979 ft ELLIPSOID (WGS-84)'
+    );
+    expect(formatAltitudeWithReference(1500, 'STANDARD_PRESSURE_1013_25_HPA', false)).toBe(
+      '1,500 ft FL (1013.25 hPa) [UNCORRECTED]'
+    );
+    expect(formatAltitudeWithReference(null, 'MEAN_SEA_LEVEL')).toBe('—');
   });
 
   it('formats ground speeds in knots and clamps negative noise to 0 kt', () => {

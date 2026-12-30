@@ -1,7 +1,11 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.weather.WeatherCatalogService;
+import dk.helitrack.domain.altimetry.AltimetryCorrection;
+import dk.helitrack.domain.model.AltitudeUnit;
+import dk.helitrack.domain.model.PressureAltitude;
 import dk.helitrack.domain.weather.RegionalWeatherSnapshot;
 import dk.helitrack.domain.weather.WeatherObservation;
 import java.time.Clock;
@@ -11,22 +15,28 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * REST endpoint exposing regional Danish sea-level pressure (QNH stand-in), wind, visibility,
- * cloud cover, temperature, observation age, station identity, and DMI CC BY 4.0 attribution
- * (Sub-Task 2.4.1).
+ * cloud cover, temperature, observation age, station identity, DMI CC BY 4.0 attribution, and
+ * ISA pressure-to-MSL altimetry correction (Sub-Tasks 2.4.1 and 2.4.2).
  */
 @RestController
 @RequestMapping("/api/v1/weather")
 public class WeatherController {
 
   private final WeatherCatalogService weatherCatalogService;
+  private final RegionalAltimetryService altimetryService;
   private final Clock clock;
 
-  public WeatherController(WeatherCatalogService weatherCatalogService, Clock clock) {
+  public WeatherController(
+      WeatherCatalogService weatherCatalogService,
+      RegionalAltimetryService altimetryService,
+      Clock clock) {
     this.weatherCatalogService = weatherCatalogService;
+    this.altimetryService = altimetryService;
     this.clock = clock;
   }
 
@@ -51,6 +61,22 @@ public class WeatherController {
         .map(WeatherController::toView)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
+  @GetMapping("/altimetry/correct")
+  public ResponseEntity<AltimetryCorrection> correctPressureAltitude(
+      @RequestParam double pressureAltitudeFt,
+      @RequestParam(defaultValue = "denmark") String regionId) {
+    AirspaceRegion region;
+    try {
+      region = AirspaceRegion.fromId(regionId);
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+    AltimetryCorrection result =
+        altimetryService.correctForRegion(
+            PressureAltitude.of(pressureAltitudeFt, AltitudeUnit.FEET), region);
+    return ResponseEntity.ok(result);
   }
 
   private static RegionalWeatherView toView(RegionalWeatherSnapshot snapshot) {

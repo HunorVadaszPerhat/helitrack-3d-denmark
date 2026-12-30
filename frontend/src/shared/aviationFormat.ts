@@ -24,6 +24,37 @@ export function formatAltitudeFeet(feet: number | null | undefined): string {
   return `${INTEGER_FORMAT.format(normalized)} ft`;
 }
 
+export type AltitudeReferenceDatum =
+  | 'STANDARD_PRESSURE_1013_25_HPA'
+  | 'MEAN_SEA_LEVEL'
+  | 'GROUND_LEVEL'
+  | 'WGS84_ELLIPSOID';
+
+const ALTITUDE_REFERENCE_LABELS: Record<AltitudeReferenceDatum, string> = {
+  STANDARD_PRESSURE_1013_25_HPA: 'FL (1013.25 hPa)',
+  MEAN_SEA_LEVEL: 'MSL',
+  GROUND_LEVEL: 'AGL',
+  WGS84_ELLIPSOID: 'ELLIPSOID (WGS-84)',
+};
+
+/**
+ * Formats an altitude in feet with its mandatory vertical reference label (Sub-Task 2.4.2,
+ * HT-ALT-01: flight level, mean sea level, ground, or ellipsoid) and optional UNCORRECTED tag
+ * (HT-ALT-03).
+ */
+export function formatAltitudeWithReference(
+  feet: number | null | undefined,
+  reference: AltitudeReferenceDatum,
+  corrected = true
+): string {
+  const base = formatAltitudeFeet(feet);
+  if (base === MISSING) {
+    return MISSING;
+  }
+  const datumLabel = ALTITUDE_REFERENCE_LABELS[reference];
+  return corrected ? `${base} ${datumLabel}` : `${base} ${datumLabel} [UNCORRECTED]`;
+}
+
 /** Formats a ground speed in knots (e.g. "120 kt"), or "—" when absent/non-finite. */
 export function formatSpeedKnots(knots: number | null | undefined): string {
   if (knots === null || knots === undefined || !Number.isFinite(knots)) {
