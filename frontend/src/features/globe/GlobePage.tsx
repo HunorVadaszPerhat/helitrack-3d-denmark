@@ -24,6 +24,8 @@ import {
   type CameraPreset,
   type DanishPresetId,
 } from './danishPresets';
+import { FlightTrailLayer } from './FlightTrailLayer';
+import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 import { selectRenderMode } from './renderPerformance';
@@ -48,6 +50,8 @@ export default function GlobePage() {
   const [imageryProvider, setImageryProvider] = useState<ImageryProvider | null>(null);
   const [terrainProvider, setTerrainProvider] = useState<TerrainProvider | undefined>(undefined);
   const [tracks, setTracks] = useState<TrackView[]>([]);
+  const [trails, setTrails] = useState<AircraftTrailData[]>([]);
+  const [selectedIcao24, setSelectedIcao24] = useState<string | null>(null);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<DanishPresetId>('denmark');
 
@@ -95,6 +99,37 @@ export default function GlobePage() {
     };
   }, []);
 
+  // Fetch simplified 3D trails for up to 50 active tracks (Sub-Task 2.2.5).
+  useEffect(() => {
+    if (tracks.length === 0) {
+      setTrails([]);
+      return;
+    }
+    let active = true;
+    const targetIcaos = Array.from(new Set(tracks.map((t) => t.icao24))).slice(0, 50);
+
+    Promise.all(
+      targetIcaos.map(async (icao24): Promise<AircraftTrailData | null> => {
+        try {
+          const res = await fetch(`/api/v1/tracks/${encodeURIComponent(icao24)}/trail?format=json`);
+          if (!res.ok) return null;
+          const body = (await res.json()) as AircraftTrailData;
+          return body.segments && body.segments.length > 0 ? body : null;
+        } catch {
+          return null;
+        }
+      })
+    ).then((loaded) => {
+      if (!active) return;
+      setTrails(loaded.filter((item): item is AircraftTrailData => item !== null));
+      viewerRef.current?.cesiumElement?.scene.requestRender();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [tracks]);
+
   const flyToPreset = useCallback((preset: CameraPreset) => {
     setActivePresetId(preset.id);
     const viewer = viewerRef.current?.cesiumElement;
@@ -125,7 +160,8 @@ export default function GlobePage() {
           <p className="ht-muted">
             Camera: <strong>{activePreset.label}</strong> ({activePreset.icaoCode}) ·{' '}
             <code>{formatWgs84Position(activePreset.latitude, activePreset.longitude)}</code> ·
-            Tracks: <strong>{tracks.length}</strong> · Press keys <code>0–4</code> to switch view
+            Tracks: <strong>{tracks.length}</strong> · Trails: <strong>{trails.length}</strong> ·
+            Press keys <code>0–4</code> to switch view
           </p>
         </div>
         <div className="ht-filters">
@@ -152,14 +188,34 @@ export default function GlobePage() {
 
       {tracks.length > 0 && (
         <ul className="ht-globe-tracks" aria-label="Active tracks on globe">
-          {tracks.slice(0, 12).map((track) => (
-            <li key={trackKey(track)} className="ht-globe-track-pill">
-              <strong>{track.callsign ?? track.icao24}</strong>
-              <span className="ht-sub-meta"> [{track.provenance}]</span>
-              <span> · {formatAltitudeFeet(track.pressureAltitudeFeet)}</span>
-              <span className="ht-sub-meta"> · {formatDataAge(track.dataAgeSeconds)}</span>
-            </li>
-          ))}
+          {tracks.slice(0, 12).map((track) => {
+            const isSelected = selectedIcao24 === track.icao24;
+            return (
+              <li key={trackKey(track)} className="ht-globe-track-pill">
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setSelectedIcao24((prev) => (prev === track.icao24 ? null : track.icao24))
+                  }
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    padding: 0,
+                    font: 'inherit',
+                  }}
+                >
+                  <strong>{track.callsign ?? track.icao24}</strong>
+                  <span className="ht-sub-meta"> [{track.provenance}]</span>
+                  <span> · {formatAltitudeFeet(track.pressureAltitudeFeet)}</span>
+                  <span className="ht-sub-meta"> · {formatDataAge(track.dataAgeSeconds)}</span>
+                  {isSelected && <span className="ht-sub-meta"> · [CURTAIN]</span>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -191,6 +247,7 @@ export default function GlobePage() {
           maximumRenderTimeChange={Number.POSITIVE_INFINITY}
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
+          <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
       </div>
