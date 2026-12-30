@@ -34,9 +34,21 @@ public class StompWebSocketConfiguration implements WebSocketMessageBrokerConfig
   /** Maximum inbound STOMP message size (128 kB). */
   public static final int MESSAGE_SIZE_LIMIT_BYTES = 128 * 1024;
 
+  /** STOMP heartbeat interval in milliseconds (server-to-client & client-to-server). */
+  public static final long HEARTBEAT_INTERVAL_MS = 4_000L;
+
   @Override
   public void configureMessageBroker(MessageBrokerRegistry registry) {
-    registry.enableSimpleBroker("/topic");
+    org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler heartbeatScheduler =
+        new org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler();
+    heartbeatScheduler.setPoolSize(1);
+    heartbeatScheduler.setThreadNamePrefix("stomp-heartbeat-");
+    heartbeatScheduler.initialize();
+
+    registry
+        .enableSimpleBroker("/topic")
+        .setHeartbeatValue(new long[] {HEARTBEAT_INTERVAL_MS, HEARTBEAT_INTERVAL_MS})
+        .setTaskScheduler(heartbeatScheduler);
     registry.setApplicationDestinationPrefixes("/app");
     registry.setPreservePublishOrder(true);
   }

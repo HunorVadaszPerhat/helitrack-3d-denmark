@@ -98,10 +98,25 @@ class ConflatingClientFanOutTest {
           stalledReceived.add(delta);
         });
 
+    CountDownLatch healthyInitialDone = new CountDownLatch(2);
     AtomicInteger healthy1Count = new AtomicInteger(0);
     AtomicInteger healthy2Count = new AtomicInteger(0);
-    fanOut.registerClient("client-healthy-1", "north-sea", d -> healthy1Count.incrementAndGet());
-    fanOut.registerClient("client-healthy-2", "north-sea", d -> healthy2Count.incrementAndGet());
+    fanOut.registerClient(
+        "client-healthy-1",
+        "north-sea",
+        d -> {
+          if (healthy1Count.incrementAndGet() == 1) {
+            healthyInitialDone.countDown();
+          }
+        });
+    fanOut.registerClient(
+        "client-healthy-2",
+        "north-sea",
+        d -> {
+          if (healthy2Count.incrementAndGet() == 1) {
+            healthyInitialDone.countDown();
+          }
+        });
 
     ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     Instant start = Instant.parse("2026-12-30T16:00:00Z");
@@ -109,10 +124,11 @@ class ConflatingClientFanOutTest {
     int maxObservedStalledPending = 0;
 
     try {
-      // Trigger first flush so client-stalled enters its blocked socket write.
+      // Trigger first flush so client-stalled enters its blocked socket write, and wait for healthy clients to complete their initial async flush.
       fanOut.enqueue(delta("north-sea", ++seq, "458800", 1000.0, start));
       fanOut.flushAllAsync(start, executor);
       assertThat(stalledEntered.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(healthyInitialDone.await(5, TimeUnit.SECONDS)).isTrue();
 
       // Stream 1 full hour (3,600 s * 20 aircraft = 72,000 updates) while client-stalled is stuck.
       for (int sec = 1; sec <= simulatedSeconds; sec++) {

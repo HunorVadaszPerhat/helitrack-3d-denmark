@@ -43,4 +43,21 @@ public final class LiveTrackMessages {
       String trackKey,
       LiveTrackItem track,
       Instant emittedAt) {}
+
+  public enum ResumeMode {
+    DELTAS,
+    SNAPSHOT
+  }
+
+  /**
+   * Reconnect recovery response returned by {@code /app/airspace.{region}/resume.{lastSequence}}:
+   * either the exact missing {@code DELTAS} when still inside the replay window, or a fresh {@code
+   * SNAPSHOT} fallback when the gap exceeded the buffer or the server restarted (HT-LIV-03).
+   */
+  public record LiveResumeResponse(
+      String region,
+      ResumeMode mode,
+      LiveTrackSnapshot snapshot,
+      List<LiveTrackDelta> deltas,
+      long currentSequence) {}
 }

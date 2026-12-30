@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.websocket;
 
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.live.LiveAirspacePicture;
+import dk.helitrack.application.live.LiveTrackMessages.LiveResumeResponse;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackDelta;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackItem;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackSnapshot;
@@ -14,8 +15,9 @@ import org.springframework.stereotype.Controller;
 
 /**
  * STOMP controller serving per-region full snapshots on subscribe ({@code
- * /app/airspace.{region}/snapshot}) and broadcasting numbered incremental deltas to {@code
- * /topic/airspace.{region}} (Sub-Task 2.3.1, ADR-0008).
+ * /app/airspace.{region}/snapshot}), reconnect gap recovery ({@code
+ * /app/airspace.{region}/resume.{lastSequence}}), and numbered delta broadcasts to {@code
+ * /topic/airspace.{region}} (Sub-Tasks 2.3.1 &amp; 2.3.3, ADR-0008, {@code HT-LIV-03}).
  */
 @Controller
 public class LiveAirspaceStompController {
@@ -35,6 +37,18 @@ public class LiveAirspaceStompController {
   public LiveTrackSnapshot subscribeRegionSnapshot(@DestinationVariable("region") String regionId) {
     AirspaceRegion region = AirspaceRegion.fromId(regionId);
     return picture.snapshot(region);
+  }
+
+  /**
+   * Resumes a reconnecting client from {@code lastSequence}, returning either missing deltas or a
+   * full snapshot fallback without requiring a page reload ({@code HT-LIV-03}).
+   */
+  @SubscribeMapping("/airspace.{region}/resume.{lastSequence}")
+  public LiveResumeResponse subscribeRegionResume(
+      @DestinationVariable("region") String regionId,
+      @DestinationVariable("lastSequence") long lastSequence) {
+    AirspaceRegion region = AirspaceRegion.fromId(regionId);
+    return picture.resume(region, lastSequence);
   }
 
   /** Applies an aircraft upsert and broadcasts all emitted numbered deltas to region topics. */
@@ -61,5 +75,9 @@ public class LiveAirspaceStompController {
 
   public static String snapshotDestination(String regionId) {
     return "/app/airspace." + regionId + "/snapshot";
+  }
+
+  public static String resumeDestination(String regionId, long lastSequence) {
+    return "/app/airspace." + regionId + "/resume." + lastSequence;
   }
 }
