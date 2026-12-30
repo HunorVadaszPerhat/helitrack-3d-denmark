@@ -4,14 +4,30 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "lint": "oxlint --deny-warnings src",
+    "typecheck": "tsc --noEmit",
+    "bundle:check": "node scripts/check-bundle-budget.mjs",
     "api:generate": "orval --config orval.config.ts",
     "api:breaking": "node ../infra/scripts/check-openapi-breaking.mjs",
-    "typecheck": "tsc --noEmit",
-    "api:check": "npm run api:generate && git diff --exit-code -- src/api/generated && npm run typecheck"
+    "api:check": "npm run api:generate && git diff --exit-code -- src/api/generated && npm run typecheck",
+    "check": "npm run lint && npm run typecheck && npm run build && npm run bundle:check"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
   },
   "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
     "orval": "8.57.0",
+    "oxlint": "1.100.0",
     "typescript": "7.1.2",
+    "vite": "8.4.6",
     "yaml": "2.8.2"
   }
 }

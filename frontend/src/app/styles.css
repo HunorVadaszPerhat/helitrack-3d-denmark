@@ -1,0 +1,165 @@
+:root {
+  color-scheme: dark;
+  --ht-bg: #0b1117;
+  --ht-surface: #131c26;
+  --ht-surface-alt: #1a2633;
+  --ht-border: #2a3a4c;
+  --ht-text: #eef4fa;
+  --ht-text-muted: #9eb0c4;
+  --ht-accent: #4aa8ff;
+  --ht-warn: #f5b942;
+  --ht-danger: #ff6b6b;
+  --ht-ok: #3ddc97;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ht-bg);
+  color: var(--ht-text);
+  line-height: 1.5;
+}
+
+.ht-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  padding: 0.5rem 1rem;
+  background: var(--ht-accent);
+  color: #061018;
+  font-weight: 600;
+}
+
+.ht-skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 100;
+}
+
+.ht-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ht-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--ht-surface);
+  border-bottom: 1px solid var(--ht-border);
+}
+
+.ht-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ht-brand-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ht-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--ht-border);
+}
+
+.ht-badge-notice {
+  background: rgba(245, 185, 66, 0.14);
+  border-color: var(--ht-warn);
+  color: var(--ht-warn);
+}
+
+.ht-nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ht-nav-link {
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.35rem;
+  text-decoration: none;
+  color: var(--ht-text-muted);
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+
+.ht-nav-link:hover,
+.ht-nav-link:focus-visible {
+  color: var(--ht-text);
+  border-color: var(--ht-border);
+  outline: none;
+}
+
+.ht-nav-link-active {
+  color: var(--ht-text);
+  background: var(--ht-surface-alt);
+  border-color: var(--ht-accent);
+}
+
+.ht-main {
+  flex: 1;
+  padding: 1.25rem;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.ht-panel {
+  background: var(--ht-surface);
+  border: 1px solid var(--ht-border);
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+}
+
+.ht-panel h1 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+.ht-muted {
+  color: var(--ht-text-muted);
+}
+
+.ht-error-panel {
+  background: rgba(255, 107, 107, 0.1);
+  border: 1px solid var(--ht-danger);
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+}
+
+.ht-error-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+
+.ht-button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--ht-accent);
+  background: var(--ht-surface-alt);
+  color: var(--ht-text);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ht-button:hover,
+.ht-button:focus-visible {
+  background: var(--ht-accent);
+  color: #061018;
+}
