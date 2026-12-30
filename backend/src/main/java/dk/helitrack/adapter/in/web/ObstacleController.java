@@ -3,6 +3,7 @@ package dk.helitrack.adapter.in.web;
 import dk.helitrack.application.obstacle.ObstacleCatalogService;
 import dk.helitrack.domain.obstacle.RejectedTurbineRow;
 import dk.helitrack.domain.obstacle.TurbineImportReport;
+import dk.helitrack.domain.obstacle.TurbineObstacleGeometry;
 import dk.helitrack.domain.obstacle.WindTurbine;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -15,8 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST endpoint exposing offshore wind turbine obstacle data with source attribution, register
- * date, and DEA CSV import accounting (Sub-Task 2.6.1; {@code HT-OBS-02}).
+ * REST endpoint exposing offshore wind turbine obstacle data, computed 3D tip-height geometry,
+ * source attribution, register date, and DEA CSV import accounting (Sub-Tasks 2.6.1 & 2.6.2; {@code
+ * HT-OBS-02}).
  */
 @RestController
 @RequestMapping("/api/v1/obstacles/turbines")
@@ -40,6 +42,28 @@ public class ObstacleController {
             : turbines.getFirst().registerDate().toString();
     return ResponseEntity.ok(
         new TurbineCatalogResponse(source, registerDate, turbines.size(), turbines));
+  }
+
+  /**
+   * Returns computed 3D obstacle geometry (tip height MSL, rotor radius, and missing-foundation
+   * flags) for all offshore wind turbines (Sub-Task 2.6.2; {@code HT-OBS-02}).
+   */
+  @GetMapping("/geometry")
+  public ResponseEntity<TurbineGeometryResponse> listOffshoreGeometry() {
+    List<WindTurbine> turbines = catalogService.listOffshoreTurbines();
+    String source =
+        turbines.isEmpty() ? ObstacleCatalogService.DEFAULT_SOURCE : turbines.getFirst().source();
+    String registerDate =
+        turbines.isEmpty()
+            ? ObstacleCatalogService.DEFAULT_SAMPLE_DATE.toString()
+            : turbines.getFirst().registerDate().toString();
+    List<TurbineObstacleGeometry> geometries =
+        turbines.stream().map(TurbineObstacleGeometry::from).toList();
+    long missingFoundationCount =
+        geometries.stream().filter(TurbineObstacleGeometry::foundationHeightMissing).count();
+    return ResponseEntity.ok(
+        new TurbineGeometryResponse(
+            source, registerDate, geometries.size(), (int) missingFoundationCount, geometries));
   }
 
   /**
@@ -78,6 +102,13 @@ public class ObstacleController {
 
   public record TurbineCatalogResponse(
       String source, String registerDate, int count, List<WindTurbine> turbines) {}
+
+  public record TurbineGeometryResponse(
+      String source,
+      String registerDate,
+      int count,
+      int missingFoundationCount,
+      List<TurbineObstacleGeometry> geometries) {}
 
   public record TurbineImportRequest(String csvContent, String source, String registerDate) {}
 

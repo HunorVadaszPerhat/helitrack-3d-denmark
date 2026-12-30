@@ -103,5 +103,13 @@ class PostGisObstacleRepositoryTest {
     assertThat(response.getBody().source()).contains("Danish Energy Agency");
     assertThat(response.getBody().registerDate()).isEqualTo("2026-05-15");
     assertThat(response.getBody().count()).isEqualTo(9);
+
+    // Verify 2.6.2 geometry endpoint flags the 1 Thor turbine with missing foundation height.
+    ResponseEntity<ObstacleController.TurbineGeometryResponse> geomResponse =
+        obstacleController.listOffshoreGeometry();
+    assertThat(geomResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(geomResponse.getBody()).isNotNull();
+    assertThat(geomResponse.getBody().count()).isEqualTo(9);
+    assertThat(geomResponse.getBody().missingFoundationCount()).isEqualTo(1);
   }
 }
