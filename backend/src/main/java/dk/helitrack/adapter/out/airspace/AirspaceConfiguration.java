@@ -1,7 +1,9 @@
 package dk.helitrack.adapter.out.airspace;
 
+import dk.helitrack.adapter.out.persistence.PostGisAirspaceDetector;
 import dk.helitrack.adapter.out.persistence.PostGisAirspaceRepository;
 import dk.helitrack.application.airspace.AirspaceCatalogService;
+import dk.helitrack.application.airspace.AirspaceDetectionPort;
 import dk.helitrack.application.airspace.AirspaceRepository;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -10,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Spring configuration wiring {@link AirspaceDatasetLoader}, {@link PostGisAirspaceRepository},
- * and {@link AirspaceCatalogService} (Sub-Tasks 2.5.1 and 2.5.2).
+ * {@link PostGisAirspaceDetector}, and {@link AirspaceCatalogService} (Sub-Tasks 2.5.1–2.5.3).
  */
 @Configuration
 public class AirspaceConfiguration {
@@ -23,6 +25,11 @@ public class AirspaceConfiguration {
   @Bean
   AirspaceRepository airspaceRepository(JdbcTemplate jdbcTemplate) {
     return new PostGisAirspaceRepository(jdbcTemplate);
+  }
+
+  @Bean
+  AirspaceDetectionPort airspaceDetectionPort(JdbcTemplate jdbcTemplate) {
+    return new PostGisAirspaceDetector(jdbcTemplate);
   }
 
   @Bean
