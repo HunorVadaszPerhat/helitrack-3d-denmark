@@ -50,6 +50,10 @@ server:
   address: "${BACKEND_BIND_ADDRESS:127.0.0.1}"
   port: "${BACKEND_PORT:8080}"
   shutdown: graceful
+  compression:
+    enabled: true
+    min-response-size: 512
+    mime-types: application/json,application/geo+json,text/plain
 
 management:
   endpoints:
