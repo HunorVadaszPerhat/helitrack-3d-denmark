@@ -1,18 +1,25 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.application.obstacle.HoistExceptionRegistry;
 import dk.helitrack.application.obstacle.ObstacleCatalogService;
 import dk.helitrack.application.obstacle.ObstacleClearanceService;
+import dk.helitrack.domain.obstacle.AircraftObstacleClearance;
 import dk.helitrack.domain.obstacle.ClearanceMargins;
+import dk.helitrack.domain.obstacle.HoistException;
 import dk.helitrack.domain.obstacle.ObstacleClearanceResult;
 import dk.helitrack.domain.obstacle.RejectedTurbineRow;
 import dk.helitrack.domain.obstacle.TurbineImportReport;
 import dk.helitrack.domain.obstacle.TurbineObstacleGeometry;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * REST endpoint exposing offshore wind turbine obstacle data, computed 3D tip-height geometry,
- * 3D clearance evaluation, source attribution, register date, and DEA CSV import accounting
- * (Sub-Tasks 2.6.1–2.6.3; {@code HT-OBS-01}, {@code HT-OBS-02}).
+ * 3D clearance evaluation, hoist exceptions, source attribution, register date, and DEA CSV import
+ * accounting (Sub-Tasks 2.6.1–2.6.4; {@code HT-OBS-01}, {@code HT-OBS-02}, {@code HT-OBS-03}).
  */
 @RestController
 @RequestMapping("/api/v1/obstacles/turbines")
@@ -30,11 +37,18 @@ public class ObstacleController {
 
   private final ObstacleCatalogService catalogService;
   private final ObstacleClearanceService clearanceService;
+  private final HoistExceptionRegistry hoistExceptionRegistry;
+  private final Clock clock;
 
   public ObstacleController(
-      ObstacleCatalogService catalogService, ObstacleClearanceService clearanceService) {
+      ObstacleCatalogService catalogService,
+      ObstacleClearanceService clearanceService,
+      HoistExceptionRegistry hoistExceptionRegistry,
+      Clock clock) {
     this.catalogService = catalogService;
     this.clearanceService = clearanceService;
+    this.hoistExceptionRegistry = hoistExceptionRegistry;
+    this.clock = clock;
   }
 
   /** Returns all offshore wind turbines along with data source and register date ({@code HT-OBS-02}). */
@@ -86,19 +100,84 @@ public class ObstacleController {
       @RequestParam(required = false) Double horizMarginM,
       @RequestParam(required = false) Double vertMarginM) {
     try {
-      ClearanceMargins defaults = ClearanceMargins.defaultOffshore();
-      double h = horizMarginM != null ? horizMarginM : defaults.horizontalMarginMetres();
-      double v = vertMarginM != null ? vertMarginM : defaults.verticalMarginMetres();
-      ClearanceMargins margins =
-          new ClearanceMargins(
-              h,
-              v,
-              Math.max(defaults.searchRadiusMetres(), h * 4.0),
-              defaults.conservativeMissingFoundationAllowanceMetres());
-      return ResponseEntity.ok(clearanceService.evaluateTrack(lat, lon, altMslM, margins));
+      return ResponseEntity.ok(
+          clearanceService.evaluateTrack(lat, lon, altMslM, buildMargins(horizMarginM, vertMarginM)));
     } catch (IllegalArgumentException ex) {
       return ResponseEntity.badRequest().build();
     }
+  }
+
+  /**
+   * Evaluates 3D clearance for a specific aircraft at {@code at} (defaulting to current UTC),
+   * applying any active hoist exception for that exact aircraft and turbine (Sub-Task 2.6.4; {@code
+   * HT-OBS-03}).
+   */
+  @GetMapping("/clearance/aircraft")
+  public ResponseEntity<List<AircraftObstacleClearance>> evaluateClearanceForAircraft(
+      @RequestParam String icao24,
+      @RequestParam double lat,
+      @RequestParam double lon,
+      @RequestParam double altMslM,
+      @RequestParam(required = false) String at,
+      @RequestParam(required = false) Double horizMarginM,
+      @RequestParam(required = false) Double vertMarginM) {
+    try {
+      Instant evaluatedAt =
+          (at != null && !at.isBlank()) ? Instant.parse(at.trim()) : clock.instant();
+      return ResponseEntity.ok(
+          clearanceService.evaluateTrackForAircraft(
+              icao24, lat, lon, altMslM, evaluatedAt, buildMargins(horizMarginM, vertMarginM)));
+    } catch (DateTimeParseException | IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Lists hoist exceptions, optionally filtered to those active at {@code at} (Sub-Task 2.6.4). */
+  @GetMapping("/hoist-exceptions")
+  public ResponseEntity<List<HoistException>> listHoistExceptions(
+      @RequestParam(required = false) String at) {
+    if (at == null || at.isBlank()) {
+      return ResponseEntity.ok(hoistExceptionRegistry.listAll());
+    }
+    try {
+      return ResponseEntity.ok(hoistExceptionRegistry.listActiveAt(Instant.parse(at.trim())));
+    } catch (DateTimeParseException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Approves a time-limited hoist exception for ONE aircraft at ONE turbine ({@code HT-OBS-03}). */
+  @PostMapping("/hoist-exceptions")
+  public ResponseEntity<HoistException> approveHoistException(
+      @RequestBody HoistExceptionRequest request) {
+    if (request == null
+        || request.icao24() == null
+        || request.turbineGsrnId() == null
+        || request.validFrom() == null
+        || request.expiresAt() == null) {
+      return ResponseEntity.badRequest().build();
+    }
+    try {
+      HoistException created =
+          hoistExceptionRegistry.approve(
+              request.icao24(),
+              request.turbineGsrnId(),
+              Instant.parse(request.validFrom().trim()),
+              Instant.parse(request.expiresAt().trim()),
+              request.approvedBy(),
+              request.reason());
+      return ResponseEntity.ok(created);
+    } catch (DateTimeParseException | IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Revokes a hoist exception before its scheduled expiry (Sub-Task 2.6.4). */
+  @DeleteMapping("/hoist-exceptions/{id}")
+  public ResponseEntity<Void> revokeHoistException(@PathVariable String id) {
+    return hoistExceptionRegistry.revoke(id)
+        ? ResponseEntity.noContent().build()
+        : ResponseEntity.notFound().build();
   }
 
   /**
@@ -135,6 +214,25 @@ public class ObstacleController {
             report.rejected().size(),
             report.rejected()));
   }
+
+  private static ClearanceMargins buildMargins(Double horizMarginM, Double vertMarginM) {
+    ClearanceMargins defaults = ClearanceMargins.defaultOffshore();
+    double h = horizMarginM != null ? horizMarginM : defaults.horizontalMarginMetres();
+    double v = vertMarginM != null ? vertMarginM : defaults.verticalMarginMetres();
+    return new ClearanceMargins(
+        h,
+        v,
+        Math.max(defaults.searchRadiusMetres(), h * 4.0),
+        defaults.conservativeMissingFoundationAllowanceMetres());
+  }
+
+  public record HoistExceptionRequest(
+      String icao24,
+      String turbineGsrnId,
+      String validFrom,
+      String expiresAt,
+      String approvedBy,
+      String reason) {}
 
   public record TurbineCatalogResponse(
       String source, String registerDate, int count, List<WindTurbine> turbines) {}
