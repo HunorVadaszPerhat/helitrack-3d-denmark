@@ -1,0 +1,9 @@
+Asset: helitrack-aw139.glb (Offshore Twin-Engine Helicopter 3D Model)
+Project: HeliTrack 3D Denmark
+Generator: frontend/scripts/generate-helicopter-glb.mjs
+Format: Binary glTF 2.0 (.glb), self-contained (zero external textures/URIs)
+License: CC0-1.0 Universal (Public Domain Dedication) / MIT
+
+This procedural 3D helicopter geometry was created originally for HeliTrack 3D Denmark
+for training and visualisation purposes. It contains no third-party copyrighted meshes
+or textures and may be redistributed and bundled offline without restriction.
