@@ -129,7 +129,7 @@ jobs:
           node infra/scripts/check-dependency-gate.mjs
 
       - name: Trivy filesystem dependency & secret scan (blocks CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -205,7 +205,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=frontend
 
       - name: Scan backend image with Trivy (blocks fixable CRITICAL)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: helitrack-backend:ci
           severity: CRITICAL
@@ -213,7 +213,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan frontend image with Trivy (blocks fixable CRITICAL)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: helitrack-frontend:ci
           severity: CRITICAL

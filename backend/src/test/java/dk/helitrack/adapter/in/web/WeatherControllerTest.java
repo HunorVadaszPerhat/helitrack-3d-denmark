@@ -9,6 +9,9 @@ import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.domain.altimetry.AltimetryCorrection;
+import dk.helitrack.domain.altimetry.DanishGeoidService;
+import dk.helitrack.domain.altimetry.GeoidModelId;
+import dk.helitrack.domain.altimetry.GeoidUndulation;
 import dk.helitrack.domain.model.AltitudeReference;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,9 +21,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 /**
- * Verifies {@link WeatherController} exposes current pressure, age, station, DMI attribution, and
- * ISA pressure-to-MSL altimetry correction for every Danish airspace region (Sub-Tasks 2.4.1 and
- * 2.4.2).
+ * Verifies {@link WeatherController} exposes current pressure, age, station, DMI attribution, ISA
+ * pressure-to-MSL altimetry correction, and DVR90/EGM2008 geoid undulation (Sub-Tasks 2.4.1–2.4.3).
  */
 class WeatherControllerTest {
 
@@ -34,7 +36,8 @@ class WeatherControllerTest {
     WeatherCatalogService catalog =
         new WeatherCatalogService(new LocalWeatherStandInAdapter(props, clock), clock);
     RegionalAltimetryService altimetry = new RegionalAltimetryService(catalog, clock);
-    WeatherController controller = new WeatherController(catalog, altimetry, clock);
+    DanishGeoidService geoid = new DanishGeoidService();
+    WeatherController controller = new WeatherController(catalog, altimetry, geoid, clock);
 
     WeatherController.RegionalWeatherResponse response = controller.allRegions();
     assertThat(response.attribution()).contains("Danish Meteorological Institute (DMI)");
@@ -62,6 +65,17 @@ class WeatherControllerTest {
     assertThat(corrected.getBody().corrected()).isTrue();
     assertThat(corrected.getBody().reference()).isEqualTo(AltitudeReference.MEAN_SEA_LEVEL);
     assertThat(corrected.getBody().altitudeFeet()).isCloseTo(859.0, within(5.0));
+
+    ResponseEntity<GeoidUndulation> roskildeGeoid = controller.geoidUndulation(55.5856, 12.1314);
+    assertThat(roskildeGeoid.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(roskildeGeoid.getBody()).isNotNull();
+    assertThat(roskildeGeoid.getBody().model()).isEqualTo(GeoidModelId.DVR90);
+    assertThat(roskildeGeoid.getBody().undulationMetres()).isCloseTo(36.63, within(0.02));
+
+    ResponseEntity<GeoidUndulation> tyraGeoid = controller.geoidUndulation(55.7192, 4.7964);
+    assertThat(tyraGeoid.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(tyraGeoid.getBody()).isNotNull();
+    assertThat(tyraGeoid.getBody().model()).isEqualTo(GeoidModelId.EGM2008);
 
     assertThat(controller.forRegion("unknown-region").getStatusCode())
         .isEqualTo(HttpStatus.BAD_REQUEST);

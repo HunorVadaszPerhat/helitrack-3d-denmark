@@ -4,6 +4,8 @@ import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.weather.WeatherCatalogService;
 import dk.helitrack.domain.altimetry.AltimetryCorrection;
+import dk.helitrack.domain.altimetry.DanishGeoidService;
+import dk.helitrack.domain.altimetry.GeoidUndulation;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.PressureAltitude;
 import dk.helitrack.domain.weather.RegionalWeatherSnapshot;
@@ -20,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * REST endpoint exposing regional Danish sea-level pressure (QNH stand-in), wind, visibility,
- * cloud cover, temperature, observation age, station identity, DMI CC BY 4.0 attribution, and
- * ISA pressure-to-MSL altimetry correction (Sub-Tasks 2.4.1 and 2.4.2).
+ * cloud cover, temperature, observation age, station identity, DMI CC BY 4.0 attribution, ISA
+ * pressure-to-MSL altimetry correction, and DVR90/EGM2008 geoid undulation (Sub-Tasks 2.4.1–2.4.3).
  */
 @RestController
 @RequestMapping("/api/v1/weather")
@@ -29,14 +31,17 @@ public class WeatherController {
 
   private final WeatherCatalogService weatherCatalogService;
   private final RegionalAltimetryService altimetryService;
+  private final DanishGeoidService geoidService;
   private final Clock clock;
 
   public WeatherController(
       WeatherCatalogService weatherCatalogService,
       RegionalAltimetryService altimetryService,
+      DanishGeoidService geoidService,
       Clock clock) {
     this.weatherCatalogService = weatherCatalogService;
     this.altimetryService = altimetryService;
+    this.geoidService = geoidService;
     this.clock = clock;
   }
 
@@ -77,6 +82,16 @@ public class WeatherController {
         altimetryService.correctForRegion(
             PressureAltitude.of(pressureAltitudeFt, AltitudeUnit.FEET), region);
     return ResponseEntity.ok(result);
+  }
+
+  @GetMapping("/geoid")
+  public ResponseEntity<GeoidUndulation> geoidUndulation(
+      @RequestParam double lat, @RequestParam double lon) {
+    try {
+      return ResponseEntity.ok(geoidService.undulationAt(lat, lon));
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
   }
 
   private static RegionalWeatherView toView(RegionalWeatherSnapshot snapshot) {
