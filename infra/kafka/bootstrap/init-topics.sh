@@ -104,8 +104,9 @@ create_and_verify_topic() {
   fi
 }
 
-# ADR-0005 core topics (all co-partitioned by uppercase ICAO24 key).
+# ADR-0005 core topics + dead-letter topic (all co-partitioned by uppercase ICAO24 key).
 create_and_verify_topic "${TOPIC_NAME}" "${TOPIC_PARTITIONS}" "${TOPIC_RETENTION_MS}" "delete"
+create_and_verify_topic "${HELITRACK_RAW_DLT_TOPIC:-surveillance.raw.dlt}" "${TOPIC_PARTITIONS}" "${HELITRACK_RAW_DLT_RETENTION_MS:-1209600000}" "delete"
 create_and_verify_topic "${HELITRACK_TRACK_TOPIC:-track.state}" "${TOPIC_PARTITIONS}" "${HELITRACK_TRACK_RETENTION_MS:-86400000}" "compact,delete"
 create_and_verify_topic "${HELITRACK_ALERT_TOPIC:-alert.event}" "${TOPIC_PARTITIONS}" "${HELITRACK_ALERT_RETENTION_MS:-2592000000}" "delete"
 

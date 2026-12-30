@@ -19,6 +19,7 @@ import org.apache.kafka.common.config.TopicConfig;
 public final class HeliTrackTopics {
 
   public static final String SURVEILLANCE_RAW = "surveillance.raw";
+  public static final String SURVEILLANCE_RAW_DLT = "surveillance.raw.dlt";
   public static final String TRACK_STATE = "track.state";
   public static final String ALERT_EVENT = "alert.event";
 
@@ -27,6 +28,9 @@ public final class HeliTrackTopics {
 
   /** 48 hours minimum tracking retention on surveillance.raw (EU SPA.HOFO guidance). */
   public static final Duration SURVEILLANCE_RAW_RETENTION = Duration.ofHours(48);
+
+  /** 14 days retention on surveillance.raw.dlt so engineers can investigate malformed frames. */
+  public static final Duration SURVEILLANCE_RAW_DLT_RETENTION = Duration.ofDays(14);
 
   /** 24 hours retention with log compaction on track.state. */
   public static final Duration TRACK_STATE_RETENTION = Duration.ofHours(24);
@@ -51,6 +55,16 @@ public final class HeliTrackTopics {
                 TopicConfig.CLEANUP_POLICY_DELETE));
   }
 
+  public static NewTopic surveillanceRawDltTopic(int partitions, short replicationFactor) {
+    return new NewTopic(SURVEILLANCE_RAW_DLT, partitions, replicationFactor)
+        .configs(
+            Map.of(
+                TopicConfig.RETENTION_MS_CONFIG,
+                String.valueOf(SURVEILLANCE_RAW_DLT_RETENTION.toMillis()),
+                TopicConfig.CLEANUP_POLICY_CONFIG,
+                TopicConfig.CLEANUP_POLICY_DELETE));
+  }
+
   public static NewTopic trackStateTopic(int partitions, short replicationFactor) {
     return new NewTopic(TRACK_STATE, partitions, replicationFactor)
         .configs(
@@ -71,10 +85,11 @@ public final class HeliTrackTopics {
                 TopicConfig.CLEANUP_POLICY_DELETE));
   }
 
-  /** Returns all three core ADR-0005 topic definitions with default partitions and RF. */
+  /** Returns all core ADR-0005 topics (plus surveillance.raw.dlt) with default partitions and RF. */
   public static List<NewTopic> allCoreTopics() {
     return List.of(
         surveillanceRawTopic(DEFAULT_PARTITIONS, DEFAULT_REPLICATION_FACTOR),
+        surveillanceRawDltTopic(DEFAULT_PARTITIONS, DEFAULT_REPLICATION_FACTOR),
         trackStateTopic(DEFAULT_PARTITIONS, DEFAULT_REPLICATION_FACTOR),
         alertEventTopic(DEFAULT_PARTITIONS, DEFAULT_REPLICATION_FACTOR));
   }

@@ -1,13 +1,16 @@
 package dk.helitrack.adapter.in.messaging;
 
 import com.google.protobuf.InvalidProtocolBufferException;
+import dk.helitrack.adapter.out.messaging.DeadLetterPublisher;
 import dk.helitrack.adapter.out.messaging.HeliTrackTopics;
 import dk.helitrack.adapter.out.messaging.SurveillanceEventMapper;
 import dk.helitrack.adapter.out.messaging.proto.v1.SurveillanceRawEvent;
 import dk.helitrack.application.surveillance.PositionReportBatchStore;
 import dk.helitrack.application.surveillance.PositionReportBatchStore.BatchPersistResult;
+import dk.helitrack.domain.model.DomainValidationException;
 import dk.helitrack.domain.model.PositionReport;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,31 +27,29 @@ import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Batched Kafka consumer for {@link HeliTrackTopics#SURVEILLANCE_RAW} providing effectively-once
- * persistence into PostGIS (Sub-Task 2.1.3, HT-EVT-02):
+ * Batched Kafka consumer for {@link HeliTrackTopics#SURVEILLANCE_RAW} providing:
  *
  * <ol>
- *   <li>Polls up to {@code maxPollRecords} Protobuf v1 events with {@code enable.auto.commit=false}.
- *   <li>Decodes and validates every event into a domain {@link PositionReport}.
- *   <li>Persists the entire batch in a single atomic PostgreSQL transaction via {@link
- *       PositionReportBatchStore#persistBatch(List)} using {@code ON CONFLICT (icao24, source_id,
- *       time_of_applicability) DO NOTHING}.
- *   <li>Commits the exact highest processed offset per partition synchronously via {@code
- *       commitSync(offsets)} <b>only after</b> the database transaction has committed.
+ *   <li>Effectively-once persistence into PostGIS via atomic {@code ON CONFLICT DO NOTHING} batch
+ *       upserts followed by synchronous {@code commitSync} (Sub-Task 2.1.3, HT-EVT-02).
+ *   <li>Bounded retries and dead-letter isolation onto {@link HeliTrackTopics#SURVEILLANCE_RAW_DLT}
+ *       so a malformed Protobuf or domain-invalid event never stalls the live surveillance stream
+ *       (Sub-Task 2.1.4, HT-EVT-03).
  * </ol>
- *
- * <p>If this consumer is killed before the DB commit, PostgreSQL rolls back and Kafka offsets remain
- * uncommitted so the replacement consumer re-reads the batch with zero gaps. If killed after the DB
- * commit but before {@code commitSync}, the replacement consumer re-reads the batch and the natural
- * key deduplicates every already-stored row with zero duplicates.
  */
 public class SurveillanceRawBatchConsumer implements AutoCloseable {
+
+  private static final Logger log = LoggerFactory.getLogger(SurveillanceRawBatchConsumer.class);
 
   private final Consumer<String, byte[]> consumer;
   private final PositionReportBatchStore batchStore;
   private final Runnable afterPersistBeforeCommitHook;
+  private final DeadLetterPublisher deadLetterPublisher;
+  private final RetryPolicy retryPolicy;
 
   public SurveillanceRawBatchConsumer(
       String bootstrapServers,
@@ -60,7 +61,9 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
         new KafkaConsumer<>(
             batchedConsumerProperties(bootstrapServers, groupId, clientId, maxPollRecords)),
         batchStore,
-        () -> {});
+        () -> {},
+        null,
+        RetryPolicy.DEFAULT);
   }
 
   public SurveillanceRawBatchConsumer(
@@ -74,18 +77,41 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
         new KafkaConsumer<>(
             batchedConsumerProperties(bootstrapServers, groupId, clientId, maxPollRecords)),
         batchStore,
-        afterPersistBeforeCommitHook);
+        afterPersistBeforeCommitHook,
+        null,
+        RetryPolicy.DEFAULT);
+  }
+
+  public SurveillanceRawBatchConsumer(
+      String bootstrapServers,
+      String groupId,
+      String clientId,
+      int maxPollRecords,
+      PositionReportBatchStore batchStore,
+      DeadLetterPublisher deadLetterPublisher,
+      RetryPolicy retryPolicy) {
+    this(
+        new KafkaConsumer<>(
+            batchedConsumerProperties(bootstrapServers, groupId, clientId, maxPollRecords)),
+        batchStore,
+        () -> {},
+        deadLetterPublisher,
+        retryPolicy);
   }
 
   public SurveillanceRawBatchConsumer(
       Consumer<String, byte[]> consumer,
       PositionReportBatchStore batchStore,
-      Runnable afterPersistBeforeCommitHook) {
+      Runnable afterPersistBeforeCommitHook,
+      DeadLetterPublisher deadLetterPublisher,
+      RetryPolicy retryPolicy) {
     this.consumer = Objects.requireNonNull(consumer, "consumer must not be null");
     this.batchStore = Objects.requireNonNull(batchStore, "batchStore must not be null");
     this.afterPersistBeforeCommitHook =
         Objects.requireNonNull(
             afterPersistBeforeCommitHook, "afterPersistBeforeCommitHook must not be null");
+    this.deadLetterPublisher = deadLetterPublisher;
+    this.retryPolicy = Objects.requireNonNull(retryPolicy, "retryPolicy must not be null");
   }
 
   /** Builds the manual-commit, cooperative-sticky batched consumer configuration. */
@@ -116,46 +142,120 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
   }
 
   /**
-   * Polls a single batch, persists all reports atomically and idempotently, then synchronously
-   * commits Kafka offsets.
+   * Polls a single batch, persists all valid reports atomically and idempotently, routes any
+   * malformed record to the dead-letter topic after bounded retries, and commits offsets.
    */
   public BatchPersistResult pollAndPersistOnce(Duration pollTimeout) {
+    return pollAndProcessOnce(pollTimeout).persisted();
+  }
+
+  /**
+   * Polls a single batch and returns both PostGIS persistence counters and dead-lettered count.
+   */
+  public BatchProcessResult pollAndProcessOnce(Duration pollTimeout) {
     ConsumerRecords<String, byte[]> records = consumer.poll(pollTimeout);
     if (records.isEmpty()) {
-      return BatchPersistResult.EMPTY;
+      return BatchProcessResult.EMPTY;
     }
 
-    List<PositionReport> reports = new ArrayList<>(records.count());
+    List<PositionReport> validReports = new ArrayList<>(records.count());
     Map<TopicPartition, OffsetAndMetadata> nextOffsets = new HashMap<>();
+    int deadLettered = 0;
 
     for (ConsumerRecord<String, byte[]> record : records) {
-      SurveillanceRawEvent proto = decode(record);
-      reports.add(SurveillanceEventMapper.toDomain(proto));
+      PositionReport decoded = decodeWithBoundedRetries(record);
+      if (decoded != null) {
+        validReports.add(decoded);
+      } else {
+        deadLettered++;
+      }
       nextOffsets.put(
           new TopicPartition(record.topic(), record.partition()),
           new OffsetAndMetadata(record.offset() + 1L));
     }
 
-    BatchPersistResult result = batchStore.persistBatch(reports);
+    BatchPersistResult persistResult =
+        validReports.isEmpty() ? BatchPersistResult.EMPTY : batchStore.persistBatch(validReports);
     afterPersistBeforeCommitHook.run();
     consumer.commitSync(nextOffsets);
-    return result;
+    return new BatchProcessResult(persistResult, deadLettered);
   }
 
-  private static SurveillanceRawEvent decode(ConsumerRecord<String, byte[]> record) {
+  private PositionReport decodeWithBoundedRetries(ConsumerRecord<String, byte[]> record) {
+    RuntimeException lastFailure = null;
+
+    for (int attempt = 1; attempt <= retryPolicy.maxAttempts(); attempt++) {
+      try {
+        SurveillanceRawEvent proto = decodeProto(record);
+        return SurveillanceEventMapper.toDomain(proto);
+      } catch (RuntimeException ex) {
+        lastFailure = ex;
+        if (attempt < retryPolicy.maxAttempts() && !retryPolicy.backoff().isZero()) {
+          sleepQuietly(retryPolicy.backoff());
+        }
+      }
+    }
+
+    if (deadLetterPublisher == null) {
+      throw lastFailure;
+    }
+
+    String reason = formatFailureReason(lastFailure);
+    deadLetterPublisher.publish(
+        record, reason, lastFailure, retryPolicy.maxAttempts(), Instant.now());
+    log.warn(
+        "Isolated poison record from {}-{}@{} to {} after {} attempt(s): {}",
+        record.topic(),
+        record.partition(),
+        record.offset(),
+        HeliTrackTopics.SURVEILLANCE_RAW_DLT,
+        retryPolicy.maxAttempts(),
+        reason);
+    return null;
+  }
+
+  private static SurveillanceRawEvent decodeProto(ConsumerRecord<String, byte[]> record) {
+    if (record.value() == null || record.value().length == 0) {
+      throw new IllegalArgumentException(
+          String.format(
+              "PROTOBUF_EMPTY_PAYLOAD: empty or null payload at %s-%d@%d",
+              record.topic(), record.partition(), record.offset()));
+    }
     try {
       return SurveillanceRawEvent.parseFrom(record.value());
     } catch (InvalidProtocolBufferException ex) {
       throw new IllegalArgumentException(
           String.format(
-              "Failed to decode SurveillanceRawEvent at %s-%d@%d",
-              record.topic(), record.partition(), record.offset()),
+              "PROTOBUF_DESERIALIZATION_ERROR: %s at %s-%d@%d",
+              ex.getMessage(), record.topic(), record.partition(), record.offset()),
           ex);
+    }
+  }
+
+  private static String formatFailureReason(Throwable failure) {
+    if (failure instanceof DomainValidationException dve) {
+      return "DOMAIN_VALIDATION_ERROR[" + dve.rejectionCause() + "]: " + dve.getMessage();
+    }
+    String message = failure.getMessage();
+    return (message != null && !message.isBlank()) ? message : failure.getClass().getSimpleName();
+  }
+
+  private static void sleepQuietly(Duration duration) {
+    try {
+      Thread.sleep(duration.toMillis());
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
     }
   }
 
   @Override
   public void close() {
     consumer.close();
+  }
+
+  /** Combined persistence and dead-letter counters for one polled batch. */
+  public record BatchProcessResult(BatchPersistResult persisted, int deadLettered) {
+    public static final BatchProcessResult EMPTY =
+        new BatchProcessResult(BatchPersistResult.EMPTY, 0);
   }
 }

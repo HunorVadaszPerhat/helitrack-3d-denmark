@@ -21,6 +21,12 @@ public class KafkaTopicConfiguration {
   }
 
   @Bean
+  NewTopic surveillanceRawDltTopic() {
+    return HeliTrackTopics.surveillanceRawDltTopic(
+        HeliTrackTopics.DEFAULT_PARTITIONS, HeliTrackTopics.DEFAULT_REPLICATION_FACTOR);
+  }
+
+  @Bean
   NewTopic trackStateTopic() {
     return HeliTrackTopics.trackStateTopic(
         HeliTrackTopics.DEFAULT_PARTITIONS, HeliTrackTopics.DEFAULT_REPLICATION_FACTOR);
