@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: HeliTrack 3D Denmark Traffic API
+  version: 0.1.0
+  description: >
+    Operator-facing REST API for helicopter surveillance tracks and feed health in Danish and
+    North Sea airspace. All timestamps are UTC ISO-8601 instants ending in Z; units are explicit in
+    field names (feet, knots, degrees true, seconds). Error responses conform to RFC 9457 Problem
+    Details with stable machine-readable errorCode values (HT-HMI-01, HT-HMI-03).
+servers:
+  - url: http://127.0.0.1:8080
+    description: Localhost development server
+paths:
+  /api/v1/tracks:
+    get:
+      operationId: listTracks
+      summary: Query active aircraft tracks
+      description: >
+        Returns active tracks filtered by optional WGS-84 bounding box (all four coordinates
+        required together), provenance, sourceId, and freshness.
+      tags:
+        - Traffic
+      parameters:
+        - name: minLat
+          in: query
+          required: false
+          description: Southern latitude bound in WGS-84 decimal degrees [-90, 90].
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+        - name: maxLat
+          in: query
+          required: false
+          description: Northern latitude bound in WGS-84 decimal degrees [-90, 90].
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+        - name: minLon
+          in: query
+          required: false
+          description: Western longitude bound in WGS-84 decimal degrees [-180, 180].
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+        - name: maxLon
+          in: query
+          required: false
+          description: Eastern longitude bound in WGS-84 decimal degrees [-180, 180].
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+        - name: provenance
+          in: query
+          required: false
+          description: Filter by surveillance data provenance.
+          schema:
+            $ref: '#/components/schemas/DataProvenance'
+        - name: source
+          in: query
+          required: false
+          description: Filter by exact surveillance source identifier (case-insensitive).
+          schema:
+            type: string
+        - name: freshness
+          in: query
+          required: false
+          description: Filter by track freshness (STALE when data age exceeds 60 seconds).
+          schema:
+            $ref: '#/components/schemas/TrackFreshness'
+      responses:
+        '200':
+          description: Matching active tracks with source, provenance, and data age.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TracksResponse'
+        '400':
+          description: Invalid bounding box or query filter parameter (RFC 9457 Problem Details).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/feeds/status:
+    get:
+      operationId: feedStatuses
+      summary: Query surveillance feed health
+      description: >
+        Returns current health and freshness state (IDLE, HEALTHY, DEGRADED, STALE) for each
+        configured surveillance feed (HT-ING-02).
+      tags:
+        - Feeds
+      responses:
+        '200':
+          description: Current surveillance feed health snapshots.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeedHealthSnapshot'
+components:
+  schemas:
+    DataProvenance:
+      type: string
+      enum:
+        - LIVE
+        - SIMULATED
+        - REPLAY
+    TrackFreshness:
+      type: string
+      enum:
+        - FRESH
+        - STALE
+    AircraftClass:
+      type: string
+      enum:
+        - HELICOPTER
+        - NON_HELICOPTER
+        - UNKNOWN
+    ClassificationConfidence:
+      type: string
+      enum:
+        - HIGH
+        - MEDIUM
+        - NONE
+    FeedHealthState:
+      type: string
+      enum:
+        - IDLE
+        - HEALTHY
+        - DEGRADED
+        - STALE
+    ApiErrorCode:
+      type: string
+      enum:
+        - HT_INCOMPLETE_BOUNDING_BOX
+        - HT_INVALID_BOUNDING_BOX
+        - HT_INVALID_PROVENANCE
+        - HT_INVALID_FRESHNESS
+        - HT_INVALID_PARAMETER
+    TracksResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - evaluatedAt
+        - totalCount
+        - tracks
+      properties:
+        evaluatedAt:
+          type: string
+          format: date-time
+          description: UTC instant at which data age and freshness were computed.
+        totalCount:
+          type: integer
+          format: int32
+          minimum: 0
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackView'
+    TrackView:
+      type: object
+      additionalProperties: false
+      required:
+        - icao24
+        - callsign
+        - squawk
+        - emergencySquawk
+        - aircraftClass
+        - classificationConfidence
+        - sourceId
+        - provenance
+        - latitude
+        - longitude
+        - pressureAltitudeFeet
+        - geometricAltitudeFeet
+        - groundSpeedKnots
+        - trueTrackDegrees
+        - onGround
+        - timeOfApplicability
+        - timeOfReceipt
+        - dataAgeSeconds
+        - freshness
+      properties:
+        icao24:
+          type: string
+          pattern: '^[0-9A-F]{6}$'
+        callsign:
+          type: string
+          nullable: true
+        squawk:
+          type: string
+          nullable: true
+        emergencySquawk:
+          type: boolean
+        aircraftClass:
+          $ref: '#/components/schemas/AircraftClass'
+        classificationConfidence:
+          $ref: '#/components/schemas/ClassificationConfidence'
+        sourceId:
+          type: string
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        pressureAltitudeFeet:
+          type: number
+          format: double
+          nullable: true
+          description: Pressure altitude relative to 1013.25 hPa in feet.
+        geometricAltitudeFeet:
+          type: number
+          format: double
+          nullable: true
+          description: Geometric altitude above WGS-84 ellipsoid in feet.
+        groundSpeedKnots:
+          type: number
+          format: double
+          nullable: true
+        trueTrackDegrees:
+          type: number
+          format: double
+          nullable: true
+        onGround:
+          type: boolean
+        timeOfApplicability:
+          type: string
+          format: date-time
+        timeOfReceipt:
+          type: string
+          format: date-time
+        dataAgeSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        freshness:
+          $ref: '#/components/schemas/TrackFreshness'
+    FeedHealthSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - feedId
+        - state
+        - consecutiveFailures
+        - totalSuccesses
+        - totalFailures
+        - lastSuccessAt
+        - lastFailureAt
+        - secondsSinceLastSuccess
+        - lastError
+        - evaluatedAt
+        - stale
+      properties:
+        feedId:
+          type: string
+        state:
+          $ref: '#/components/schemas/FeedHealthState'
+        consecutiveFailures:
+          type: integer
+          format: int32
+          minimum: 0
+        totalSuccesses:
+          type: integer
+          format: int64
+          minimum: 0
+        totalFailures:
+          type: integer
+          format: int64
+          minimum: 0
+        lastSuccessAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastFailureAt:
+          type: string
+          format: date-time
+          nullable: true
+        secondsSinceLastSuccess:
+          type: integer
+          format: int64
+          nullable: true
+        lastError:
+          type: string
+          nullable: true
+        evaluatedAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+        - errorCode
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        errorCode:
+          $ref: '#/components/schemas/ApiErrorCode'

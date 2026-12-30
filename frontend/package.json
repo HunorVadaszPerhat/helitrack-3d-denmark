@@ -1,0 +1,17 @@
+{
+  "name": "helitrack-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api:generate": "orval --config orval.config.ts",
+    "api:breaking": "node ../infra/scripts/check-openapi-breaking.mjs",
+    "typecheck": "tsc --noEmit",
+    "api:check": "npm run api:generate && git diff --exit-code -- src/api/generated && npm run typecheck"
+  },
+  "devDependencies": {
+    "orval": "8.57.0",
+    "typescript": "7.1.2",
+    "yaml": "2.8.2"
+  }
+}

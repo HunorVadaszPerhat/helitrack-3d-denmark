@@ -21,3 +21,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Node / Frontend build artifacts
+node_modules/
+frontend/dist/

@@ -1,0 +1,194 @@
+package dk.helitrack.adapter.in.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import dk.helitrack.adapter.in.opensky.FeedHealthState;
+import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
+import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.application.traffic.InMemoryTrackStore;
+import dk.helitrack.application.traffic.TrackQueryService;
+import dk.helitrack.domain.classification.AircraftClass;
+import dk.helitrack.domain.classification.AircraftClassification;
+import dk.helitrack.domain.classification.ClassificationConfidence;
+import dk.helitrack.domain.classification.ClassificationReason;
+import dk.helitrack.domain.model.AltitudeUnit;
+import dk.helitrack.domain.model.Callsign;
+import dk.helitrack.domain.model.DataProvenance;
+import dk.helitrack.domain.model.GeometricAltitude;
+import dk.helitrack.domain.model.GroundSpeed;
+import dk.helitrack.domain.model.Icao24;
+import dk.helitrack.domain.model.PositionReport;
+import dk.helitrack.domain.model.PressureAltitude;
+import dk.helitrack.domain.model.ReportQuality;
+import dk.helitrack.domain.model.SpeedUnit;
+import dk.helitrack.domain.model.Squawk;
+import dk.helitrack.domain.model.SurveillanceSource;
+import dk.helitrack.domain.model.TrackFreshness;
+import dk.helitrack.domain.model.TrueTrack;
+import dk.helitrack.domain.model.Wgs84Position;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.yaml.snakeyaml.Yaml;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Keeps {@code docs/api/openapi.yaml} strictly synchronized with the live Spring MVC JSON
+ * contracts (Sub-Task 1.5.2).
+ *
+ * <p>If any field on {@link TracksResponse}, {@link TrackView}, {@link
+ * dk.helitrack.adapter.in.opensky.FeedHealthSnapshot}, or RFC 9457 {@code ProblemDetail} is
+ * renamed, added, or removed in Java without updating the published OpenAPI contract, this test
+ * fails the build immediately—before a broken payload can ever reach the operator screen.
+ */
+class OpenApiContractSyncTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-30T10:00:00Z");
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  private Map<String, Object> openApi;
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  @SuppressWarnings("unchecked")
+  void setUp() throws Exception {
+    Path specPath = Path.of("..", "docs", "api", "openapi.yaml").normalize();
+    assertThat(specPath).as("Published OpenAPI file must exist at docs/api/openapi.yaml").exists();
+    try (InputStream in = Files.newInputStream(specPath)) {
+      openApi = new Yaml().load(in);
+    }
+
+    InMemoryTrackStore store = new InMemoryTrackStore();
+    store.upsert(
+        new PositionReport(
+            Icao24.of("458801"),
+            NOW.minusSeconds(5),
+            NOW.minusSeconds(4),
+            SurveillanceSource.simulated("helitrack-simulator"),
+            Wgs84Position.of(55.5856, 12.1314),
+            PressureAltitude.of(1_200.0, AltitudeUnit.FEET),
+            GeometricAltitude.aboveEllipsoid(1_320.0, AltitudeUnit.FEET),
+            Callsign.of("SIMR44A"),
+            Squawk.of("7000"),
+            GroundSpeed.of(85.0, SpeedUnit.KNOTS),
+            TrueTrack.ofDegrees(90.0),
+            ReportQuality.unknown(false)),
+        new AircraftClassification(
+            AircraftClass.HELICOPTER,
+            ClassificationConfidence.HIGH,
+            ClassificationReason.OPENSKY_CATEGORY_8_ONLY,
+            "Rotorcraft",
+            8,
+            null));
+
+    Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    TracksController tracksController =
+        new TracksController(new TrackQueryService(store, fixedClock), registry);
+    OpenSkyFeedHealthMonitor monitor =
+        new OpenSkyFeedHealthMonitor("opensky-live", 3, Duration.ofSeconds(90), registry, fixedClock);
+    FeedStatusController feedStatusController = new FeedStatusController(monitor);
+
+    mockMvc =
+        MockMvcBuilders.standaloneSetup(tracksController, feedStatusController)
+            .setControllerAdvice(new ApiProblemExceptionHandler())
+            .build();
+  }
+
+  @Test
+  void tracksEndpointPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
+    String body =
+        mockMvc
+            .perform(get("/api/v1/tracks"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("TracksResponse"));
+    assertThat(root.path("tracks")).hasSize(1);
+    assertThat(fieldNames(root.path("tracks").get(0))).isEqualTo(schemaPropertyNames("TrackView"));
+  }
+
+  @Test
+  void problemDetailsErrorPayloadMatchesPublishedOpenApiSchemaExactly() throws Exception {
+    String body =
+        mockMvc
+            .perform(get("/api/v1/tracks").param("minLat", "55.0"))
+            .andExpect(status().isBadRequest())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("ProblemDetail"));
+  }
+
+  @Test
+  void feedStatusEndpointPayloadMatchesPublishedOpenApiSchemaExactly() throws Exception {
+    String body =
+        mockMvc
+            .perform(get("/api/v1/feeds/status"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(root).hasSize(1);
+    assertThat(fieldNames(root.get(0))).isEqualTo(schemaPropertyNames("FeedHealthSnapshot"));
+  }
+
+  @Test
+  void openApiEnumsStaySynchronizedWithJavaDomainAndApiEnums() {
+    assertEnumSync("DataProvenance", DataProvenance.values());
+    assertEnumSync("TrackFreshness", TrackFreshness.values());
+    assertEnumSync("AircraftClass", AircraftClass.values());
+    assertEnumSync("ClassificationConfidence", ClassificationConfidence.values());
+    assertEnumSync("FeedHealthState", FeedHealthState.values());
+    assertEnumSync("ApiErrorCode", ApiErrorCode.values());
+  }
+
+  @SuppressWarnings("unchecked")
+  private Set<String> schemaPropertyNames(String schemaName) {
+    Map<String, Object> components = (Map<String, Object>) openApi.get("components");
+    Map<String, Object> schemas = (Map<String, Object>) components.get("schemas");
+    Map<String, Object> schema = (Map<String, Object>) schemas.get(schemaName);
+    Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
+    return properties.keySet();
+  }
+
+  @SuppressWarnings("unchecked")
+  private void assertEnumSync(String schemaName, Enum<?>[] values) {
+    Map<String, Object> components = (Map<String, Object>) openApi.get("components");
+    Map<String, Object> schemas = (Map<String, Object>) components.get("schemas");
+    Map<String, Object> schema = (Map<String, Object>) schemas.get(schemaName);
+    List<String> openApiValues = (List<String>) schema.get("enum");
+    List<String> javaValues = Arrays.stream(values).map(Enum::name).toList();
+    assertThat(openApiValues)
+        .as("OpenAPI enum '%s' must match Java enum", schemaName)
+        .containsExactlyInAnyOrderElementsOf(javaValues);
+  }
+
+  private static Set<String> fieldNames(JsonNode node) {
+    return node.propertyNames().stream().collect(Collectors.toSet());
+  }
+}
