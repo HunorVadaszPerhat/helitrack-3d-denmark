@@ -5,15 +5,18 @@ import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 /**
- * STOMP over WebSocket broker configuration (Sub-Task 2.3.1, ADR-0008).
+ * STOMP over WebSocket broker configuration (Sub-Tasks 2.3.1 &amp; 2.3.2, ADR-0008).
  *
  * <ul>
  *   <li>WebSocket handshake endpoint: {@code /ws/airspace} (localhost-only until Feature 3.6).
  *   <li>Broker topic prefix: {@code /topic} (per-region deltas at {@code /topic/airspace.{region}}).
  *   <li>Application destination prefix: {@code /app} (snapshot-on-subscribe at {@code
  *       /app/airspace.{region}/snapshot}).
+ *   <li>Bounded outbound transport limits ({@code 10 s} send timeout, {@code 512 kB} per-session
+ *       buffer cap) prevent slow or stalled clients from consuming server memory.
  * </ul>
  */
 @Configuration
@@ -21,6 +24,15 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class StompWebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
 
   public static final String WS_ENDPOINT = "/ws/airspace";
+
+  /** Hard per-session outbound write timeout (10 s) before closing a stalled socket. */
+  public static final int SEND_TIME_LIMIT_MS = 10_000;
+
+  /** Hard per-session outbound buffer limit (512 kB) so server memory stays flat. */
+  public static final int SEND_BUFFER_SIZE_LIMIT_BYTES = 512 * 1024;
+
+  /** Maximum inbound STOMP message size (128 kB). */
+  public static final int MESSAGE_SIZE_LIMIT_BYTES = 128 * 1024;
 
   @Override
   public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -34,5 +46,13 @@ public class StompWebSocketConfiguration implements WebSocketMessageBrokerConfig
     registry
         .addEndpoint(WS_ENDPOINT)
         .setAllowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*");
+  }
+
+  @Override
+  public void configureWebSocketTransport(WebSocketTransportRegistration registry) {
+    registry
+        .setSendTimeLimit(SEND_TIME_LIMIT_MS)
+        .setSendBufferSizeLimit(SEND_BUFFER_SIZE_LIMIT_BYTES)
+        .setMessageSizeLimit(MESSAGE_SIZE_LIMIT_BYTES);
   }
 }
