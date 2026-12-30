@@ -1,0 +1,260 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "HeliTrack 3D Denmark procedural helicopter model (MIT)"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Helicopter",
+      "nodes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Fuselage",
+      "mesh": 0
+    },
+    {
+      "name": "TailBoom",
+      "mesh": 1
+    },
+    {
+      "name": "MainRotor",
+      "mesh": 2
+    },
+    {
+      "name": "TailRotor",
+      "mesh": 3
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Fuselage",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0
+          },
+          "indices": 1,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "TailBoom",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "MainRotor",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 4
+          },
+          "indices": 5,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "name": "TailRotor",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 6
+          },
+          "indices": 7,
+          "material": 1
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "FuselagePaint",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.95,
+          0.42,
+          0.12,
+          1
+        ],
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.5
+      }
+    },
+    {
+      "name": "RotorBlades",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.15,
+          0.18,
+          0.22,
+          1
+        ],
+        "metallicFactor": 0.4,
+        "roughnessFactor": 0.6
+      }
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -1.9000000000000001,
+        -1.1,
+        -1.2
+      ],
+      "max": [
+        4.3,
+        1.1,
+        1.2
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -8,
+        0.050000000000000044,
+        -0.3
+      ],
+      "max": [
+        -1.5999999999999996,
+        0.75,
+        0.3
+      ]
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -5.95,
+        1.74,
+        -0.3
+      ],
+      "max": [
+        7.55,
+        1.86,
+        0.3
+      ]
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -7.95,
+        -0.29999999999999993,
+        0.4
+      ],
+      "max": [
+        -7.6499999999999995,
+        2.1,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 360,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 648,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 720,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1008,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1080,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1368,
+      "byteLength": 72,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 1440,
+      "uri": "data:application/octet-stream;base64,mpmJQM3MjL+amZm/mpmJQM3MjD+amZm/mpmJQM3MjD+amZk/mpmJQM3MjL+amZk/MzPzv83MjL+amZk/MzPzv83MjD+amZk/MzPzv83MjD+amZm/MzPzv83MjL+amZm/MzPzv83MjD+amZm/MzPzv83MjD+amZk/mpmJQM3MjD+amZk/mpmJQM3MjD+amZm/MzPzv83MjL+amZk/MzPzv83MjL+amZm/mpmJQM3MjL+amZm/mpmJQM3MjL+amZk/MzPzv83MjL+amZk/mpmJQM3MjL+amZk/mpmJQM3MjD+amZk/MzPzv83MjD+amZk/mpmJQM3MjL+amZm/MzPzv83MjL+amZm/MzPzv83MjD+amZm/mpmJQM3MjD+amZm/AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAzczMv83MTD2amZm+zczMvwAAQD+amZm+zczMvwAAQD+amZk+zczMv83MTD2amZk+AAAAwc3MTD2amZk+AAAAwQAAQD+amZk+AAAAwQAAQD+amZm+AAAAwc3MTD2amZm+AAAAwQAAQD+amZm+AAAAwQAAQD+amZk+zczMvwAAQD+amZk+zczMvwAAQD+amZm+AAAAwc3MTD2amZk+AAAAwc3MTD2amZm+zczMv83MTD2amZm+zczMv83MTD2amZk+AAAAwc3MTD2amZk+zczMv83MTD2amZk+zczMvwAAQD+amZk+AAAAwQAAQD+amZk+zczMv83MTD2amZm+AAAAwc3MTD2amZm+AAAAwQAAQD+amZm+zczMvwAAQD+amZm+AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAmpnxQFK43j+amZm+mpnxQHsU7j+amZm+mpnxQHsU7j+amZk+mpnxQFK43j+amZk+Zma+wFK43j+amZk+Zma+wHsU7j+amZk+Zma+wHsU7j+amZm+Zma+wFK43j+amZm+Zma+wHsU7j+amZm+Zma+wHsU7j+amZk+mpnxQHsU7j+amZk+mpnxQHsU7j+amZm+Zma+wFK43j+amZk+Zma+wFK43j+amZm+mpnxQFK43j+amZm+mpnxQFK43j+amZk+Zma+wFK43j+amZk+mpnxQFK43j+amZk+mpnxQHsU7j+amZk+Zma+wHsU7j+amZk+mpnxQFK43j+amZm+Zma+wFK43j+amZm+Zma+wHsU7j+amZm+mpnxQHsU7j+amZm+AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAzcz0wJqZmb7NzMw+zcz0wGZmBkDNzMw+zcz0wGZmBkAAAAA/zcz0wJqZmb4AAAA/Zmb+wJqZmb4AAAA/Zmb+wGZmBkAAAAA/Zmb+wGZmBkDNzMw+Zmb+wJqZmb7NzMw+Zmb+wGZmBkDNzMw+Zmb+wGZmBkAAAAA/zcz0wGZmBkAAAAA/zcz0wGZmBkDNzMw+Zmb+wJqZmb4AAAA/Zmb+wJqZmb7NzMw+zcz0wJqZmb7NzMw+zcz0wJqZmb4AAAA/Zmb+wJqZmb4AAAA/zcz0wJqZmb4AAAA/zcz0wGZmBkAAAAA/Zmb+wGZmBkAAAAA/zcz0wJqZmb7NzMw+Zmb+wJqZmb7NzMw+Zmb+wGZmBkDNzMw+zcz0wGZmBkDNzMw+AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"
+    }
+  ]
+}

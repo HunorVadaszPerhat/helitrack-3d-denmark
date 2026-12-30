@@ -7,6 +7,8 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
+import { listTracks } from '../../api/generated/helitrack';
+import type { TrackView } from '../../api/generated/model';
 import { formatWgs84Position } from '../../shared/aviationFormat';
 import { CameraPresetBar } from './CameraPresetBar';
 import {
@@ -17,6 +19,7 @@ import {
   type CameraPreset,
   type DanishPresetId,
 } from './danishPresets';
+import { HelicopterTrackLayer } from './HelicopterTrackLayer';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
@@ -25,10 +28,11 @@ Ion.defaultAccessToken = '';
 
 /**
  * Lazy-loaded 3D globe of Danish and North Sea airspace powered by CesiumJS 1.148.1 + Resium
- * 1.29.0 (Sub-Tasks 1.6.1 & 1.6.2).
+ * 1.29.0 (Sub-Tasks 1.6.1, 1.6.2 & 1.6.3).
  *
- * Includes offline-first imagery and terrain plus keyboard-reachable camera presets for Roskilde,
- * Kastrup, Esbjerg, Tyra East, and the full Denmark overview (arriving within 3 s).
+ * Includes offline-first imagery and terrain, keyboard-reachable camera presets for Roskilde,
+ * Kastrup, Esbjerg, Tyra East, and Denmark, and distance-switched 3D helicopter tracks with
+ * callsign/altitude/speed/source/age data blocks.
  */
 export default function GlobePage() {
   const imageryConfig = useMemo(() => resolveImageryConfig(import.meta.env), []);
@@ -37,6 +41,7 @@ export default function GlobePage() {
   const viewerRef = useRef<CesiumComponentRef<CesiumViewer> | null>(null);
   const [imageryProvider, setImageryProvider] = useState<ImageryProvider | null>(null);
   const [terrainProvider, setTerrainProvider] = useState<TerrainProvider | undefined>(undefined);
+  const [tracks, setTracks] = useState<TrackView[]>([]);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<DanishPresetId>('denmark');
 
@@ -60,6 +65,24 @@ export default function GlobePage() {
       active = false;
     };
   }, [imageryConfig, terrainConfig]);
+
+  useEffect(() => {
+    let active = true;
+    listTracks()
+      .then((res) => {
+        if (!active) return;
+        if (res.status === 200) {
+          setTracks(res.data.tracks);
+          viewerRef.current?.cesiumElement?.scene.requestRender();
+        }
+      })
+      .catch(() => {
+        // Keep globe operational even when backend is offline.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const flyToPreset = useCallback((preset: CameraPreset) => {
     setActivePresetId(preset.id);
@@ -91,7 +114,7 @@ export default function GlobePage() {
           <p className="ht-muted">
             Camera: <strong>{activePreset.label}</strong> ({activePreset.icaoCode}) ·{' '}
             <code>{formatWgs84Position(activePreset.latitude, activePreset.longitude)}</code> ·
-            Press keys <code>0–4</code> to switch view
+            Tracks: <strong>{tracks.length}</strong> · Press keys <code>0–4</code> to switch view
           </p>
         </div>
         <div className="ht-filters">
@@ -139,6 +162,7 @@ export default function GlobePage() {
           requestRenderMode={true}
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
+          <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
       </div>
     </section>
