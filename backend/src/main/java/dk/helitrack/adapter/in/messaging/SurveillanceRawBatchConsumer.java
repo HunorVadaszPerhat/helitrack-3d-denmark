@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.messaging;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import dk.helitrack.adapter.out.messaging.DeadLetterPublisher;
+import dk.helitrack.adapter.out.messaging.EventPipelineMetrics;
 import dk.helitrack.adapter.out.messaging.HeliTrackTopics;
 import dk.helitrack.adapter.out.messaging.SurveillanceEventMapper;
 import dk.helitrack.adapter.out.messaging.proto.v1.SurveillanceRawEvent;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -39,6 +41,8 @@ import org.slf4j.LoggerFactory;
  *   <li>Bounded retries and dead-letter isolation onto {@link HeliTrackTopics#SURVEILLANCE_RAW_DLT}
  *       so a malformed Protobuf or domain-invalid event never stalls the live surveillance stream
  *       (Sub-Task 2.1.4, HT-EVT-03).
+ *   <li>Per-hop event age and per-partition consumer lag metrics via {@link EventPipelineMetrics}
+ *       (Sub-Task 2.1.5).
  * </ol>
  */
 public class SurveillanceRawBatchConsumer implements AutoCloseable {
@@ -50,6 +54,7 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
   private final Runnable afterPersistBeforeCommitHook;
   private final DeadLetterPublisher deadLetterPublisher;
   private final RetryPolicy retryPolicy;
+  private final EventPipelineMetrics pipelineMetrics;
 
   public SurveillanceRawBatchConsumer(
       String bootstrapServers,
@@ -63,7 +68,8 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
         batchStore,
         () -> {},
         null,
-        RetryPolicy.DEFAULT);
+        RetryPolicy.DEFAULT,
+        null);
   }
 
   public SurveillanceRawBatchConsumer(
@@ -79,7 +85,8 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
         batchStore,
         afterPersistBeforeCommitHook,
         null,
-        RetryPolicy.DEFAULT);
+        RetryPolicy.DEFAULT,
+        null);
   }
 
   public SurveillanceRawBatchConsumer(
@@ -96,7 +103,27 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
         batchStore,
         () -> {},
         deadLetterPublisher,
-        retryPolicy);
+        retryPolicy,
+        null);
+  }
+
+  public SurveillanceRawBatchConsumer(
+      String bootstrapServers,
+      String groupId,
+      String clientId,
+      int maxPollRecords,
+      PositionReportBatchStore batchStore,
+      DeadLetterPublisher deadLetterPublisher,
+      RetryPolicy retryPolicy,
+      EventPipelineMetrics pipelineMetrics) {
+    this(
+        new KafkaConsumer<>(
+            batchedConsumerProperties(bootstrapServers, groupId, clientId, maxPollRecords)),
+        batchStore,
+        () -> {},
+        deadLetterPublisher,
+        retryPolicy,
+        pipelineMetrics);
   }
 
   public SurveillanceRawBatchConsumer(
@@ -104,7 +131,8 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
       PositionReportBatchStore batchStore,
       Runnable afterPersistBeforeCommitHook,
       DeadLetterPublisher deadLetterPublisher,
-      RetryPolicy retryPolicy) {
+      RetryPolicy retryPolicy,
+      EventPipelineMetrics pipelineMetrics) {
     this.consumer = Objects.requireNonNull(consumer, "consumer must not be null");
     this.batchStore = Objects.requireNonNull(batchStore, "batchStore must not be null");
     this.afterPersistBeforeCommitHook =
@@ -112,6 +140,7 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
             afterPersistBeforeCommitHook, "afterPersistBeforeCommitHook must not be null");
     this.deadLetterPublisher = deadLetterPublisher;
     this.retryPolicy = Objects.requireNonNull(retryPolicy, "retryPolicy must not be null");
+    this.pipelineMetrics = pipelineMetrics;
   }
 
   /** Builds the manual-commit, cooperative-sticky batched consumer configuration. */
@@ -158,6 +187,7 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
       return BatchProcessResult.EMPTY;
     }
 
+    Instant consumedAt = Instant.now();
     List<PositionReport> validReports = new ArrayList<>(records.count());
     Map<TopicPartition, OffsetAndMetadata> nextOffsets = new HashMap<>();
     int deadLettered = 0;
@@ -166,6 +196,12 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
       PositionReport decoded = decodeWithBoundedRetries(record);
       if (decoded != null) {
         validReports.add(decoded);
+        if (pipelineMetrics != null) {
+          pipelineMetrics.recordEventAge(
+              EventPipelineMetrics.HOP_INGEST, decoded.ingestLatency());
+          pipelineMetrics.recordEventAge(
+              EventPipelineMetrics.HOP_KAFKA_CONSUME, decoded.ageAt(consumedAt));
+        }
       } else {
         deadLettered++;
       }
@@ -176,9 +212,35 @@ public class SurveillanceRawBatchConsumer implements AutoCloseable {
 
     BatchPersistResult persistResult =
         validReports.isEmpty() ? BatchPersistResult.EMPTY : batchStore.persistBatch(validReports);
+
+    if (pipelineMetrics != null && !validReports.isEmpty()) {
+      Instant persistedAt = Instant.now();
+      for (PositionReport report : validReports) {
+        pipelineMetrics.recordEventAge(
+            EventPipelineMetrics.HOP_POSTGIS_PERSIST, report.ageAt(persistedAt));
+      }
+    }
+
     afterPersistBeforeCommitHook.run();
     consumer.commitSync(nextOffsets);
+    recordConsumerLag(nextOffsets);
     return new BatchProcessResult(persistResult, deadLettered);
+  }
+
+  private void recordConsumerLag(Map<TopicPartition, OffsetAndMetadata> committedOffsets) {
+    if (pipelineMetrics == null) {
+      return;
+    }
+    Set<TopicPartition> partitions = committedOffsets.keySet();
+    if (partitions.isEmpty()) {
+      return;
+    }
+    Map<TopicPartition, Long> endOffsets = consumer.endOffsets(partitions);
+    for (TopicPartition tp : partitions) {
+      long endOffset = endOffsets.getOrDefault(tp, 0L);
+      long committed = committedOffsets.get(tp).offset();
+      pipelineMetrics.recordPartitionLag(tp.topic(), tp.partition(), Math.max(0L, endOffset - committed));
+    }
   }
 
   private PositionReport decodeWithBoundedRetries(ConsumerRecord<String, byte[]> record) {
