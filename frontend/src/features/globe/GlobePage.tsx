@@ -24,6 +24,8 @@ import {
   type CameraPreset,
   type DanishPresetId,
 } from './danishPresets';
+import { AirspaceVolumeLayer } from './AirspaceVolumeLayer';
+import type { AirspaceVolume3dDto } from './airspaceVolumeGeometry';
 import { FlightTrailLayer } from './FlightTrailLayer';
 import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
@@ -44,7 +46,8 @@ Ion.defaultAccessToken = '';
  *
  * Includes offline-first imagery and terrain, keyboard-reachable camera presets for Roskilde,
  * Kastrup, Esbjerg, Tyra East, and Denmark, distance-switched 3D helicopter tracks with
- * callsign/altitude/speed/source/age data blocks, and the regional DMI weather layer (2.4.5).
+ * callsign/altitude/speed/source/age data blocks, regional DMI weather layer (2.4.5), and
+ * extruded 3D Danish airspace volumes (2.5.5).
  */
 export default function GlobePage() {
   const imageryConfig = useMemo(() => resolveImageryConfig(import.meta.env), []);
@@ -63,8 +66,10 @@ export default function GlobePage() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [feedState, setFeedState] = useState<FeedConnectivityState>('HEALTHY');
   const [showWeatherLayer, setShowWeatherLayer] = useState<boolean>(true);
+  const [showAirspaceLayer, setShowAirspaceLayer] = useState<boolean>(true);
   const [weatherRegionId, setWeatherRegionId] = useState<string>('denmark');
   const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
+  const [airspaceVolumes, setAirspaceVolumes] = useState<AirspaceVolume3dDto[]>([]);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -173,6 +178,28 @@ export default function GlobePage() {
     };
   }, []);
 
+  // Fetch extruded 3D Danish airspace volumes with live activity status (Sub-Task 2.5.5).
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/airspace/volumes/3d')
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as AirspaceVolume3dDto[];
+      })
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setAirspaceVolumes(data);
+          viewerRef.current?.cesiumElement?.scene.requestRender();
+        }
+      })
+      .catch(() => {
+        // Airspace layer stays empty gracefully if backend is unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const flyToPreset = useCallback((preset: CameraPreset) => {
     setActivePresetId(preset.id);
     if (preset.id === 'roskilde' || preset.id === 'kastrup') {
@@ -213,7 +240,8 @@ export default function GlobePage() {
             Camera: <strong>{activePreset.label}</strong> ({activePreset.icaoCode}) ·{' '}
             <code>{formatWgs84Position(activePreset.latitude, activePreset.longitude)}</code> ·
             Tracks: <strong>{tracks.length}</strong> · Trails: <strong>{trails.length}</strong> ·
-            Press keys <code>0–4</code> to switch view
+            Airspace: <strong>{airspaceVolumes.length}</strong> · Press keys <code>0–4</code> to
+            switch view
           </p>
         </div>
         <div className="ht-filters">
@@ -230,6 +258,17 @@ export default function GlobePage() {
             onClick={() => setShowWeatherLayer((prev) => !prev)}
           >
             {showWeatherLayer ? '[WEATHER: ON]' : '[WEATHER: OFF]'}
+          </button>
+          <button
+            type="button"
+            className="ht-status ht-status-fresh"
+            aria-pressed={showAirspaceLayer}
+            onClick={() => {
+              setShowAirspaceLayer((prev) => !prev);
+              viewerRef.current?.cesiumElement?.scene.requestRender();
+            }}
+          >
+            {showAirspaceLayer ? '[AIRSPACE: ON]' : '[AIRSPACE: OFF]'}
           </button>
           <span
             className={
@@ -321,6 +360,7 @@ export default function GlobePage() {
           maximumRenderTimeChange={Number.POSITIVE_INFINITY}
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
+          {showAirspaceLayer && <AirspaceVolumeLayer volumes={airspaceVolumes} />}
           <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
