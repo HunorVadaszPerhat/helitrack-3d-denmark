@@ -33,7 +33,7 @@ jobs:
         working-directory: backend
         run: ./mvnw -B verify
 
-      - name: Upload JUnit XML and JaCoCo coverage reports
+      - name: Upload JUnit XML, JaCoCo coverage, and backend CycloneDX SBOM
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -41,10 +41,11 @@ jobs:
           path: |
             backend/target/surefire-reports/*.xml
             backend/target/site/jacoco/jacoco.xml
+            backend/target/bom.json
           if-no-files-found: ignore
 
   frontend-check:
-    name: Frontend lint, typecheck, tests, OpenAPI, audit & bundle budget
+    name: Frontend lint, typecheck, tests, OpenAPI, audit, SBOM & bundle budget
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -67,6 +68,18 @@ jobs:
       - name: Run oxlint, TypeScript 7.1 typecheck, Vitest, Vite build & bundle budget
         working-directory: frontend
         run: npm run check
+
+      - name: Generate frontend CycloneDX 1.5 SBOM
+        working-directory: frontend
+        run: npm run sbom
+
+      - name: Upload frontend CycloneDX SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-sbom
+          path: frontend/dist/bom.json
+          if-no-files-found: ignore
 
       - name: Verify Orval generated client matches OpenAPI contract
         working-directory: frontend
@@ -136,7 +149,7 @@ jobs:
         run: docker compose --env-file infra/config/pipeline.env down -v
 
   image-build:
-    name: Build & scan backend and frontend container images
+    name: Build, scan, SBOM & Cosign-sign container images
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [backend-test, frontend-check, security-gates]
@@ -146,6 +159,14 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
 
       - name: Build backend container image (Java 25)
         uses: docker/build-push-action@v6
@@ -184,3 +205,38 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+
+      - name: Generate CycloneDX image SBOM for backend (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          image: helitrack-backend:ci
+          format: cyclonedx-json
+          output-file: sbom-out/helitrack-backend-image.cdx.json
+
+      - name: Generate CycloneDX image SBOM for frontend (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          image: helitrack-frontend:ci
+          format: cyclonedx-json
+          output-file: sbom-out/helitrack-frontend-image.cdx.json
+
+      - name: Sign & independently verify CycloneDX image SBOMs with Cosign (HT-ASR-02)
+        run: |
+          chmod +x infra/scripts/sign-and-verify-sbom.sh
+          mkdir -p /tmp/cosign-keys /tmp/independent-verify
+          COSIGN_PASSWORD="" cosign generate-key-pair --output-key-prefix /tmp/cosign-keys/cosign
+          ./infra/scripts/sign-and-verify-sbom.sh sign /tmp/cosign-keys/cosign.key \
+            sbom-out/helitrack-backend-image.cdx.json \
+            sbom-out/helitrack-frontend-image.cdx.json
+          # Copy ONLY SBOMs, signatures, and public key to an isolated verification folder (no private key).
+          cp sbom-out/*.cdx.json sbom-out/*.cdx.json.sig /tmp/cosign-keys/cosign.pub /tmp/independent-verify/
+          ./infra/scripts/sign-and-verify-sbom.sh verify /tmp/independent-verify/cosign.pub \
+            /tmp/independent-verify/helitrack-backend-image.cdx.json \
+            /tmp/independent-verify/helitrack-frontend-image.cdx.json
+          cp /tmp/cosign-keys/cosign.pub sbom-out/cosign.pub
+
+      - name: Upload signed CycloneDX image SBOMs and public verification key
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-image-sboms
+          path: sbom-out/
