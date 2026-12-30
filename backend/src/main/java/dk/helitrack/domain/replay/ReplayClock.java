@@ -10,6 +10,9 @@ import java.util.Objects;
  */
 public final class ReplayClock {
 
+  public static final double MIN_PLAYBACK_SPEED = 0.5;
+  public static final double MAX_PLAYBACK_SPEED = 60.0;
+
   private final Instant windowStart;
   private final Instant windowEnd;
   private Instant currentTime;
@@ -45,11 +48,26 @@ public final class ReplayClock {
     return paused;
   }
 
-  public void play(double speed) {
-    if (!Double.isFinite(speed) || speed <= 0.0) {
-      throw new IllegalArgumentException("playbackSpeed must be finite and > 0");
+  /** Sets playback speed within the supported 0.5x to 60x range (Sub-Task 3.1.2). */
+  public void setSpeed(double speed) {
+    if (!Double.isFinite(speed) || speed < MIN_PLAYBACK_SPEED || speed > MAX_PLAYBACK_SPEED) {
+      throw new IllegalArgumentException(
+          "playbackSpeed must be in ["
+              + MIN_PLAYBACK_SPEED
+              + ", "
+              + MAX_PLAYBACK_SPEED
+              + "]: "
+              + speed);
     }
     this.playbackSpeed = speed;
+  }
+
+  public void play(double speed) {
+    setSpeed(speed);
+    this.paused = false;
+  }
+
+  public void play() {
     this.paused = false;
   }
 
