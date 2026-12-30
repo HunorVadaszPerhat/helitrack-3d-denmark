@@ -163,3 +163,260 @@ body {
   background: var(--ht-accent);
   color: #061018;
 }
+
+.ht-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ht-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.ht-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.ht-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.ht-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--ht-text-muted);
+}
+
+.ht-filter-field select {
+  background: var(--ht-surface-alt);
+  color: var(--ht-text);
+  border: 1px solid var(--ht-border);
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.65rem;
+}
+
+.ht-traffic-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .ht-traffic-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ht-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ht-border);
+  border-radius: 0.4rem;
+}
+
+.ht-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.ht-table th,
+.ht-table td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--ht-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ht-table th {
+  background: var(--ht-surface-alt);
+  white-space: nowrap;
+}
+
+.ht-sort-button {
+  background: transparent;
+  border: none;
+  color: var(--ht-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ht-sort-indicator {
+  color: var(--ht-text-muted);
+  font-size: 0.8rem;
+}
+
+.ht-row {
+  cursor: pointer;
+}
+
+.ht-row:hover,
+.ht-row:focus-visible {
+  background: rgba(74, 168, 255, 0.08);
+  outline: none;
+}
+
+.ht-row-selected {
+  background: rgba(74, 168, 255, 0.16);
+}
+
+.ht-row-stale {
+  opacity: 0.88;
+}
+
+.ht-empty-row {
+  text-align: center;
+  color: var(--ht-text-muted);
+  padding: 1.5rem;
+}
+
+.ht-callsign-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ht-icao,
+.ht-sub-meta {
+  font-size: 0.8rem;
+  color: var(--ht-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ht-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ht-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+
+.ht-status-fresh {
+  color: var(--ht-ok);
+  background: rgba(61, 220, 151, 0.1);
+}
+
+.ht-status-stale {
+  color: var(--ht-warn);
+  background: rgba(245, 185, 66, 0.14);
+}
+
+.ht-status-emerg {
+  color: var(--ht-danger);
+  background: rgba(255, 107, 107, 0.16);
+}
+
+.ht-icon {
+  flex-shrink: 0;
+}
+
+.ht-source-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ht-prov {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--ht-border);
+}
+
+.ht-prov-sim {
+  color: var(--ht-accent);
+  border-color: var(--ht-accent);
+}
+
+.ht-prov-live {
+  color: var(--ht-ok);
+  border-color: var(--ht-ok);
+}
+
+.ht-prov-replay {
+  color: var(--ht-warn);
+  border-color: var(--ht-warn);
+}
+
+.ht-source-id {
+  font-size: 0.8rem;
+  color: var(--ht-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ht-detail-panel {
+  background: var(--ht-surface-alt);
+  border: 1px solid var(--ht-border);
+  border-radius: 0.4rem;
+  padding: 1rem;
+}
+
+.ht-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.ht-detail-header h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.ht-detail-alert {
+  margin-bottom: 0.75rem;
+}
+
+.ht-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.9rem;
+  margin: 0;
+}
+
+.ht-detail-grid dt {
+  font-size: 0.75rem;
+  color: var(--ht-text-muted);
+  margin-bottom: 0.15rem;
+}
+
+.ht-detail-grid dd {
+  margin: 0;
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
