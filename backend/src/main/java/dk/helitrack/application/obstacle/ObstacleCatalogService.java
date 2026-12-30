@@ -40,6 +40,19 @@ public class ObstacleCatalogService {
     return report;
   }
 
+  /** Parses the bundled DEA sample register in memory without mutating the database. */
+  public List<WindTurbine> readSampleTurbines() {
+    try (InputStream in = getClass().getResourceAsStream(SAMPLE_RESOURCE)) {
+      if (in == null) {
+        throw new IllegalStateException("Bundled DEA sample register missing: " + SAMPLE_RESOURCE);
+      }
+      String csv = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      return DeaTurbineRegisterParser.parseCsv(csv, DEFAULT_SOURCE, DEFAULT_SAMPLE_DATE).loaded();
+    } catch (IOException ex) {
+      throw new IllegalStateException("Failed to read bundled DEA sample register", ex);
+    }
+  }
+
   /** Imports the bundled Danish offshore turbine sample register (offline stand-in). */
   public TurbineImportReport importSampleRegister() {
     try (InputStream in = getClass().getResourceAsStream(SAMPLE_RESOURCE)) {

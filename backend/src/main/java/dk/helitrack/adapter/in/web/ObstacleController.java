@@ -72,6 +72,9 @@ public class ObstacleController {
   @GetMapping("/geometry")
   public ResponseEntity<TurbineGeometryResponse> listOffshoreGeometry() {
     List<WindTurbine> turbines = catalogService.listOffshoreTurbines();
+    if (turbines.isEmpty()) {
+      turbines = catalogService.readSampleTurbines();
+    }
     String source =
         turbines.isEmpty() ? ObstacleCatalogService.DEFAULT_SOURCE : turbines.getFirst().source();
     String registerDate =

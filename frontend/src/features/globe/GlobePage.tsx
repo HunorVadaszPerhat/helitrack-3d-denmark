@@ -29,6 +29,11 @@ import type { AirspaceVolume3dDto } from './airspaceVolumeGeometry';
 import { FlightTrailLayer } from './FlightTrailLayer';
 import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
+import { WindFarmLayer } from './WindFarmLayer';
+import {
+  formatObstacleAttribution,
+  type TurbineGeometryResponseDto,
+} from './windFarmLayerModel';
 import { createImageryProvider, resolveImageryConfig } from './imageryConfig';
 import { selectRenderMode } from './renderPerformance';
 import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
@@ -67,9 +72,11 @@ export default function GlobePage() {
   const [feedState, setFeedState] = useState<FeedConnectivityState>('HEALTHY');
   const [showWeatherLayer, setShowWeatherLayer] = useState<boolean>(true);
   const [showAirspaceLayer, setShowAirspaceLayer] = useState<boolean>(true);
+  const [showWindFarmLayer, setShowWindFarmLayer] = useState<boolean>(true);
   const [weatherRegionId, setWeatherRegionId] = useState<string>('denmark');
   const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
   const [airspaceVolumes, setAirspaceVolumes] = useState<AirspaceVolume3dDto[]>([]);
+  const [obstacleData, setObstacleData] = useState<TurbineGeometryResponseDto | null>(null);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -200,6 +207,28 @@ export default function GlobePage() {
     };
   }, []);
 
+  // Fetch offshore wind turbine geometry & DEA source/date metadata (Sub-Task 2.6.5, HT-OBS-02).
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/obstacles/turbines/geometry')
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as TurbineGeometryResponseDto;
+      })
+      .then((data) => {
+        if (active && data && Array.isArray(data.geometries)) {
+          setObstacleData(data);
+          viewerRef.current?.cesiumElement?.scene.requestRender();
+        }
+      })
+      .catch(() => {
+        // Wind farm layer stays empty gracefully if backend is unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const flyToPreset = useCallback((preset: CameraPreset) => {
     setActivePresetId(preset.id);
     if (preset.id === 'roskilde' || preset.id === 'kastrup') {
@@ -270,6 +299,17 @@ export default function GlobePage() {
           >
             {showAirspaceLayer ? '[AIRSPACE: ON]' : '[AIRSPACE: OFF]'}
           </button>
+          <button
+            type="button"
+            className="ht-status ht-status-fresh"
+            aria-pressed={showWindFarmLayer}
+            onClick={() => {
+              setShowWindFarmLayer((prev) => !prev);
+              viewerRef.current?.cesiumElement?.scene.requestRender();
+            }}
+          >
+            {showWindFarmLayer ? '[WIND FARMS: ON]' : '[WIND FARMS: OFF]'}
+          </button>
           <span
             className={
               imageryConfig.offline ? 'ht-status ht-status-fresh' : 'ht-status ht-status-stale'
@@ -339,6 +379,17 @@ export default function GlobePage() {
         </p>
       )}
 
+      {showWindFarmLayer && obstacleData && (
+        <p className="ht-muted" data-testid="obstacle-data-attribution">
+          {formatObstacleAttribution(
+            obstacleData.source,
+            obstacleData.registerDate,
+            obstacleData.count,
+            obstacleData.missingFoundationCount
+          )}
+        </p>
+      )}
+
       <div className="ht-globe-frame" aria-label="3D Danish airspace globe">
         <Viewer
           ref={viewerRef}
@@ -361,6 +412,7 @@ export default function GlobePage() {
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
           {showAirspaceLayer && <AirspaceVolumeLayer volumes={airspaceVolumes} />}
+          {showWindFarmLayer && <WindFarmLayer geometries={obstacleData?.geometries ?? []} />}
           <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
