@@ -5,6 +5,7 @@ import dk.helitrack.adapter.out.persistence.PostGisAirspaceRepository;
 import dk.helitrack.application.airspace.AirspaceCatalogService;
 import dk.helitrack.application.airspace.AirspaceDetectionPort;
 import dk.helitrack.application.airspace.AirspaceRepository;
+import dk.helitrack.application.airspace.TemporaryActivationRegistry;
 import dk.helitrack.domain.airspace.AirspaceAlertStateMachine;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -13,8 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Spring configuration wiring {@link AirspaceDatasetLoader}, {@link PostGisAirspaceRepository},
- * {@link PostGisAirspaceDetector}, {@link AirspaceCatalogService}, and {@link
- * AirspaceAlertStateMachine} (Sub-Tasks 2.5.1–2.5.4).
+ * {@link TemporaryActivationRegistry}, {@link PostGisAirspaceDetector}, {@link
+ * AirspaceCatalogService}, and {@link AirspaceAlertStateMachine} (Sub-Tasks 2.5.1–2.5.6).
  */
 @Configuration
 public class AirspaceConfiguration {
@@ -25,18 +26,25 @@ public class AirspaceConfiguration {
   }
 
   @Bean
+  TemporaryActivationRegistry temporaryActivationRegistry() {
+    return new TemporaryActivationRegistry();
+  }
+
+  @Bean
   AirspaceRepository airspaceRepository(JdbcTemplate jdbcTemplate) {
     return new PostGisAirspaceRepository(jdbcTemplate);
   }
 
   @Bean
-  AirspaceDetectionPort airspaceDetectionPort(JdbcTemplate jdbcTemplate) {
-    return new PostGisAirspaceDetector(jdbcTemplate);
+  AirspaceDetectionPort airspaceDetectionPort(
+      JdbcTemplate jdbcTemplate, TemporaryActivationRegistry activationRegistry) {
+    return new PostGisAirspaceDetector(jdbcTemplate, activationRegistry);
   }
 
   @Bean
-  AirspaceCatalogService airspaceCatalogService(AirspaceRepository repository, Clock clock) {
-    return new AirspaceCatalogService(repository, clock);
+  AirspaceCatalogService airspaceCatalogService(
+      AirspaceRepository repository, Clock clock, TemporaryActivationRegistry activationRegistry) {
+    return new AirspaceCatalogService(repository, clock, activationRegistry);
   }
 
   @Bean

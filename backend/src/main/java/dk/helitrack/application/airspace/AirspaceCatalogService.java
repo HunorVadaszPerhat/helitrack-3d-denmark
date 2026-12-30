@@ -16,10 +16,20 @@ public class AirspaceCatalogService {
 
   private final AirspaceRepository repository;
   private final Clock clock;
+  private final TemporaryActivationRegistry activationRegistry;
 
   public AirspaceCatalogService(AirspaceRepository repository, Clock clock) {
+    this(repository, clock, new TemporaryActivationRegistry());
+  }
+
+  public AirspaceCatalogService(
+      AirspaceRepository repository,
+      Clock clock,
+      TemporaryActivationRegistry activationRegistry) {
     this.repository = Objects.requireNonNull(repository, "repository must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    this.activationRegistry =
+        Objects.requireNonNull(activationRegistry, "activationRegistry must not be null");
   }
 
   /** Pre-loads or loads an AIRAC dataset while preserving all historical cycles. */
@@ -48,12 +58,18 @@ public class AirspaceCatalogService {
     return repository.findValidOn(date);
   }
 
-  /** Returns airspace volumes that are both valid AND scheduled active at {@code instant}. */
+  /**
+   * Returns airspace volumes that are valid AND active (either by standing schedule or temporary
+   * manual/NOTAM activation) at {@code instant}.
+   */
   public List<AirspaceVolume> activeVolumesAt(Instant instant) {
     Objects.requireNonNull(instant, "instant must not be null");
     LocalDate date = instant.atZone(ZoneOffset.UTC).toLocalDate();
     return repository.findValidOn(date).stream()
-        .filter(v -> v.activity().isActiveAt(instant))
+        .filter(
+            v ->
+                v.activity().isActiveAt(instant)
+                    || activationRegistry.isTemporarilyActive(v.designator(), instant))
         .toList();
   }
 

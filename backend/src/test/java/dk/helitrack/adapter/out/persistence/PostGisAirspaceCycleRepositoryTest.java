@@ -5,12 +5,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dk.helitrack.adapter.in.web.AirspaceController;
 import dk.helitrack.adapter.out.airspace.AirspaceDatasetLoader;
 import dk.helitrack.application.airspace.AirspaceCatalogService;
+import dk.helitrack.application.airspace.AirspaceDetectionPort;
+import dk.helitrack.application.airspace.TemporaryActivationRegistry;
+import dk.helitrack.domain.airspace.AircraftVerticalState;
+import dk.helitrack.domain.airspace.AirspaceAlertEvent;
+import dk.helitrack.domain.airspace.AirspaceAlertStateMachine;
+import dk.helitrack.domain.airspace.AirspaceAlertTransition;
+import dk.helitrack.domain.airspace.AirspaceDetectionResult;
 import dk.helitrack.domain.airspace.AirspaceVolume;
+import dk.helitrack.domain.airspace.TemporaryActivation;
 import dk.helitrack.domain.airspace.ValidityWindow;
 import dk.helitrack.domain.airspace.VerticalLimit;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -26,9 +38,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * PostGIS Testcontainers integration test for Sub-Task 2.5.2 ({@code HT-AIR-03}):
- * proves that pre-loading the next AIRAC cycle switches cleanly on its effective date while
- * preserving every past version so a query for last month returns the airspace valid then.
+ * PostGIS Testcontainers integration test for Sub-Tasks 2.5.2 ({@code HT-AIR-03}) and 2.5.6
+ * (Temporary areas — manual and NOTAM Q-line activations): proves cycle-aware AIRAC switching and
+ * that restricted areas raise alerts strictly inside their temporary activation windows.
  */
 @Testcontainers
 @SpringBootTest(properties = {"spring.config.import="})
@@ -58,6 +70,8 @@ class PostGisAirspaceCycleRepositoryTest {
 
   @Autowired private AirspaceDatasetLoader datasetLoader;
   @Autowired private AirspaceCatalogService catalogService;
+  @Autowired private AirspaceDetectionPort detectionPort;
+  @Autowired private TemporaryActivationRegistry activationRegistry;
   @Autowired private AirspaceController airspaceController;
 
   @Test
@@ -111,6 +125,74 @@ class PostGisAirspaceCycleRepositoryTest {
     assertThat(apiResponse.getBody()).isNotNull();
     assertThat(findCtr(apiResponse.getBody().volumes()).validity().airacCycle())
         .isEqualTo("2026-12");
+  }
+
+  @Test
+  @Tag("HT-AIR-01")
+  @DisplayName(
+      "2.5.6: PostGIS detector + REST API raise restricted-area alerts only inside NOTAM window")
+  void notamActivationThroughRestAndPostGisRaisesAlertsOnlyInsideWindow() {
+    activationRegistry.clear();
+    catalogService.loadCycle(datasetLoader.loadDefaultSyntheticDataset());
+
+    String notam =
+        """
+        (A0555/26 NOTAMN
+        Q) EKDK/QRTCA/IV/BO/W/000/035/5508N01454E015
+        A) EKDK B) 2612271000 C) 2612271200
+        E) EKR-101-SYN ACTIVATED FOR OFFSHORE HELICOPTER DRILL)
+        """;
+
+    ResponseEntity<TemporaryActivation> created =
+        airspaceController.activateFromNotam(
+            new AirspaceController.NotamActivationRequest(notam, null));
+    assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(created.getBody()).isNotNull();
+    assertThat(created.getBody().designator()).isEqualTo("EKR-101-SYN");
+
+    // Point inside EKR-101-SYN (55.13 N, 14.90 E) at 1,500 ft AMSL on Sunday 2026-12-27.
+    AircraftVerticalState state = new AircraftVerticalState(1500.0, 1500.0, 1500.0);
+    AirspaceAlertStateMachine sm =
+        new AirspaceAlertStateMachine(
+            250.0,
+            Duration.ofSeconds(10),
+            Clock.fixed(Instant.parse("2026-12-27T10:00:00Z"), ZoneOffset.UTC));
+
+    // Before window (09:50Z): detector reports active=false -> zero alerts; 3D API shows inactive.
+    Instant before = Instant.parse("2026-12-27T09:50:00Z");
+    AirspaceDetectionResult detBefore =
+        detectionPort.evaluateVolume("EKR-101-SYN", 55.13, 14.90, state, before, 2000.0);
+    assertThat(detBefore.active()).isFalse();
+    assertThat(sm.evaluate("458901", detBefore, before)).isEmpty();
+
+    // Inside window (10:30Z): detector reports active=true -> ENTERED alert; 3D API shows active.
+    Instant inside = Instant.parse("2026-12-27T10:30:00Z");
+    AirspaceDetectionResult detInside =
+        detectionPort.evaluateVolume("EKR-101-SYN", 55.13, 14.90, state, inside, 2000.0);
+    assertThat(detInside.active()).isTrue();
+    Optional<AirspaceAlertEvent> alert = sm.evaluate("458901", detInside, inside);
+    assertThat(alert).isPresent();
+    assertThat(alert.get().transition()).isEqualTo(AirspaceAlertTransition.ENTERED);
+
+    List<AirspaceController.AirspaceVolume3dView> views3d =
+        airspaceController.volumesFor3d(inside.toString()).getBody();
+    assertThat(views3d).isNotNull();
+    assertThat(
+            views3d.stream()
+                .filter(v -> v.designator().equals("EKR-101-SYN"))
+                .findFirst()
+                .orElseThrow()
+                .active())
+        .isTrue();
+
+    // After window (12:05Z): detector reports active=false -> EXITED and no alert for new aircraft.
+    Instant after = Instant.parse("2026-12-27T12:05:00Z");
+    AirspaceDetectionResult detAfter =
+        detectionPort.evaluateVolume("EKR-101-SYN", 55.13, 14.90, state, after, 2000.0);
+    assertThat(detAfter.active()).isFalse();
+    assertThat(sm.evaluate("458902", detAfter, after)).isEmpty();
+
+    activationRegistry.clear();
   }
 
   private static List<AirspaceVolume> withCycleAndCtrCeiling(

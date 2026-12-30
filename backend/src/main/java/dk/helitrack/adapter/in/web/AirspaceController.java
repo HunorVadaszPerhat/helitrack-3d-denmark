@@ -2,8 +2,10 @@ package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.adapter.out.airspace.AirspaceDatasetLoader;
 import dk.helitrack.application.airspace.AirspaceCatalogService;
+import dk.helitrack.application.airspace.TemporaryActivationRegistry;
 import dk.helitrack.domain.airspace.AirspaceVolume;
 import dk.helitrack.domain.airspace.PolygonRing;
+import dk.helitrack.domain.airspace.TemporaryActivation;
 import dk.helitrack.domain.airspace.VerticalLimit;
 import java.time.Clock;
 import java.time.Instant;
@@ -11,15 +13,20 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST endpoint exposing AIRAC-versioned Danish airspace volumes for current or historical
- * timestamps and 3D Cesium extrusion (Sub-Tasks 2.5.2 and 2.5.5; {@code HT-AIR-03}).
+ * REST endpoint exposing AIRAC-versioned Danish airspace volumes, 3D Cesium extrusion, and
+ * manual/NOTAM temporary activation windows (Sub-Tasks 2.5.2, 2.5.5, and 2.5.6; {@code HT-AIR-03}).
  */
 @RestController
 @RequestMapping("/api/v1/airspace")
@@ -27,12 +34,17 @@ public class AirspaceController {
 
   private final AirspaceCatalogService catalogService;
   private final AirspaceDatasetLoader datasetLoader;
+  private final TemporaryActivationRegistry activationRegistry;
   private final Clock clock;
 
   public AirspaceController(
-      AirspaceCatalogService catalogService, AirspaceDatasetLoader datasetLoader, Clock clock) {
+      AirspaceCatalogService catalogService,
+      AirspaceDatasetLoader datasetLoader,
+      TemporaryActivationRegistry activationRegistry,
+      Clock clock) {
     this.catalogService = catalogService;
     this.datasetLoader = datasetLoader;
+    this.activationRegistry = activationRegistry;
     this.clock = clock;
   }
 
@@ -67,9 +79,9 @@ public class AirspaceController {
   }
 
   /**
-   * Returns 3D-ready airspace volumes with computed {@code active} status and formatted limit
-   * labels for CesiumJS extrusion (Sub-Task 2.5.5). Falls back to the built-in synthetic Danish
-   * dataset if no AIRAC cycle has been loaded into the database yet.
+   * Returns 3D-ready airspace volumes with computed {@code active} status (standing schedule OR
+   * temporary manual/NOTAM activation) and formatted limit labels for CesiumJS extrusion (Sub-Tasks
+   * 2.5.5 & 2.5.6).
    */
   @GetMapping("/volumes/3d")
   public ResponseEntity<List<AirspaceVolume3dView>> volumesFor3d(
@@ -93,29 +105,100 @@ public class AirspaceController {
     List<AirspaceVolume3dView> views =
         volumes.stream()
             .map(
-                v ->
-                    new AirspaceVolume3dView(
-                        v.designator(),
-                        v.name(),
-                        v.type().name(),
-                        v.airspaceClass().name(),
-                        v.boundary().vertices(),
-                        v.lowerLimit(),
-                        v.upperLimit(),
-                        v.lowerLimit().label(),
-                        v.upperLimit().label(),
-                        v.activity().isActiveAt(evaluatedAt),
-                        v.activity().notes(),
-                        v.validity().airacCycle(),
-                        v.synthetic()))
+                v -> {
+                  Optional<TemporaryActivation> temp =
+                      activationRegistry.findActiveWindow(v.designator(), evaluatedAt);
+                  boolean active = v.activity().isActiveAt(evaluatedAt) || temp.isPresent();
+                  String notes =
+                      temp.map(t -> v.activity().notes() + " | " + t.source() + ": " + t.reason())
+                          .orElse(v.activity().notes());
+                  return new AirspaceVolume3dView(
+                      v.designator(),
+                      v.name(),
+                      v.type().name(),
+                      v.airspaceClass().name(),
+                      v.boundary().vertices(),
+                      v.lowerLimit(),
+                      v.upperLimit(),
+                      v.lowerLimit().label(),
+                      v.upperLimit().label(),
+                      active,
+                      notes,
+                      v.validity().airacCycle(),
+                      v.synthetic());
+                })
             .toList();
     return ResponseEntity.ok(views);
+  }
+
+  /** Lists registered temporary activations, optionally filtered to those active at {@code at}. */
+  @GetMapping("/activations")
+  public ResponseEntity<List<TemporaryActivation>> listActivations(
+      @RequestParam(required = false) String at) {
+    if (at == null || at.isBlank()) {
+      return ResponseEntity.ok(activationRegistry.listAll());
+    }
+    try {
+      return ResponseEntity.ok(activationRegistry.listActiveAt(Instant.parse(at.trim())));
+    } catch (DateTimeParseException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Activates an airspace area manually for a UTC time window (Sub-Task 2.5.6). */
+  @PostMapping("/activations/manual")
+  public ResponseEntity<TemporaryActivation> activateManual(
+      @RequestBody ManualActivationRequest request) {
+    if (request == null
+        || request.designator() == null
+        || request.activeFrom() == null
+        || request.activeUntil() == null) {
+      return ResponseEntity.badRequest().build();
+    }
+    try {
+      Instant from = Instant.parse(request.activeFrom().trim());
+      Instant until = Instant.parse(request.activeUntil().trim());
+      TemporaryActivation created =
+          activationRegistry.activateManual(request.designator(), from, until, request.reason());
+      return ResponseEntity.ok(created);
+    } catch (DateTimeParseException | IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Parses an ICAO NOTAM (Q-line + B)/C) times) and registers a temporary activation (2.5.6). */
+  @PostMapping("/activations/notam")
+  public ResponseEntity<TemporaryActivation> activateFromNotam(
+      @RequestBody NotamActivationRequest request) {
+    if (request == null || request.notamText() == null || request.notamText().isBlank()) {
+      return ResponseEntity.badRequest().build();
+    }
+    try {
+      TemporaryActivation created =
+          activationRegistry.activateFromNotam(request.notamText(), request.designator());
+      return ResponseEntity.ok(created);
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  /** Revokes a temporary activation by ID (Sub-Task 2.5.6). */
+  @DeleteMapping("/activations/{id}")
+  public ResponseEntity<Void> revokeActivation(@PathVariable String id) {
+    return activationRegistry.revoke(id)
+        ? ResponseEntity.noContent().build()
+        : ResponseEntity.notFound().build();
   }
 
   @GetMapping("/cycles")
   public List<String> cycles() {
     return catalogService.loadedCycles();
   }
+
+  public record ManualActivationRequest(
+      String designator, String activeFrom, String activeUntil, String reason) {}
+
+  public record NotamActivationRequest(String notamText, String designator) {}
 
   public record AirspaceVolumesResponse(
       String queriedAt, int count, List<AirspaceVolume> volumes) {}

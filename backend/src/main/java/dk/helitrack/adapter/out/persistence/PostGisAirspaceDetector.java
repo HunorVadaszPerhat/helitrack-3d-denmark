@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.out.persistence;
 
 import dk.helitrack.application.airspace.AirspaceDetectionPort;
+import dk.helitrack.application.airspace.TemporaryActivationRegistry;
 import dk.helitrack.domain.airspace.ActivitySchedule;
 import dk.helitrack.domain.airspace.AircraftVerticalState;
 import dk.helitrack.domain.airspace.AirspaceClass;
@@ -86,9 +87,17 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
       """;
 
   private final JdbcTemplate jdbcTemplate;
+  private final TemporaryActivationRegistry activationRegistry;
 
   public PostGisAirspaceDetector(JdbcTemplate jdbcTemplate) {
+    this(jdbcTemplate, new TemporaryActivationRegistry());
+  }
+
+  public PostGisAirspaceDetector(
+      JdbcTemplate jdbcTemplate, TemporaryActivationRegistry activationRegistry) {
     this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate must not be null");
+    this.activationRegistry =
+        Objects.requireNonNull(activationRegistry, "activationRegistry must not be null");
   }
 
   @Override
@@ -103,7 +112,7 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
     Date sqlDate = Date.valueOf(date);
     return jdbcTemplate.query(
         DETECT_NEARBY_SQL,
-        (rs, rowNum) -> mapResult(rs, verticalState, at),
+        (rs, rowNum) -> mapResult(rs, verticalState, at, activationRegistry),
         longitude,
         latitude,
         approachBufferMetres,
@@ -129,7 +138,7 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
     List<AirspaceDetectionResult> results =
         jdbcTemplate.query(
             DETECT_SINGLE_VOLUME_SQL,
-            (rs, rowNum) -> mapResult(rs, verticalState, at),
+            (rs, rowNum) -> mapResult(rs, verticalState, at, activationRegistry),
             longitude,
             latitude,
             approachBufferMetres,
@@ -164,7 +173,11 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
   }
 
   private static AirspaceDetectionResult mapResult(
-      ResultSet rs, AircraftVerticalState verticalState, Instant at) throws SQLException {
+      ResultSet rs,
+      AircraftVerticalState verticalState,
+      Instant at,
+      TemporaryActivationRegistry activationRegistry)
+      throws SQLException {
     AirspaceVolume volume = mapVolume(rs);
     boolean inside = rs.getBoolean("is_inside");
     boolean approaching = rs.getBoolean("is_approaching");
@@ -186,7 +199,9 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
       proximity = AirspaceProximity.OUTSIDE;
     }
 
-    boolean active = volume.activity().isActiveAt(at);
+    boolean active =
+        volume.activity().isActiveAt(at)
+            || activationRegistry.isTemporarilyActive(volume.designator(), at);
     return new AirspaceDetectionResult(
         volume, proximity, inside, approaching && !inside, distanceMetres, vertical, active);
   }
