@@ -29,20 +29,22 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Run Maven tests (unit, ArchUnit, OpenAPI sync, PostGIS Testcontainers)
+      - name: Run Maven verify (tests, ArchUnit, OpenAPI sync, PostGIS Testcontainers & JaCoCo >= 70% gate)
         working-directory: backend
-        run: ./mvnw -B test
+        run: ./mvnw -B verify
 
-      - name: Upload JUnit XML test reports
+      - name: Upload JUnit XML and JaCoCo coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-junit-reports
-          path: backend/target/surefire-reports/*.xml
+          name: backend-verification-reports
+          path: |
+            backend/target/surefire-reports/*.xml
+            backend/target/site/jacoco/jacoco.xml
           if-no-files-found: ignore
 
   frontend-check:
-    name: Frontend lint, typecheck, tests, OpenAPI & bundle budget
+    name: Frontend lint, typecheck, tests, OpenAPI, audit & bundle budget
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -70,10 +72,44 @@ jobs:
         working-directory: frontend
         run: npm run api:check
 
+      - name: Run npm dependency vulnerability audit (blocks HIGH/CRITICAL)
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
       - name: Run OpenAPI breaking-change detector tests and spec diff
         run: |
           node infra/scripts/test-openapi-breaking.mjs
           node infra/scripts/check-openapi-breaking.mjs
+
+  security-gates:
+    name: Secret & dependency vulnerability quality gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify dependency vulnerability gate (and known-vulnerable branch rejection)
+        run: |
+          node infra/scripts/test-dependency-gate.mjs
+          node infra/scripts/check-dependency-gate.mjs
+
+      - name: Trivy filesystem dependency & secret scan (blocks CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
 
   infra-smoke:
     name: PostGIS 3.7 & Kafka 4.4.0 KRaft container smoke test
@@ -100,10 +136,10 @@ jobs:
         run: docker compose --env-file infra/config/pipeline.env down -v
 
   image-build:
-    name: Build backend and frontend container images
+    name: Build & scan backend and frontend container images
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [backend-test, frontend-check]
+    needs: [backend-test, frontend-check, security-gates]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -132,3 +168,19 @@ jobs:
           tags: helitrack-frontend:ci
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Scan backend image with Trivy (blocks fixable CRITICAL)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: helitrack-backend:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan frontend image with Trivy (blocks fixable CRITICAL)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: helitrack-frontend:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
