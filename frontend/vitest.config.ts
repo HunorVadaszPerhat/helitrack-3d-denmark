@@ -7,5 +7,6 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     include: ['src/**/*.test.{ts,tsx}'],
+    reporters: ['default', ['junit', { outputFile: 'reports/vitest-junit.xml' }]],
   },
 });

@@ -25,3 +25,4 @@ Thumbs.db
 # Node / Frontend build artifacts
 node_modules/
 frontend/dist/
+frontend/reports/

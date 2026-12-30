@@ -1,0 +1,153 @@
+{
+  "phase": 1,
+  "gate": "G1",
+  "requirements": [
+    {
+      "id": "HT-PLT-01",
+      "feature": "1.1",
+      "text": "The local platform shall start from a clean clone with one command and report the health of every service.",
+      "method": "Test",
+      "verification": { "type": "artifact", "paths": ["compose.yaml", ".github/workflows/ci.yml", "backend/src/test/java/dk/helitrack/HeliTrackApplicationTests.java"] }
+    },
+    {
+      "id": "HT-PLT-02",
+      "feature": "1.1",
+      "text": "The repository shall contain no credential, token or key in any commit.",
+      "method": "Inspection",
+      "verification": { "type": "artifact", "paths": [".githooks/pre-commit", "infra/scripts/scan-staged-secrets.py", ".gitleaks.toml"] }
+    },
+    {
+      "id": "HT-PLT-03",
+      "feature": "1.1",
+      "text": "Every technology choice that is costly to reverse shall have a decision record that names the rejected options.",
+      "method": "Inspection",
+      "verification": { "type": "artifact", "paths": ["docs/adr/0001-monorepo-repository-shape.md", "docs/adr/0002-event-platform-apache-kafka-4-4.md", "docs/adr/0003-spatial-database-postgresql-17-postgis-3-7.md", "docs/adr/0004-frontend-typescript-7-1.md"] }
+    },
+    {
+      "id": "HT-DOM-01",
+      "feature": "1.2",
+      "text": "The system shall reject a report whose address, squawk, position or track is out of range, and shall count each rejection by cause.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-DOM-02",
+      "feature": "1.2",
+      "text": "The system shall store the unit and the reference of every altitude it holds.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-DOM-03",
+      "feature": "1.2",
+      "text": "The system shall never replace a newer position with an older one for the same aircraft and source.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-ING-01",
+      "feature": "1.3",
+      "text": "The system shall stay within the data provider's daily quota under all polling conditions, including restarts.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-ING-02",
+      "feature": "1.3",
+      "text": "The system shall mark a feed STALE when three polls in a row fail.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-ING-03",
+      "feature": "1.3",
+      "text": "The system shall flag squawks 7500, 7600 and 7700 within one poll cycle.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-SIM-01",
+      "feature": "1.4",
+      "text": "The simulator shall produce identical output for an identical scenario, seed and start time.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-SIM-02",
+      "feature": "1.4",
+      "text": "Every simulated report shall be marked as simulated from source to screen.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-SIM-03",
+      "feature": "1.4",
+      "text": "The simulator shall provide at least five Danish scenarios, two of them offshore.",
+      "method": "Demonstration",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-HMI-01",
+      "feature": "1.5",
+      "text": "The interface shall show the age and the source of every track.",
+      "method": "Test",
+      "verification": { "type": "vitest" }
+    },
+    {
+      "id": "HT-HMI-02",
+      "feature": "1.5",
+      "text": "The interface shall never use colour as the only sign of a state.",
+      "method": "Inspection",
+      "verification": { "type": "vitest" }
+    },
+    {
+      "id": "HT-HMI-03",
+      "feature": "1.5",
+      "text": "The API shall return errors as problem details with a stable error code.",
+      "method": "Test",
+      "verification": { "type": "junit" }
+    },
+    {
+      "id": "HT-GEO-01",
+      "feature": "1.6",
+      "text": "Conversion between ellipsoidal height and height above mean sea level shall exist in exactly one service.",
+      "method": "Inspection",
+      "verification": { "type": "vitest" }
+    },
+    {
+      "id": "HT-GEO-02",
+      "feature": "1.6",
+      "text": "The globe shall draw a track within 10 m horizontally of its reported position.",
+      "method": "Test",
+      "verification": { "type": "vitest" }
+    },
+    {
+      "id": "HT-GEO-03",
+      "feature": "1.6",
+      "text": "The globe shall hold at least 50 frames per second with 500 tracks on the reference laptop.",
+      "method": "Test",
+      "verification": { "type": "vitest" }
+    },
+    {
+      "id": "HT-ASR-01",
+      "feature": "1.7",
+      "text": "The pipeline shall fail when any requirement in scope has no passing verification.",
+      "method": "Test",
+      "verification": { "type": "artifact", "paths": ["infra/scripts/generate-traceability-matrix.mjs", "infra/scripts/test-traceability-gate.mjs", ".github/workflows/ci.yml"] }
+    },
+    {
+      "id": "HT-ASR-02",
+      "feature": "1.7",
+      "text": "Every released image shall carry a signed bill of materials.",
+      "method": "Inspection",
+      "verification": { "type": "artifact", "paths": ["infra/scripts/generate-image-sbom.mjs", "infra/scripts/sign-and-verify-sbom.sh", ".github/workflows/ci.yml"] }
+    },
+    {
+      "id": "HT-ASR-03",
+      "feature": "1.7",
+      "text": "Any released version shall be rebuildable from its tag alone.",
+      "method": "Demonstration",
+      "verification": { "type": "artifact", "paths": ["backend/Dockerfile", "frontend/Dockerfile", "backend/pom.xml", "frontend/package-lock.json"] }
+    }
+  ]
+}

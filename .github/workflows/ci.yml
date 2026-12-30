@@ -73,12 +73,14 @@ jobs:
         working-directory: frontend
         run: npm run sbom
 
-      - name: Upload frontend CycloneDX SBOM
+      - name: Upload frontend CycloneDX SBOM and Vitest JUnit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-sbom
-          path: frontend/dist/bom.json
+          name: frontend-verification-reports
+          path: |
+            frontend/dist/bom.json
+            frontend/reports/vitest-junit.xml
           if-no-files-found: ignore
 
       - name: Verify Orval generated client matches OpenAPI contract
@@ -240,3 +242,40 @@ jobs:
         with:
           name: signed-image-sboms
           path: sbom-out/
+
+  traceability-gate:
+    name: Phase 1 requirements traceability gate (HT-ASR-01)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [backend-test, frontend-check]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download backend JUnit XML reports
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-verification-reports
+          path: backend/target/surefire-reports
+
+      - name: Download frontend Vitest JUnit XML report
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-verification-reports
+          path: frontend/reports
+
+      - name: Enforce traceability gate & publish Phase 1 matrix (HT-ASR-01)
+        run: |
+          node infra/scripts/test-traceability-gate.mjs
+          node infra/scripts/generate-traceability-matrix.mjs
+
+      - name: Upload published Phase 1 traceability matrix
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-traceability-matrix
+          path: docs/traceability/phase1-traceability-matrix.md
