@@ -22,7 +22,8 @@ public record FlightCommand(
     Double targetHeadingDegrees,
     Double commandedTurnRateDegPerSec,
     double targetAltitudeFeet,
-    boolean hoverHold) {
+    boolean hoverHold,
+    Double maxDescentFeetPerMinute) {
 
   public FlightCommand {
     if (!Double.isFinite(targetAirspeedKnots) || targetAirspeedKnots < 0.0) {
@@ -50,7 +51,18 @@ public record FlightCommand(
   public static FlightCommand cruise(
       double targetAirspeedKnots, double targetHeadingDegrees, double targetAltitudeFeet) {
     return new FlightCommand(
-        targetAirspeedKnots, targetHeadingDegrees, null, targetAltitudeFeet, false);
+        targetAirspeedKnots, targetHeadingDegrees, null, targetAltitudeFeet, false, null);
+  }
+
+  /** The same command, but without sinking faster than this. Null sets no limit. */
+  public FlightCommand sinkingAtMost(Double feetPerMinute) {
+    return new FlightCommand(
+        targetAirspeedKnots,
+        targetHeadingDegrees,
+        commandedTurnRateDegPerSec,
+        targetAltitudeFeet,
+        hoverHold,
+        feetPerMinute);
   }
 
   /**
@@ -61,7 +73,7 @@ public record FlightCommand(
   public static FlightCommand constantRateTurn(
       double targetAirspeedKnots, double turnRateDegPerSec, double targetAltitudeFeet) {
     return new FlightCommand(
-        targetAirspeedKnots, null, turnRateDegPerSec, targetAltitudeFeet, false);
+        targetAirspeedKnots, null, turnRateDegPerSec, targetAltitudeFeet, false, null);
   }
 
   /**
@@ -69,6 +81,6 @@ public record FlightCommand(
    * toward {@code targetHeadingDegrees} (typically into wind).
    */
   public static FlightCommand hover(double targetAltitudeFeet, double targetHeadingDegrees) {
-    return new FlightCommand(0.0, targetHeadingDegrees, null, targetAltitudeFeet, true);
+    return new FlightCommand(0.0, targetHeadingDegrees, null, targetAltitudeFeet, true, null);
   }
 }

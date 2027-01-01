@@ -54,7 +54,8 @@ All limits are our own choice. They were tried on simulated flights only.
 ## Consequences
 - A slow descent into level ground looks like a landing and stays silent below 80 kt or near an aerodrome, unless it is faster than 1,000 ft/min.
 - Only offshore wind turbines are known as obstacles. The terrain has no buildings, trees, masts or onshore turbines.
-- We know the ground speed, not the airspeed. Offshore flying near a helideck is Sub-task 3.4.4.
+- We know the ground speed, not the airspeed. Over the open North Sea other rules apply, see [ADR-0018](0018-offshore-warnings.md).
+- Until Sub-task 3.4.4, the height of real aircraft was corrected with invented pressure if no real weather source was set. Such aircraft now need a satellite height.
 - The vertical rate now travels with every report, but is not stored in the database. Sub-task 3.4.5 may need it to replay flights.
 - The regional pressure used to be read only once, at the start. After an hour no height could be corrected any more. It is now refreshed every 10 minutes.
 - OpenSky is asked every 30 s and states no integrity. Its aircraft are not watched for part of the time, and an operator has to close their warnings.

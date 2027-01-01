@@ -8,14 +8,18 @@ import dk.helitrack.adapter.in.opensky.OpenSkyStateVectorMapper;
 import dk.helitrack.application.terrain.TerrainWarningPicture;
 import dk.helitrack.application.terrain.TerrainWarningService.Warning;
 import dk.helitrack.application.terrain.TerrainWarningService.WarningState;
+import dk.helitrack.application.traffic.TrackedAircraft;
 import dk.helitrack.domain.model.DataProvenance;
+import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.RejectionCounter;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.obstacle.Utm32Projection;
+import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.TerrainGrid;
 import dk.helitrack.domain.terrain.TerrainRule.Kind;
 import dk.helitrack.domain.terrain.TerrainRule.Level;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +36,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 class TerrainWarningScenarioTest {
 
   private static final Instant START = Instant.parse("2027-01-01T08:00:00Z");
-  private static final GeoBoundingBox DENMARK = new GeoBoundingBox(54.0, 58.0, 7.0, 15.3);
+  private static final GeoBoundingBox DENMARK = new GeoBoundingBox(54.0, 58.0, 3.0, 15.3);
+
+  /** The coast, and a receiver on Tyra East, 200 km out. */
+  private static final SensorModelProperties WITH_PLATFORM =
+      SensorModelProperties.defaults()
+          .withReceivers(
+              List.of(
+                  new ReceiverSite("esbjerg", 55.5259, 8.5534, 100),
+                  new ReceiverSite("tyra-east", 55.7190, 4.7970, 150)));
 
   @ParameterizedTest
   @ValueSource(longs = {1, 2, 3, 20261229})
@@ -93,6 +105,65 @@ class TerrainWarningScenarioTest {
     assertThat(watched).isGreaterThan(3_000);
   }
 
+  @ParameterizedTest
+  @ValueSource(longs = {1, 2, 3, 20261229})
+  @DisplayName("3.4.4: the normal platform approach is silent, the low-energy one alerts in time")
+  void platformApproaches(long seed) throws Exception {
+    TerrainWarningPicture picture =
+        new TerrainWarningPicture(
+            START, new TerrainGrid(List.of()), Helideck.parse("SIM-DECK 56.00 7.70"));
+    picture.windFromDegrees = 275; // The weather station does not measure exactly the same.
+    picture.windKnots = 18.0;
+    SimulatedOpenSkyStateClient client =
+        client(picture, DanishScenarioCatalog.SCENARIO_PLATFORM_APPROACHES, seed);
+    Instant firstAlert = null;
+    Instant impact = null;
+    for (int second = 1; second <= 900; second++) {
+      List<Warning> warnings = next(picture, client);
+      assertThat(warnings).allMatch(warning -> warning.callsign().equals("SIMOFF2"));
+      if (firstAlert == null && !warnings.isEmpty()) {
+        assertThat(warnings.getFirst().level()).isEqualTo(Level.CAUTION);
+        firstAlert = picture.clock.instant();
+      }
+      // Receivers on the coast lose it shortly before. The last report tells when it gets there.
+      for (TrackedAircraft tracked : picture.store.findAll()) {
+        PositionReport report = tracked.trackState().latestReport();
+        double sink = -report.verticalRate().inFeetPerMinute();
+        if (sink > 1_000) {
+          double seconds = report.pressureAltitude().inFeet() / sink * 60;
+          impact = report.timeOfApplicability().plusMillis(Math.round(seconds * 1_000));
+        }
+      }
+    }
+    assertThat(firstAlert).isNotNull();
+    // Nobody has seen how it ended, so the warnings must still be there.
+    assertThat(picture.service.status().warnings())
+        .isNotEmpty()
+        .allMatch(warning -> warning.state() == WarningState.NO_DATA);
+    assertThat(Duration.between(firstAlert, impact)).isGreaterThanOrEqualTo(Duration.ofSeconds(10));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        DanishScenarioCatalog.SCENARIO_ESBJERG_TYRA_SHUTTLE,
+        DanishScenarioCatalog.SCENARIO_HORNS_REV_HOIST
+      })
+  @DisplayName("3.4.4: the built-in offshore flights are silent")
+  void builtInOffshoreFlights(String scenario) throws Exception {
+    TerrainWarningPicture picture =
+        new TerrainWarningPicture(START, new TerrainGrid(List.of()));
+    picture.windFromDegrees = 280;
+    picture.windKnots = 22.0;
+    SimulatedOpenSkyStateClient client = client(picture, scenario, 1, WITH_PLATFORM);
+    int watched = 0;
+    for (int second = 1; second <= 4_500; second++) {
+      assertThat(next(picture, client)).isEmpty();
+      watched += picture.service.status().watched();
+    }
+    assertThat(watched).isGreaterThan(300);
+  }
+
   /** Low hills around the aerodrome, never higher than it by more than 15 m. */
   private static final class RoskildeGround {
     static double height(double east, double north) {
@@ -105,9 +176,15 @@ class TerrainWarningScenarioTest {
 
   private static SimulatedOpenSkyStateClient client(
       TerrainWarningPicture picture, String scenario, long seed) throws Exception {
+    return client(picture, scenario, seed, SensorModelProperties.defaults());
+  }
+
+  private static SimulatedOpenSkyStateClient client(
+      TerrainWarningPicture picture, String scenario, long seed, SensorModelProperties sensors)
+      throws Exception {
     return new SimulatedOpenSkyStateClient(
         List.of(DanishScenarioCatalog.loadById(scenario)),
-        new SensorModel(SensorModelProperties.defaults(), new Random(seed)),
+        new SensorModel(sensors, new Random(seed)),
         new OpenSkyStateVectorMapper(
             SurveillanceSource.simulated("helitrack-simulator"),
             new RejectionCounter(),

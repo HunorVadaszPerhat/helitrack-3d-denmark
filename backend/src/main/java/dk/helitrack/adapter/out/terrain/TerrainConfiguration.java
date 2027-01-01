@@ -6,6 +6,7 @@ import dk.helitrack.application.obstacle.ObstacleClearanceService;
 import dk.helitrack.application.terrain.TerrainWarningService;
 import dk.helitrack.application.traffic.TrackStore;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
+import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.TerrainBlock;
 import dk.helitrack.domain.terrain.TerrainGrid;
 import java.io.IOException;
@@ -47,12 +48,20 @@ public class TerrainConfiguration {
   TerrainWarningService terrainWarningService(
       TrackStore trackStore,
       TerrainGrid terrainGrid,
+      @Value("${helitrack.terrain.helidecks}") String helidecks,
       RegionalAltimetryService altimetry,
       DanishGeoidService geoid,
       ObstacleClearanceService obstacles,
       AlertLifecycleService alerts,
       Clock clock) {
     return new TerrainWarningService(
-        trackStore, terrainGrid, altimetry, geoid, obstacles, alerts, clock);
+        trackStore,
+        terrainGrid,
+        Helideck.parse(helidecks),
+        altimetry,
+        geoid,
+        obstacles,
+        alerts,
+        clock);
   }
 }

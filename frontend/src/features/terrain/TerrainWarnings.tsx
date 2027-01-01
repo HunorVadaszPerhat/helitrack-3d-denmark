@@ -11,6 +11,8 @@ const KIND_TEXT: Record<TerrainWarningKind, string> = {
   TERRAIN: 'terrain',
   SINK_RATE: 'sink rate',
   OBSTACLE: 'obstacle',
+  AIRSPEED: 'airspeed',
+  LOW_HEIGHT: 'low height',
 };
 
 const GAP_TEXT: Record<TerrainWarningGapReason, string> = {
@@ -18,6 +20,7 @@ const GAP_TEXT: Record<TerrainWarningGapReason, string> = {
   TOO_OLD: 'last position or height too old',
   NO_HEIGHT: 'no height above sea level',
   NO_VERTICAL_RATE: 'climb or sink rate not reported',
+  NO_WIND: 'wind unknown, so a loss of airspeed is not noticed',
 };
 
 /** Terrain warnings for every page (Sub-Task 3.4.3). */
@@ -126,12 +129,14 @@ function Summary({ view }: { view: TerrainWarningsView | undefined }) {
         <strong>Terrain warnings</strong>{' '}
         {status &&
           (status.terrainLoaded
-            ? `[ON] ${status.watched} of ${status.watched + gaps.length} airborne aircraft watched`
-            : '[OFF] No terrain is loaded; only wind turbines are checked')}
+            ? '[ON] '
+            : '[NORTH SEA ONLY] No terrain is loaded, so land is not checked · ')}
+        {status &&
+          `${status.watched} of ${status.watched + gaps.length} airborne aircraft watched`}
         {status && !status.obstaclesKnown && ' · [!] Wind turbines not available'}
         {' · '}Advisory only, not for navigation
       </span>
-      {status?.terrainLoaded && gaps.length > 0 && (
+      {gaps.length > 0 && (
         <details>
           <summary>Not watched, or only in part ({gaps.length})</summary>
           <ul>

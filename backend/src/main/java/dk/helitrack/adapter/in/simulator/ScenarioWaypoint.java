@@ -5,13 +5,17 @@ import java.util.Objects;
 
 /**
  * Validated navigation waypoint inside a simulated Danish helicopter flight plan (Sub-Task 1.4.2).
+ *
+ * @param descentFeetPerMinute greatest sink rate on the way there; null for the greatest that the
+ *     helicopter can do, which no pilot would use on an approach
  */
 public record ScenarioWaypoint(
     String name,
     Wgs84Position position,
     double altitudeFeet,
     double airspeedKnots,
-    int hoverSeconds) {
+    int hoverSeconds,
+    Double descentFeetPerMinute) {
 
   public ScenarioWaypoint {
     if (name == null || name.isBlank()) {
@@ -26,6 +30,10 @@ public record ScenarioWaypoint(
     }
     if (hoverSeconds < 0) {
       throw new IllegalArgumentException("Waypoint hoverSeconds must be >= 0: " + hoverSeconds);
+    }
+    if (descentFeetPerMinute != null && !(descentFeetPerMinute > 0)) {
+      throw new IllegalArgumentException(
+          "Waypoint descentFeetPerMinute must be > 0: " + descentFeetPerMinute);
     }
     name = name.trim();
   }

@@ -11,8 +11,8 @@ import dk.helitrack.domain.alert.AlertCategory;
 import dk.helitrack.domain.alert.AlertSeverity;
 import dk.helitrack.domain.alert.AlertState;
 import dk.helitrack.domain.alert.OperationalAlert;
-import dk.helitrack.domain.altimetry.AltimetryCorrection;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
+import dk.helitrack.domain.altimetry.StandardAtmosphereAltimetry;
 import dk.helitrack.domain.model.AltitudeReference;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.Callsign;
@@ -20,15 +20,19 @@ import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.GeometricAltitude;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.ReportQuality;
+import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.obstacle.ClearanceMargins;
 import dk.helitrack.domain.obstacle.WindTurbine;
 import dk.helitrack.domain.surveillance.SurveillanceQuality;
+import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.PathAhead;
 import dk.helitrack.domain.terrain.TerrainGrid;
 import dk.helitrack.domain.terrain.TerrainRule;
 import dk.helitrack.domain.terrain.TerrainRule.Kind;
 import dk.helitrack.domain.terrain.TerrainRule.Level;
 import dk.helitrack.domain.terrain.TerrainRule.Threat;
+import dk.helitrack.domain.terrain.Wind;
+import dk.helitrack.domain.weather.WeatherObservation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,6 +77,9 @@ public final class TerrainWarningService {
   /** Room for what the path ahead adds to speed times time. */
   private static final double EXTRA_SEARCH_METRES = 5_000;
 
+  private static final TerrainRule.Assessment ON_GROUND =
+      new TerrainRule.Assessment(TerrainRule.Phase.HOVER, List.of(), true, true);
+
   /** Why an aircraft cannot be watched, or only in part. */
   public enum Gap {
     /** Ground of unknown height below or ahead. Known ground and obstacles are still checked. */
@@ -82,7 +89,9 @@ public final class TerrainWarningService {
     /** No height above sea level: none reported, or no current air pressure to correct it with. */
     NO_HEIGHT,
     /** The aircraft does not report its climb or sink rate. */
-    NO_VERTICAL_RATE
+    NO_VERTICAL_RATE,
+    /** Over open sea without current wind. The sink rate is still checked, the airspeed is not. */
+    NO_WIND
   }
 
   public record GapView(String icao24, String callsign, DataProvenance provenance, Gap gap) {}
@@ -97,7 +106,7 @@ public final class TerrainWarningService {
 
   /**
    * @param secondsLeft null unless the state is {@link WarningState#ACTIVE} and the danger was
-   *     there in this round
+   *     there in this round, and will come true if the aircraft goes on like this
    */
   public record Warning(
       String alertId,
@@ -130,6 +139,7 @@ public final class TerrainWarningService {
 
   private final TrackStore trackStore;
   private final TerrainGrid terrain;
+  private final List<Helideck> helidecks;
   private final RegionalAltimetryService altimetry;
   private final DanishGeoidService geoid;
   private final ObstacleClearanceService obstacles;
@@ -143,6 +153,7 @@ public final class TerrainWarningService {
   public TerrainWarningService(
       TrackStore trackStore,
       TerrainGrid terrain,
+      List<Helideck> helidecks,
       RegionalAltimetryService altimetry,
       DanishGeoidService geoid,
       ObstacleClearanceService obstacles,
@@ -150,6 +161,7 @@ public final class TerrainWarningService {
       Clock clock) {
     this.trackStore = Objects.requireNonNull(trackStore, "trackStore must not be null");
     this.terrain = Objects.requireNonNull(terrain, "terrain must not be null");
+    this.helidecks = List.copyOf(helidecks);
     this.altimetry = Objects.requireNonNull(altimetry, "altimetry must not be null");
     this.geoid = Objects.requireNonNull(geoid, "geoid must not be null");
     this.obstacles = Objects.requireNonNull(obstacles, "obstacles must not be null");
@@ -186,7 +198,7 @@ public final class TerrainWarningService {
     for (Map.Entry<Integer, List<PositionReport>> entry : reports.entrySet()) {
       Subject subject = Subject.of(entry.getKey(), entry.getValue(), this::heightAboveSea);
       if (subject.newest.quality().onGround()) {
-        watch(subject, List.of(), true, now);
+        watch(subject, ON_GROUND, now);
         continue;
       }
       Optional<Gap> gap = judge(subject, estimates.get(entry.getKey()), now);
@@ -223,29 +235,42 @@ public final class TerrainWarningService {
     TerrainRule.Assessment assessment =
         TerrainRule.assess(
             terrain,
+            helidecks,
             new TerrainRule.Aircraft(
                 estimate,
                 subject.height.metres(),
                 subject.height.report().verticalRate(),
-                subject.height.report().timeOfApplicability()),
+                subject.height.report().timeOfApplicability(),
+                windAround(subject.newest).orElse(null)),
             obstaclesNear(subject, estimate, now),
             now);
-    watch(subject, assessment.threats(), assessment.groundKnown(), now);
-    return assessment.groundKnown() ? Optional.empty() : Optional.of(Gap.NO_TERRAIN);
+    watch(subject, assessment, now);
+    if (!assessment.groundKnown()) {
+      return Optional.of(Gap.NO_TERRAIN);
+    }
+    return assessment.airspeedKnown() ? Optional.empty() : Optional.of(Gap.NO_WIND);
   }
 
   /** Follows each kind of threat from one round to the next. */
-  private void watch(Subject subject, List<Threat> threats, boolean groundKnown, Instant now) {
+  private void watch(Subject subject, TerrainRule.Assessment assessment, Instant now) {
     for (Kind kind : Kind.values()) {
       ThreatKey key = new ThreatKey(subject.trackNumber, kind);
       Threat threat =
-          threats.stream().filter(candidate -> candidate.kind() == kind).findFirst().orElse(null);
+          assessment.threats().stream()
+              .filter(candidate -> candidate.kind() == kind)
+              .findFirst()
+              .orElse(null);
       if (threat != null) {
         danger(key, watches.computeIfAbsent(key, ignored -> new Watch()), subject, threat, now);
         continue;
       }
       // Finding nothing means nothing if we could not see everything.
-      boolean couldSee = kind == Kind.OBSTACLE ? obstaclesKnown : groundKnown;
+      boolean couldSee =
+          switch (kind) {
+            case OBSTACLE -> obstaclesKnown;
+            case AIRSPEED, LOW_HEIGHT -> assessment.airspeedKnown();
+            case TERRAIN, SINK_RATE -> assessment.groundKnown();
+          };
       if (watches.containsKey(key) && couldSee && noDanger(key, subject, now)) {
         watches.remove(key);
       }
@@ -381,7 +406,9 @@ public final class TerrainWarningService {
     Map<String, String> values = new LinkedHashMap<>();
     values.put("icao24", report.icao24().hex());
     values.put("provenance", report.source().provenance().name());
-    values.put("secondsLeft", String.format(Locale.ROOT, "%.1f", threat.secondsLeft()));
+    if (threat.secondsLeft() != null) {
+      values.put("secondsLeft", String.format(Locale.ROOT, "%.1f", threat.secondsLeft()));
+    }
     values.put("heightMetres", String.format(Locale.ROOT, "%.1f", subject.height.metres()));
     values.put("heightFrom", subject.height.from());
     values.put(
@@ -400,30 +427,66 @@ public final class TerrainWarningService {
 
   /**
    * Height above sea level: pressure altitude, corrected with the local air pressure, or else the
-   * height from satellites. A pressure altitude without correction can be wrong by 250 m, so it is
-   * not used ({@code HT-ALT-03}).
+   * height from satellites. Over open sea it is the other way round, because the next station may be
+   * 200 km away. A pressure altitude without correction can be wrong by 250 m, so it is not used
+   * ({@code HT-ALT-03}).
    */
   private Optional<Height> heightAboveSea(PositionReport report) {
-    double latitude = report.position().latitudeDegrees();
-    double longitude = report.position().longitudeDegrees();
-    if (report.pressureAltitude() != null) {
-      AltimetryCorrection corrected =
-          altimetry.correctAtPosition(report.pressureAltitude(), latitude, longitude);
-      if (corrected.corrected()) {
-        return Optional.of(
-            new Height(
-                report, AltitudeUnit.FEET.toMetres(corrected.altitudeFeet()), "PRESSURE_QNH"));
-      }
+    return TerrainRule.isOpenSea(
+            report.position().latitudeDegrees(), report.position().longitudeDegrees())
+        ? satelliteHeight(report).or(() -> pressureHeight(report))
+        : pressureHeight(report).or(() -> satelliteHeight(report));
+  }
+
+  private Optional<Height> pressureHeight(PositionReport report) {
+    if (report.pressureAltitude() == null) {
+      return Optional.empty();
     }
+    return weatherAround(report)
+        .map(
+            weather ->
+                StandardAtmosphereAltimetry.toMslFeet(
+                    report.pressureAltitude().inFeet(), weather.pressureHpa()))
+        .map(feet -> new Height(report, AltitudeUnit.FEET.toMetres(feet), "PRESSURE_QNH"));
+  }
+
+  private Optional<Height> satelliteHeight(PositionReport report) {
     GeometricAltitude geometric = report.geometricAltitude();
     if (geometric == null || geometric.reference() == AltitudeReference.GROUND_LEVEL) {
       return Optional.empty();
     }
     double metres = geometric.inMetres();
     if (geometric.reference() == AltitudeReference.WGS84_ELLIPSOID) {
-      metres = geoid.undulationAt(latitude, longitude).ellipsoidToMslMetres(metres);
+      metres =
+          geoid
+              .undulationAt(
+                  report.position().latitudeDegrees(), report.position().longitudeDegrees())
+              .ellipsoidToMslMetres(metres);
     }
     return Optional.of(new Height(report, metres, "SATELLITE"));
+  }
+
+  private Optional<Wind> windAround(PositionReport report) {
+    return weatherAround(report)
+        .filter(weather -> weather.windSpeedKnots() != null && weather.windDirectionDeg() != null)
+        .map(
+            weather ->
+                new Wind(
+                    weather.windDirectionDeg(),
+                    SpeedUnit.KNOTS.toMetresPerSecond(weather.windSpeedKnots())));
+  }
+
+  /**
+   * Weather that is not older than an hour. Without internet the backend invents weather. That says
+   * nothing about real aircraft, and real weather says nothing about simulated ones.
+   */
+  private Optional<WeatherObservation> weatherAround(PositionReport report) {
+    return altimetry
+        .observationAt(report.position().latitudeDegrees(), report.position().longitudeDegrees())
+        .filter(
+            weather ->
+                weather.simulated()
+                    == (report.source().provenance() == DataProvenance.SIMULATED));
   }
 
   private void loadObstacles() {

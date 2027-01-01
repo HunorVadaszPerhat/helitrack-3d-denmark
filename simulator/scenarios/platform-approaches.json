@@ -1,0 +1,129 @@
+{
+  "scenarioId": "platform-approaches",
+  "name": "Two approaches to a platform",
+  "description": "Two simulated AW139 approach an invented platform in the North Sea. SIMOFF1 flies normally. SIMOFF2 loses its airspeed 1.5 NM before the platform, sinks faster and faster, and reaches the sea.",
+  "offshore": true,
+  "wind": {
+    "fromDirectionTrueDeg": 280.0,
+    "speedKnots": 22.0
+  },
+  "flights": [
+    {
+      "icao24": "458822",
+      "callsign": "SIMOFF1",
+      "squawk": "4315",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.9856,
+        "longitude": 7.8468
+      },
+      "initialAltitudeFeet": 1500.0,
+      "initialHeadingDegrees": 280.0,
+      "initialAirspeedKnots": 110.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "Descent",
+          "latitude": 55.9913,
+          "longitude": 7.7881,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 80.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 500.0
+        },
+        {
+          "name": "Approach",
+          "latitude": 55.9971,
+          "longitude": 7.7294,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 70.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 300.0
+        },
+        {
+          "name": "Platform",
+          "latitude": 56.0,
+          "longitude": 7.7,
+          "altitudeFeet": 150.0,
+          "airspeedKnots": 60.0,
+          "hoverSeconds": 600,
+          "descentFeetPerMinute": 300.0
+        }
+      ]
+    },
+    {
+      "icao24": "458823",
+      "callsign": "SIMOFF2",
+      "squawk": "4315",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.9827,
+        "longitude": 7.8761
+      },
+      "initialAltitudeFeet": 1500.0,
+      "initialHeadingDegrees": 280.0,
+      "initialAirspeedKnots": 110.0,
+      "onGround": false,
+      "loopWaypoints": false,
+      "waypoints": [
+        {
+          "name": "Descent",
+          "latitude": 55.9913,
+          "longitude": 7.7881,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 80.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 500.0
+        },
+        {
+          "name": "Approach",
+          "latitude": 55.9942,
+          "longitude": 7.7587,
+          "altitudeFeet": 700.0,
+          "airspeedKnots": 65.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 400.0
+        },
+        {
+          "name": "Airspeed lost",
+          "latitude": 55.996,
+          "longitude": 7.7411,
+          "altitudeFeet": 500.0,
+          "airspeedKnots": 40.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 400.0
+        },
+        {
+          "name": "Sinking",
+          "latitude": 55.9961,
+          "longitude": 7.7399,
+          "altitudeFeet": 400.0,
+          "airspeedKnots": 35.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 600.0
+        },
+        {
+          "name": "Sinking faster",
+          "latitude": 55.9962,
+          "longitude": 7.739,
+          "altitudeFeet": 250.0,
+          "airspeedKnots": 35.0,
+          "hoverSeconds": 0,
+          "descentFeetPerMinute": 1000.0
+        },
+        {
+          "name": "Into the sea",
+          "latitude": 55.9974,
+          "longitude": 7.7264,
+          "altitudeFeet": 0.0,
+          "airspeedKnots": 30.0,
+          "hoverSeconds": 600,
+          "descentFeetPerMinute": 2000.0
+        }
+      ]
+    }
+  ]
+}

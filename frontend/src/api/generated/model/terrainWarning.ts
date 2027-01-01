@@ -24,7 +24,7 @@ export interface TerrainWarning {
   /** What was found when the alert was raised. */
   reason: string;
   /**
-     * Until the aircraft comes too close, as of evaluatedAt. Null if not in danger.
+     * Until the aircraft comes too close, as of evaluatedAt. Null if that will not happen as long as it goes on like this.
      * @nullable
      */
   secondsLeft: number | null;

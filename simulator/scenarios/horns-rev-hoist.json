@@ -38,7 +38,8 @@
           "longitude": 7.9050,
           "altitudeFeet": 350.0,
           "airspeedKnots": 70.0,
-          "hoverSeconds": 240
+          "hoverSeconds": 240,
+          "descentFeetPerMinute": 500.0
         },
         {
           "name": "Horns Rev Turbine B Hoist",

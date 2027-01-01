@@ -155,7 +155,8 @@ public final class ScenarioSimulationRunner {
     double bearingDeg = Wgs84Geodesy.bearingDegrees(rt.state.position(), wp.position());
     double targetTasKnots = Math.min(wp.airspeedKnots(), rt.plan.profile().maxAirspeedKnots());
     double headingWithCrab = applyWindCorrectionAngle(bearingDeg, targetTasKnots, wind);
-    return FlightCommand.cruise(targetTasKnots, headingWithCrab, wp.altitudeFeet());
+    return FlightCommand.cruise(targetTasKnots, headingWithCrab, wp.altitudeFeet())
+        .sinkingAtMost(wp.descentFeetPerMinute());
   }
 
   private static void advanceWaypoint(FlightRuntime rt) {

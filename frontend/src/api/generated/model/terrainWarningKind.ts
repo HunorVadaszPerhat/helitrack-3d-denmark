@@ -14,4 +14,6 @@ export const TerrainWarningKind = {
   TERRAIN: 'TERRAIN',
   SINK_RATE: 'SINK_RATE',
   OBSTACLE: 'OBSTACLE',
+  AIRSPEED: 'AIRSPEED',
+  LOW_HEIGHT: 'LOW_HEIGHT',
 } as const;

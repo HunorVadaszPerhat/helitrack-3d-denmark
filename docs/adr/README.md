@@ -25,6 +25,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0015](0015-elevation-grid.md) | 10 m elevation grid that keeps the highest ground, as files on disk | Accepted | 2027-01-01 | 3.4 | `HT-TWS-02` |
 | [ADR-0016](0016-look-ahead-volume.md) | Look-ahead volume that covers every likely path, searched from coarse to fine | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01` |
 | [ADR-0017](0017-terrain-warnings.md) | Terrain warnings: rising ground far ahead, sink rate close by, limits by flight phase | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01`, `HT-TWS-03` |
+| [ADR-0018](0018-offshore-warnings.md) | Offshore warnings: published limits for sink rate and height, and an estimated airspeed | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01` |
 
 ## Standard Structure
 

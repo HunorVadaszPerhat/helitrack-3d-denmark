@@ -373,7 +373,9 @@ components:
           description: Null until the first round.
         terrainLoaded:
           type: boolean
-          description: False if the backend runs without terrain. No ground is checked then.
+          description: >-
+            False if the backend runs without terrain. Only the North Sea and obstacles are checked
+            then.
         obstaclesKnown:
           type: boolean
           description: False if the wind turbines could not be read. None is checked then.
@@ -417,12 +419,15 @@ components:
         - TOO_OLD
         - NO_HEIGHT
         - NO_VERTICAL_RATE
+        - NO_WIND
     TerrainWarningKind:
       type: string
       enum:
         - TERRAIN
         - SINK_RATE
         - OBSTACLE
+        - AIRSPEED
+        - LOW_HEIGHT
     TerrainWarningLevel:
       type: string
       enum:
@@ -479,7 +484,9 @@ components:
           type: number
           format: double
           nullable: true
-          description: Until the aircraft comes too close, as of evaluatedAt. Null if not in danger.
+          description: >-
+            Until the aircraft comes too close, as of evaluatedAt. Null if that will not happen as
+            long as it goes on like this.
         raisedAt:
           type: string
           format: date-time

@@ -54,7 +54,8 @@
           "longitude": 4.7970,
           "altitudeFeet": 500.0,
           "airspeedKnots": 140.0,
-          "hoverSeconds": 180
+          "hoverSeconds": 180,
+          "descentFeetPerMinute": 500.0
         }
       ]
     },
@@ -104,7 +105,8 @@
           "longitude": 4.7970,
           "altitudeFeet": 500.0,
           "airspeedKnots": 140.0,
-          "hoverSeconds": 180
+          "hoverSeconds": 180,
+          "descentFeetPerMinute": 500.0
         }
       ]
     }

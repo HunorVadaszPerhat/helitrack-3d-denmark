@@ -62,7 +62,8 @@ describe('Terrain warnings (3.4.3)', () => {
         view={{ status: { ...status, terrainLoaded: false, obstaclesKnown: false }, current: true }}
       />
     );
-    expect(text()).toContain('[OFF] No terrain is loaded');
+    expect(text()).toContain('[NORTH SEA ONLY] No terrain is loaded, so land is not checked');
+    expect(text()).toContain('3 of 4 airborne aircraft watched');
     expect(text()).toContain('Wind turbines not available');
     rerender(
       <TerrainWarningsBar view={{ status: { ...status, warnings: [warning] }, current: false }} />

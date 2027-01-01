@@ -15,4 +15,5 @@ export const TerrainWarningGapReason = {
   TOO_OLD: 'TOO_OLD',
   NO_HEIGHT: 'NO_HEIGHT',
   NO_VERTICAL_RATE: 'NO_VERTICAL_RATE',
+  NO_WIND: 'NO_WIND',
 } as const;

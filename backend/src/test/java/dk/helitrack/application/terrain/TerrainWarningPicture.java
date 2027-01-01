@@ -11,6 +11,7 @@ import dk.helitrack.domain.altimetry.DanishGeoidService;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.obstacle.Utm32Projection;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.TerrainBlock;
 import dk.helitrack.domain.terrain.TerrainGrid;
 import dk.helitrack.domain.weather.WeatherObservation;
@@ -22,6 +23,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.DoubleBinaryOperator;
 import java.util.stream.IntStream;
 import org.mockito.Mockito;
@@ -57,7 +59,19 @@ public final class TerrainWarningPicture {
   /** Air pressure at sea level; the observation is always new, unless this is null. */
   public Double qnh = 1013.25;
 
+  /** Wind as the weather station measures it; may be null. */
+  public Double windKnots = 10.0;
+
+  public double windFromDegrees = 270;
+
+  public boolean weatherInvented = true;
+
   public TerrainWarningPicture(Instant start, TerrainGrid terrain, WindTurbine... turbines) {
+    this(start, terrain, List.of(), turbines);
+  }
+
+  public TerrainWarningPicture(
+      Instant start, TerrainGrid terrain, List<Helideck> helidecks, WindTurbine... turbines) {
     now = start;
     ObstacleRepository repository = Mockito.mock(ObstacleRepository.class);
     Mockito.when(repository.findAllOffshore()).thenReturn(List.of(turbines));
@@ -65,16 +79,16 @@ public final class TerrainWarningPicture {
     RegionalAltimetryService altimetry =
         new RegionalAltimetryService(weather, clock) {
           @Override
-          public dk.helitrack.domain.altimetry.AltimetryCorrection correctAtPosition(
-              dk.helitrack.domain.model.PressureAltitude altitude, double lat, double lon) {
+          public Optional<WeatherObservation> observationAt(double latitude, double longitude) {
             weather.refresh();
-            return super.correctAtPosition(altitude, lat, lon);
+            return super.observationAt(latitude, longitude);
           }
         };
     service =
         new TerrainWarningService(
             store,
             terrain,
+            helidecks,
             altimetry,
             new DanishGeoidService(),
             new ObstacleClearanceService(repository, hoisting),
@@ -106,8 +120,20 @@ public final class TerrainWarningPicture {
       observations.put(
           station,
           new WeatherObservation(
-              station, station, 55.6, 12.6, qnh, 10.0, 270.0, 9_999.0, 50.0, 5.0, now, now, "test",
-              true));
+              station,
+              station,
+              55.6,
+              12.6,
+              qnh,
+              windKnots,
+              windFromDegrees,
+              9_999.0,
+              50.0,
+              5.0,
+              now,
+              now,
+              "test",
+              weatherInvented));
     }
     return observations;
   }

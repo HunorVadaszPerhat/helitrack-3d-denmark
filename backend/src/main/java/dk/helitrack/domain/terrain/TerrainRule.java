@@ -22,7 +22,8 @@ import java.util.Optional;
  * questions instead of one. Does the ground <em>rise</em> into the path? That is never intended,
  * and is asked far ahead. Does the aircraft sink too fast for its height above <em>level</em> ground?
  * That is asked for a short time only, and less strictly the more it looks like a landing. The
- * limits are this project's own, see ADR-0017.
+ * limits are this project's own, see ADR-0017. Over open sea {@link OffshoreRule} replaces the
+ * second question.
  */
 public final class TerrainRule {
 
@@ -60,7 +61,11 @@ public final class TerrainRule {
     /** The aircraft sinks too fast for its height. */
     SINK_RATE,
     /** An obstacle ahead stands in the path. */
-    OBSTACLE
+    OBSTACLE,
+    /** The aircraft has lost its airspeed and sinks. Only over open sea. */
+    AIRSPEED,
+    /** The aircraft is too low for its speed. Only over open sea, and never more than a caution. */
+    LOW_HEIGHT
   }
 
   /** From harmless to dangerous. */
@@ -75,12 +80,14 @@ public final class TerrainRule {
    * @param heightMetres above mean sea level
    * @param verticalRate climb positive
    * @param heightTime when it was at that height
+   * @param wind null if unknown
    */
   public record Aircraft(
       FusedEstimate estimate,
       double heightMetres,
       VerticalRate verticalRate,
-      Instant heightTime) {
+      Instant heightTime,
+      Wind wind) {
 
     double heightAt(Instant time) {
       double seconds = Duration.between(heightTime, time).toNanos() / 1e9;
@@ -93,17 +100,20 @@ public final class TerrainRule {
       String name, double eastMetres, double northMetres, double radiusMetres, double topMetres) {}
 
   /**
-   * @param secondsLeft until the aircraft comes too close, counted from now
+   * @param secondsLeft until the aircraft comes too close, counted from now. Null if it will not,
+   *     as long as it goes on like this.
    * @param reason one sentence for the operator
    */
-  public record Threat(Kind kind, Level level, double secondsLeft, String reason) {}
+  public record Threat(Kind kind, Level level, Double secondsLeft, String reason) {}
 
   /**
    * @param threats at most one of each kind, the nearest
    * @param groundKnown false if the height of the ground is unknown somewhere below or ahead. There
    *     may then be more threats than these.
+   * @param airspeedKnown false if the airspeed matters here, but cannot be estimated without wind
    */
-  public record Assessment(Phase phase, List<Threat> threats, boolean groundKnown) {}
+  public record Assessment(
+      Phase phase, List<Threat> threats, boolean groundKnown, boolean airspeedKnown) {}
 
   /** A report older than this says too little about where the aircraft is now. */
   public static final Duration MAX_AGE = Duration.ofSeconds(20);
@@ -129,19 +139,29 @@ public final class TerrainRule {
    */
   static final int SINK_SECONDS = 30;
 
+  /** Sea level stands in for the real height of the water, which changes with tide and waves. */
+  private static final TerrainGrid.Ground SEA =
+      new TerrainGrid.Ground(Optional.of(new TerrainGrid.Peak(0, 0, 0)), true);
+
   private static final double METRES_PER_FOOT = 0.3048;
 
   private TerrainRule() {}
 
   /** Judges the aircraft as it is {@code now}. Its data must not be older than {@link #MAX_AGE}. */
   public static Assessment assess(
-      TerrainGrid terrain, Aircraft aircraft, List<Obstacle> obstacles, Instant now) {
+      TerrainGrid terrain,
+      List<Helideck> helidecks,
+      Aircraft aircraft,
+      List<Obstacle> obstacles,
+      Instant now) {
     FusedEstimate estimate = aircraft.estimate();
     double age = Math.max(0, Duration.between(estimate.time(), now).toNanos() / 1e9);
     if (age > MAX_AGE.toSeconds()) {
       throw new IllegalArgumentException("The aircraft was last seen " + age + " s ago");
     }
-    Optional<Aerodrome> aerodrome = nearestAerodrome(estimate);
+    Utm32Projection.Utm32Point here = position(estimate);
+    boolean atSea = OpenSea.contains(here.eastingMetres(), here.northingMetres());
+    Optional<Aerodrome> aerodrome = nearestAerodrome(here);
     Phase phase = phase(estimate.groundSpeedMps(), aerodrome.isPresent());
     Situation situation =
         new Situation(
@@ -150,10 +170,26 @@ public final class TerrainRule {
             age,
             aircraft.heightAt(estimate.time()),
             aircraft.heightAt(now),
-            groundBelow(terrain, estimate));
+            atSea ? SEA : groundBelow(terrain, here, estimate.uncertainty95Metres()));
 
     List<Threat> threats = new ArrayList<>();
-    situation.sinkRate().ifPresent(threats::add);
+    if (atSea) {
+      threats.addAll(
+          OffshoreRule.assess(
+              situation.heightNow,
+              aircraft.verticalRate(),
+              aircraft.wind() == null ? null : aircraft.wind().airspeedMps(estimate),
+              helidecks.stream()
+                  .mapToDouble(
+                      deck ->
+                          Math.hypot(
+                              deck.eastMetres() - here.eastingMetres(),
+                              deck.northMetres() - here.northingMetres()))
+                  .min()
+                  .orElse(Double.POSITIVE_INFINITY)));
+    } else {
+      situation.sinkRate().ifPresent(threats::add);
+    }
     boolean groundKnown = situation.below.complete();
     if (phase != Phase.HOVER) {
       int horizon =
@@ -162,12 +198,24 @@ public final class TerrainRule {
               PathAhead.MIN_SECONDS,
               PathAhead.MAX_SECONDS);
       List<PathAhead.Section> path = PathAhead.of(estimate, horizon);
-      LookAhead ahead = LookAhead.search(terrain, path);
-      groundKnown &= ahead.complete();
-      situation.terrain(ahead, aerodrome).ifPresent(threats::add);
+      List<PathAhead.Section> overLand =
+          path.stream().filter(section -> !OpenSea.contains(section.area())).toList();
+      if (!overLand.isEmpty()) {
+        LookAhead ahead = LookAhead.search(terrain, overLand);
+        groundKnown &= ahead.complete();
+        situation.terrain(ahead, aerodrome).ifPresent(threats::add);
+      }
       situation.obstacle(path, obstacles).ifPresent(threats::add);
     }
-    return new Assessment(phase, List.copyOf(threats), groundKnown);
+    return new Assessment(
+        phase, List.copyOf(threats), groundKnown, !atSea || aircraft.wind() != null);
+  }
+
+  /** True if the ground there is certainly the sea. */
+  public static boolean isOpenSea(double latitudeDegrees, double longitudeDegrees) {
+    Utm32Projection.Utm32Point place =
+        Utm32Projection.wgs84ToUtm32(latitudeDegrees, longitudeDegrees);
+    return OpenSea.contains(place.eastingMetres(), place.northingMetres());
   }
 
   private static Phase phase(double speed, boolean nearAerodrome) {
@@ -177,8 +225,7 @@ public final class TerrainRule {
     return speed < CRUISE_FROM_MPS || nearAerodrome ? Phase.LANDING : Phase.CRUISE;
   }
 
-  private static Optional<Aerodrome> nearestAerodrome(FusedEstimate estimate) {
-    Utm32Projection.Utm32Point here = position(estimate);
+  private static Optional<Aerodrome> nearestAerodrome(Utm32Projection.Utm32Point here) {
     return Aerodrome.DANISH.stream()
         .filter(
             aerodrome -> {
@@ -193,12 +240,12 @@ public final class TerrainRule {
         .findFirst(); // No two of them are so close that both could match.
   }
 
-  private static TerrainGrid.Ground groundBelow(TerrainGrid terrain, FusedEstimate estimate) {
-    Utm32Projection.Utm32Point here = position(estimate);
+  private static TerrainGrid.Ground groundBelow(
+      TerrainGrid terrain, Utm32Projection.Utm32Point here, double uncertaintyMetres) {
     return terrain.highestIn(
         GroundArea.around(
             List.of(new GroundArea.Point(here.eastingMetres(), here.northingMetres())),
-            estimate.uncertainty95Metres()));
+            uncertaintyMetres));
   }
 
   private static Utm32Projection.Utm32Point position(FusedEstimate estimate) {
@@ -330,26 +377,24 @@ public final class TerrainRule {
               kind,
               level,
               left,
-              String.format(
-                  Locale.ROOT,
-                  "%s, %.0f s left. Aircraft at %.0f ft, %s.",
-                  what,
-                  left,
-                  feet(heightNow),
-                  movement())));
+              sentence(what, left, heightNow, aircraft.verticalRate())));
     }
+  }
 
-    private String movement() {
-      long feetPerMinute = Math.round(aircraft.verticalRate().inFeetPerMinute() / 100) * 100;
-      return feetPerMinute == 0
-          ? "level"
-          : (feetPerMinute < 0 ? "sinking " : "climbing ")
-              + Math.abs(feetPerMinute)
-              + " ft/min";
-    }
+  static String sentence(String what, Double secondsLeft, double height, VerticalRate rate) {
+    long feetPerMinute = Math.round(rate.inFeetPerMinute() / 100) * 100;
+    String movement =
+        feetPerMinute == 0
+            ? "level"
+            : (feetPerMinute < 0 ? "sinking " : "climbing ")
+                + Math.abs(feetPerMinute)
+                + " ft/min";
+    return what
+        + (secondsLeft == null ? "" : String.format(Locale.ROOT, ", %.0f s left", secondsLeft))
+        + String.format(Locale.ROOT, ". Aircraft at %.0f ft, %s.", feet(height), movement);
+  }
 
-    private static double feet(double metres) {
-      return metres / METRES_PER_FOOT;
-    }
+  private static double feet(double metres) {
+    return metres / METRES_PER_FOOT;
   }
 }

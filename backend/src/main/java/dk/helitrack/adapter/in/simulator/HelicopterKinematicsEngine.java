@@ -62,7 +62,7 @@ public final class HelicopterKinematicsEngine {
         Wgs84Geodesy.normalizeDegrees360(state.headingDegrees() + deltaHeadingDeg);
 
     // 2. Vertical climb/descent profile update (bounded by climb/descent and vertical accel limits).
-    VerticalResult vertical = computeVerticalStep(state, profile, command.targetAltitudeFeet(), dt);
+    VerticalResult vertical = computeVerticalStep(state, profile, command, dt);
 
     // 3. Horizontal motion: either earth-fixed hover hold or forward flight with wind drift.
     if (command.hoverHold()) {
@@ -241,10 +241,10 @@ public final class HelicopterKinematicsEngine {
   private static VerticalResult computeVerticalStep(
       HelicopterKinematicState state,
       HelicopterPerformanceProfile profile,
-      double rawTargetAltitudeFeet,
+      FlightCommand command,
       double dt) {
     double targetAlt =
-        clamp(rawTargetAltitudeFeet, profile.minAltitudeFeet(), profile.serviceCeilingFeet());
+        clamp(command.targetAltitudeFeet(), profile.minAltitudeFeet(), profile.serviceCeilingFeet());
     double currentAlt = state.altitudeMsl().inFeet();
     double currentVs = state.verticalSpeedFpm();
     double altError = targetAlt - currentAlt;
@@ -254,8 +254,11 @@ public final class HelicopterKinematicsEngine {
     }
 
     // Smooth braking profile: v_capture = sqrt(120 * a_fpm_per_s * |altError_ft|).
-    double maxRateForDirection =
-        altError >= 0.0 ? profile.maxClimbRateFpm() : profile.maxDescentRateFpm();
+    double maxDescentFpm =
+        command.maxDescentFeetPerMinute() == null
+            ? profile.maxDescentRateFpm()
+            : Math.min(profile.maxDescentRateFpm(), command.maxDescentFeetPerMinute());
+    double maxRateForDirection = altError >= 0.0 ? profile.maxClimbRateFpm() : maxDescentFpm;
     double brakingSpeedFpm =
         Math.sqrt(120.0 * profile.maxVerticalAccelFpmPerSec() * Math.abs(altError));
     double oneStepSpeedFpm = Math.abs(altError) * 60.0 / dt;

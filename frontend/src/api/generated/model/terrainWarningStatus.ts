@@ -15,7 +15,7 @@ export interface TerrainWarningStatus {
      * @nullable
      */
   evaluatedAt: string | null;
-  /** False if the backend runs without terrain. No ground is checked then. */
+  /** False if the backend runs without terrain. Only the North Sea and obstacles are checked then. */
   terrainLoaded: boolean;
   /** False if the wind turbines could not be read. None is checked then. */
   obstaclesKnown: boolean;

@@ -81,7 +81,7 @@ class HelicopterKinematicsTest {
         HelicopterKinematicState.initial(start, ESBJERG, 500.0, 0.0, 60.0, false);
 
     // Command extreme speed (250 kt > 110 max), extreme climb (20,000 ft > 10,000 ceiling), extreme turn (15 deg/s > 3 max).
-    FlightCommand extremeClimb = new FlightCommand(250.0, null, 15.0, 20_000.0, false);
+    FlightCommand extremeClimb = new FlightCommand(250.0, null, 15.0, 20_000.0, false, null);
     Duration step = Duration.ofSeconds(1);
 
     for (int s = 0; s < 700; s++) {

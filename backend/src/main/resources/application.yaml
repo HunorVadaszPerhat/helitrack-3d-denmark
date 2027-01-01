@@ -108,8 +108,12 @@ helitrack:
     source-id: "${HELITRACK_RECEIVER_SOURCE_ID:own-receiver}"
   terrain:
     # Directory with the terrain grid for terrain warnings (Sub-Task 3.4.3). Empty: no terrain is
-    # loaded, and only wind turbines are checked. See docs/runbooks/terrain-warnings.md.
+    # loaded, and only the North Sea and wind turbines are checked. See
+    # docs/runbooks/terrain-warnings.md.
     directory: "${HELITRACK_TERRAIN_DIRECTORY:}"
+    # Offshore helidecks (Sub-Task 3.4.4): "Name latitude longitude; Name latitude longitude". Near
+    # them, a loss of airspeed before the final approach is noticed earlier.
+    helidecks: "${HELITRACK_HELIDECKS:}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
     scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"

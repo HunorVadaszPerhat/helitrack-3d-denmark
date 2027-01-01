@@ -9,6 +9,7 @@ import dk.helitrack.domain.weather.RegionalWeatherSnapshot;
 import dk.helitrack.domain.weather.WeatherObservation;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Application service resolving local Danish QNH from {@link WeatherCatalogService} and converting
@@ -47,6 +48,14 @@ public class RegionalAltimetryService {
       PressureAltitude pressureAltitude, double latitude, double longitude) {
     AirspaceRegion region = resolveRegion(latitude, longitude);
     return correctForRegion(pressureAltitude, region);
+  }
+
+  /** The weather at a place, or nothing if it is more than an hour old. */
+  public Optional<WeatherObservation> observationAt(double latitude, double longitude) {
+    return weatherCatalogService
+        .forRegion(resolveRegion(latitude, longitude))
+        .map(RegionalWeatherSnapshot::observation)
+        .filter(observation -> !observation.isPressureStale(clock.instant()));
   }
 
   static AirspaceRegion resolveRegion(double latitude, double longitude) {

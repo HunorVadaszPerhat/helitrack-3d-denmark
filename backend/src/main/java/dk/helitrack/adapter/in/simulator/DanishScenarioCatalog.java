@@ -36,6 +36,12 @@ public final class DanishScenarioCatalog {
    */
   public static final String SCENARIO_HIGH_GROUND_DESCENT = "high-ground-descent";
 
+  /**
+   * Two approaches to an invented platform, a normal one and one that loses its airspeed (Sub-Task
+   * 3.4.4). Not one of the built-in five, because it is meant to raise alerts.
+   */
+  public static final String SCENARIO_PLATFORM_APPROACHES = "platform-approaches";
+
   public static final List<String> BUILT_IN_SCENARIO_IDS =
       List.of(
           SCENARIO_ROSKILDE_CIRCUITS,
@@ -97,7 +103,8 @@ public final class DanishScenarioCatalog {
                     Wgs84Position.of(wp.latitude(), wp.longitude()),
                     wp.altitudeFeet(),
                     wp.airspeedKnots(),
-                    wp.hoverSeconds()));
+                    wp.hoverSeconds(),
+                    wp.descentFeetPerMinute()));
           }
         }
         flights.add(
@@ -197,5 +204,6 @@ public final class DanishScenarioCatalog {
       double longitude,
       double altitudeFeet,
       double airspeedKnots,
-      int hoverSeconds) {}
+      int hoverSeconds,
+      Double descentFeetPerMinute) {}
 }

@@ -16,13 +16,15 @@ All five canonical scenario files live in `simulator/scenarios/` and are package
 | `horns-rev-hoist` | Offshore | `SIMWND1` (H145) | Offshore technician hoist from Esbjerg to Horns Rev wind farm turbines in 22 kt crosswind (Scenario S2) |
 | `rescue-launch` | Offshore | `SIMSAR1` (AW101) | Search-and-rescue launch from Aalborg (EKYT) over the Skagerrak with low-level search pattern and winch hover |
 
-Two more scenarios run only when they are asked for with `HELITRACK_SIMULATOR_SCENARIOS`:
+Three more scenarios run only when they are asked for with `HELITRACK_SIMULATOR_SCENARIOS`:
 
 | Scenario ID | Description |
 |---|---|
 | `bornholm-interference` | Jamming and spoofing near Bornholm, see the [Interference Runbook](../docs/runbooks/interference.md) |
+| `platform-approaches` | A normal approach to an invented platform, and one that loses its airspeed, see the [Terrain Warnings Runbook](../docs/runbooks/terrain-warnings.md) |
 | `high-ground-descent` | `SIMTWS1` descends towards Ejer Bavnehøj (171 m), see the [Terrain Warnings Runbook](../docs/runbooks/terrain-warnings.md) |
 
+A waypoint may limit the descent on the way to it with `"descentFeetPerMinute"`. Without it, the aircraft descends as fast as its type can.
 
 ## Sensor model and the simulated feed (Sub-Task 1.4.3)
 
