@@ -1,0 +1,70 @@
+{
+  "scenarioId": "high-ground-descent",
+  "name": "Descent towards high ground",
+  "description": "A simulated helicopter cruises towards Ejer Bavnehoj, at 171 m one of the highest places in Denmark. It descends below the top and climbs away at the last moment, again and again.",
+  "offshore": false,
+  "wind": {
+    "fromDirectionTrueDeg": 250.0,
+    "speedKnots": 8.0
+  },
+  "flights": [
+    {
+      "icao24": "458821",
+      "callsign": "SIMTWS1",
+      "squawk": "4321",
+      "profile": "H145_HOIST",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.91,
+        "longitude": 9.68
+      },
+      "initialAltitudeFeet": 1500.0,
+      "initialHeadingDegrees": 50.0,
+      "initialAirspeedKnots": 110.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "Top of descent",
+          "latitude": 55.9425,
+          "longitude": 9.755,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Just before Ejer Bavnehoj",
+          "latitude": 55.9735,
+          "longitude": 9.823,
+          "altitudeFeet": 450.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Climb away",
+          "latitude": 56.01,
+          "longitude": 9.9,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Turn back",
+          "latitude": 55.92,
+          "longitude": 9.95,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "West of Horsens Fjord",
+          "latitude": 55.895,
+          "longitude": 9.65,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        }
+      ]
+    }
+  ]
+}

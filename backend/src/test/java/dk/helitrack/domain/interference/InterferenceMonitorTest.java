@@ -212,6 +212,7 @@ class InterferenceMonitorTest {
             null,
             GroundSpeed.of(0, SpeedUnit.KNOTS),
             null,
+            null,
             quality),
         time);
   }

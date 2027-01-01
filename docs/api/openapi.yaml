@@ -284,8 +284,207 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TacticalExchangeStatus'
+  /api/v1/terrain-warnings:
+    get:
+      operationId: terrainWarnings
+      summary: Query terrain and obstacle warnings
+      description: >
+        Returns the open warnings, and the aircraft that cannot be watched with the reason. Advisory
+        only, not for navigation (HT-TWS-03).
+      tags:
+        - Traffic
+      responses:
+        '200':
+          description: The result of the latest round. There is one every second.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerrainWarningStatus'
+  /api/v1/alerts/{alertId}/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      summary: Record that an operator has seen an alert
+      tags:
+        - Traffic
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequest'
+      responses:
+        '200':
+          description: Recorded.
+        '400':
+          description: The operator is missing, or the alert is no longer open.
+        '404':
+          description: There is no such alert.
+  /api/v1/alerts/{alertId}/clear:
+    post:
+      operationId: clearAlert
+      summary: Close an alert by hand
+      description: >
+        If the danger is still there, the alert is raised again with a new number.
+      tags:
+        - Traffic
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      responses:
+        '200':
+          description: Closed.
+        '404':
+          description: There is no such alert.
 components:
+  parameters:
+    AlertId:
+      name: alertId
+      in: path
+      required: true
+      schema:
+        type: string
   schemas:
+    AcknowledgeAlertRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - operatorId
+      properties:
+        operatorId:
+          type: string
+          minLength: 1
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    TerrainWarningStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - evaluatedAt
+        - terrainLoaded
+        - obstaclesKnown
+        - watched
+        - gaps
+        - warnings
+      properties:
+        evaluatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null until the first round.
+        terrainLoaded:
+          type: boolean
+          description: False if the backend runs without terrain. No ground is checked then.
+        obstaclesKnown:
+          type: boolean
+          description: False if the wind turbines could not be read. None is checked then.
+        watched:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Number of airborne aircraft that are fully watched.
+        gaps:
+          type: array
+          description: Airborne aircraft that are not watched, or only in part.
+          items:
+            $ref: '#/components/schemas/TerrainWarningGap'
+        warnings:
+          type: array
+          description: Most urgent first.
+          items:
+            $ref: '#/components/schemas/TerrainWarning'
+    TerrainWarningGap:
+      type: object
+      additionalProperties: false
+      required:
+        - icao24
+        - callsign
+        - provenance
+        - gap
+      properties:
+        icao24:
+          type: string
+        callsign:
+          type: string
+          nullable: true
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        gap:
+          $ref: '#/components/schemas/TerrainWarningGapReason'
+    TerrainWarningGapReason:
+      type: string
+      enum:
+        - NO_TERRAIN
+        - TOO_OLD
+        - NO_HEIGHT
+        - NO_VERTICAL_RATE
+    TerrainWarningKind:
+      type: string
+      enum:
+        - TERRAIN
+        - SINK_RATE
+        - OBSTACLE
+    TerrainWarningLevel:
+      type: string
+      enum:
+        - CAUTION
+        - WARNING
+    TerrainWarningState:
+      type: string
+      description: >-
+        ENDED means that the danger seems to be gone, but that an operator has to confirm it, because
+        the aircraft does not state the integrity of its position.
+      enum:
+        - ACTIVE
+        - ENDED
+        - NO_DATA
+    TerrainWarning:
+      type: object
+      additionalProperties: false
+      required:
+        - alertId
+        - systemTrackNumber
+        - icao24
+        - callsign
+        - provenance
+        - kind
+        - level
+        - state
+        - reason
+        - secondsLeft
+        - raisedAt
+        - acknowledged
+      properties:
+        alertId:
+          type: string
+        systemTrackNumber:
+          type: integer
+          format: int32
+        icao24:
+          type: string
+        callsign:
+          type: string
+          nullable: true
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        kind:
+          $ref: '#/components/schemas/TerrainWarningKind'
+        level:
+          $ref: '#/components/schemas/TerrainWarningLevel'
+        state:
+          $ref: '#/components/schemas/TerrainWarningState'
+        reason:
+          type: string
+          description: What was found when the alert was raised.
+        secondsLeft:
+          type: number
+          format: double
+          nullable: true
+          description: Until the aircraft comes too close, as of evaluatedAt. Null if not in danger.
+        raisedAt:
+          type: string
+          format: date-time
+        acknowledged:
+          type: boolean
     TacticalExchangeStatus:
       type: object
       additionalProperties: false

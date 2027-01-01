@@ -43,20 +43,6 @@ public final class CoarseDanishTerrainService {
           // Bornholm
           new LandBox(54.98, 55.30, 14.68, 15.16));
 
-  /** Official Danish AIP aerodrome & topographic reference elevations (metres MSL). */
-  private static final List<ElevationAnchor> ANCHORS =
-      List.of(
-          new ElevationAnchor(55.5856, 12.1314, 44.5), // EKRK Roskilde (146 ft)
-          new ElevationAnchor(55.6159, 12.6454, 5.2), // EKCH Kastrup (17 ft)
-          new ElevationAnchor(55.5259, 8.5534, 29.6), // EKEB Esbjerg (97 ft)
-          new ElevationAnchor(56.2975, 9.1246, 51.8), // EKKA Karup (170 ft)
-          new ElevationAnchor(57.0928, 9.8492, 3.0), // EKYT Aalborg (10 ft)
-          new ElevationAnchor(55.7403, 9.1518, 75.3), // EKBI Billund (247 ft)
-          new ElevationAnchor(55.2256, 9.2639, 43.0), // EKSP Skrydstrup (141 ft)
-          new ElevationAnchor(55.0633, 14.7596, 15.8), // EKRN Bornholm (52 ft)
-          new ElevationAnchor(55.4767, 10.3309, 17.1) // EKOD Odense (56 ft)
-          );
-
   private final GeoidGrid elevationGridMetres;
 
   public CoarseDanishTerrainService() {
@@ -131,9 +117,9 @@ public final class CoarseDanishTerrainService {
   private static double interpolateLandElevationMetres(double lat, double lon) {
     double weightedSum = 0.0;
     double weightTotal = 0.0;
-    for (ElevationAnchor anchor : ANCHORS) {
-      double dLat = lat - anchor.lat();
-      double dLon = (lon - anchor.lon()) * 0.56; // cos(55.6°) longitude scaling
+    for (Aerodrome anchor : Aerodrome.DANISH) {
+      double dLat = lat - anchor.latitudeDegrees();
+      double dLon = (lon - anchor.longitudeDegrees()) * 0.56; // cos(55.6°) longitude scaling
       double distSq = dLat * dLat + dLon * dLon;
       if (distSq < 1e-10) {
         return anchor.elevationMetres();
@@ -150,6 +136,4 @@ public final class CoarseDanishTerrainService {
       return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
     }
   }
-
-  private record ElevationAnchor(double lat, double lon, double elevationMetres) {}
 }

@@ -58,6 +58,7 @@ class SystemTrackNumberTest {
             null,
             null,
             null,
+            null,
             ReportQuality.unknown(false)),
         null);
   }

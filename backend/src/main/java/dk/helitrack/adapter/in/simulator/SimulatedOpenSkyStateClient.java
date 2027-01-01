@@ -159,6 +159,7 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
             r.squawk(),
             r.groundSpeed(),
             r.trueTrack(),
+            r.verticalRate(),
             quality),
         observation.originCountry(),
         observation.verticalRateMetersPerSecond(),

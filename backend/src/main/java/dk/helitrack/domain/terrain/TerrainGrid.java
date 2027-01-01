@@ -96,6 +96,11 @@ public final class TerrainGrid {
     return region;
   }
 
+  /** True if no terrain is loaded, so that every height is unknown. */
+  public boolean isEmpty() {
+    return regions.isEmpty();
+  }
+
   /** Finds the highest cell of which any part lies in the area. */
   public Ground highestIn(GroundArea area) {
     Search search = new Search(area);

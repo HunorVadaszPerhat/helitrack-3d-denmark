@@ -13,3 +13,4 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 - [Interference Runbook](runbooks/interference.md) — Read and test the marks for suspected jamming and spoofing.
 - [Tactical Exchange Runbook](runbooks/tactical-exchange.md) — Share released tracks with TAK clients (`HT-RAP-03`).
 - [Elevation Data Runbook](runbooks/elevation-data.md) — Build and check the 10 m terrain grid (`HT-TWS-02`).
+- [Terrain Warnings Runbook](runbooks/terrain-warnings.md) — Switch on, read and try the terrain warnings (`HT-TWS-01`, `HT-TWS-03`).

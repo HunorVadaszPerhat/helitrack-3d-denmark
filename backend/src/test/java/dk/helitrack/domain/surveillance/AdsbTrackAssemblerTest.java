@@ -34,6 +34,8 @@ class AdsbTrackAssemblerTest {
   private static final String EVEN_GNSS_500_M = "8D458F01A01F410E9C395EB52C1B"; // type code 20
   private static final String IDENT_ROTORCRAFT = "8D458F01274C93520D6C31C9E17A"; // SIMRCV01
   private static final String VELOCITY_120_KT_060 = "8D458F0199106907B004002A01EA";
+  private static final String SINKING_832_FPM = "8D458F0199106907B83800D265EB";
+  private static final String VERTICAL_RATE_UNKNOWN = "8D458F0199106907B000001237EA";
   private static final String VELOCITY_UNKNOWN = "8D458F0199100000100400EE3D29";
   private static final String VELOCITY_HOVER = "8D458F0199100100300400A84BCE";
   private static final String AIRSPEED_ONLY = "8D458F019B106907B004006D000D";
@@ -105,6 +107,22 @@ class AdsbTrackAssemblerTest {
     assertThat(local.position().longitudeDegrees()).isCloseTo(12.1400, within(0.0001));
 
     assertThat(accept(LATER_EVEN, 111)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("3.4.3: the sink rate travels along; an unknown one is not taken for level flight")
+  void verticalRate() {
+    accept(ODD, 0);
+    accept(VERTICAL_RATE_UNKNOWN, 0);
+    assertThat(accept(EVEN, 1).orElseThrow().report().verticalRate()).isNull();
+
+    accept(SINKING_832_FPM, 1);
+    PositionReport sinking = accept(EVEN, 2).orElseThrow().report();
+    assertThat(sinking.verticalRate().inFeetPerMinute()).isCloseTo(-832, within(0.01));
+
+    accept(AIRSPEED_ONLY, 3); // Has a vertical rate (0), although it has no ground speed.
+    assertThat(accept(EVEN, 3).orElseThrow().report().verticalRate().inFeetPerMinute()).isZero();
+    assertThat(accept(EVEN, 14).orElseThrow().report().verticalRate()).isNull();
   }
 
   @Test

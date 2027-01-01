@@ -502,6 +502,47 @@ body {
   margin: 0;
 }
 
+.ht-terrain {
+  padding: 0.4rem 1.5rem;
+  border-bottom: 1px solid var(--ht-border);
+  font-size: 0.85rem;
+}
+
+.ht-terrain p,
+.ht-terrain ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.3rem 0 0;
+}
+
+.ht-terrain-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.ht-terrain-warning,
+.ht-terrain-caution {
+  padding: 0.4rem 0.75rem;
+  margin-top: 0.3rem;
+  border: 2px solid var(--ht-danger);
+  border-radius: 0.3rem;
+}
+
+.ht-terrain-caution {
+  border: 2px dashed var(--ht-warn);
+}
+
+.ht-terrain .ht-filter-field {
+  max-width: 18rem;
+  margin-top: 0.4rem;
+}
+
+.ht-terrain .ht-button {
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.6rem;
+}
+
 .ht-globe-tracks {
   display: flex;
   flex-wrap: wrap;

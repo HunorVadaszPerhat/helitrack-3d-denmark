@@ -259,6 +259,7 @@ class TracksControllerContractTest {
               Squawk.of("4311"),
               GroundSpeed.of(120.0, SpeedUnit.KNOTS),
               TrueTrack.ofDegrees(270.0),
+              null,
               ReportQuality.unknown(false));
       store.upsert(report, heli);
     }
@@ -333,6 +334,7 @@ class TracksControllerContractTest {
             Squawk.of("7000"),
             GroundSpeed.of(85.0, SpeedUnit.KNOTS),
             TrueTrack.ofDegrees(90.0),
+            null,
             ReportQuality.unknown(false)),
         heli);
 
@@ -350,6 +352,7 @@ class TracksControllerContractTest {
             Squawk.of("4311"),
             GroundSpeed.of(135.0, SpeedUnit.KNOTS),
             TrueTrack.ofDegrees(276.0),
+            null,
             ReportQuality.unknown(false)),
         heli);
 
@@ -367,6 +370,7 @@ class TracksControllerContractTest {
             Squawk.of("7700"),
             GroundSpeed.of(120.0, SpeedUnit.KNOTS),
             TrueTrack.ofDegrees(275.0),
+            null,
             ReportQuality.unknown(false)),
         heli);
   }

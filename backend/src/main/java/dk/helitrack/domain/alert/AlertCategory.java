@@ -5,5 +5,6 @@ public enum AlertCategory {
   AIRSPACE,
   OBSTACLE,
   CONFLICT,
+  TERRAIN,
   TRACK_LOST
 }

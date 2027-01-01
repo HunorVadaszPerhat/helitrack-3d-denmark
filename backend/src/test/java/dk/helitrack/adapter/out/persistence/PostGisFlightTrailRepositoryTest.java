@@ -140,6 +140,7 @@ class PostGisFlightTrailRepositoryTest {
         Squawk.of("7000"),
         GroundSpeed.of(130.0, SpeedUnit.KNOTS),
         TrueTrack.ofDegrees(276.0),
+        null,
         ReportQuality.of(8, 9, 3, false));
   }
 }

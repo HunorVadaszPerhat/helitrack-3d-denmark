@@ -23,7 +23,9 @@ import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.classification.ClassificationReason;
+import dk.helitrack.application.terrain.TerrainWarningService;
 import dk.helitrack.domain.interference.InterferenceArea;
+import dk.helitrack.domain.terrain.TerrainRule;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
@@ -101,6 +103,7 @@ class OpenApiContractSyncTest {
             Squawk.of("7000"),
             GroundSpeed.of(85.0, SpeedUnit.KNOTS),
             TrueTrack.ofDegrees(90.0),
+            null,
             ReportQuality.unknown(false)),
         new AircraftClassification(
             AircraftClass.HELICOPTER,
@@ -149,6 +152,7 @@ class OpenApiContractSyncTest {
                 null,
                 null,
                 null,
+                null,
                 second < 5 ? ReportQuality.of(8, 9, 3, false) : ReportQuality.of(0, 0, 3, false)),
             null);
       }
@@ -187,6 +191,7 @@ class OpenApiContractSyncTest {
             null,
             null,
             Callsign.of("SIMR44A"),
+            null,
             null,
             null,
             null,
@@ -279,6 +284,54 @@ class OpenApiContractSyncTest {
   }
 
   @Test
+  void terrainWarningsPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
+    TerrainWarningService service = mock(TerrainWarningService.class);
+    when(service.status())
+        .thenReturn(
+            new TerrainWarningService.Status(
+                NOW,
+                true,
+                true,
+                1,
+                List.of(
+                    new TerrainWarningService.GapView(
+                        "458802",
+                        null,
+                        DataProvenance.SIMULATED,
+                        TerrainWarningService.Gap.NO_HEIGHT)),
+                List.of(
+                    new TerrainWarningService.Warning(
+                        "ALT-1",
+                        7,
+                        "458801",
+                        "SIMTWS1",
+                        DataProvenance.SIMULATED,
+                        TerrainRule.Kind.TERRAIN,
+                        TerrainRule.Level.WARNING,
+                        TerrainWarningService.WarningState.ACTIVE,
+                        "Ground of 492 ft ahead",
+                        17.5,
+                        NOW,
+                        false))));
+    String body =
+        MockMvcBuilders.standaloneSetup(new TerrainWarningController(service))
+            .build()
+            .perform(get("/api/v1/terrain-warnings"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("TerrainWarningStatus"));
+    assertThat(fieldNames(root.path("gaps").get(0)))
+        .isEqualTo(schemaPropertyNames("TerrainWarningGap"));
+    JsonNode warning = root.path("warnings").get(0);
+    assertThat(fieldNames(warning)).isEqualTo(schemaPropertyNames("TerrainWarning"));
+    assertThat(warning.path("secondsLeft").asDouble()).isEqualTo(17.5);
+  }
+
+  @Test
   void openApiEnumsStaySynchronizedWithJavaDomainAndApiEnums() {
     assertEnumSync("DataProvenance", DataProvenance.values());
     assertEnumSync("TrackFreshness", TrackFreshness.values());
@@ -290,6 +343,10 @@ class OpenApiContractSyncTest {
     assertEnumSync("IdentitySetBy", TrackIdentity.SetBy.values());
     assertEnumSync("ClaimedAffiliation", ExternalContact.Affiliation.values());
     assertEnumSync("InterferenceSuspicion", InterferenceArea.Suspicion.values());
+    assertEnumSync("TerrainWarningGapReason", TerrainWarningService.Gap.values());
+    assertEnumSync("TerrainWarningKind", TerrainRule.Kind.values());
+    assertEnumSync("TerrainWarningLevel", TerrainRule.Level.values());
+    assertEnumSync("TerrainWarningState", TerrainWarningService.WarningState.values());
   }
 
   @SuppressWarnings("unchecked")

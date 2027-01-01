@@ -49,6 +49,11 @@ public final class GroundArea {
     return isWithin(centreEast, centreNorth, distance + side * Math.sqrt(0.5));
   }
 
+  /** True if any part of a circle lies in the area. */
+  boolean reaches(double centreEast, double centreNorth, double radius) {
+    return isWithin(centreEast, centreNorth, distance + radius);
+  }
+
   double west() {
     return Arrays.stream(corners).mapToDouble(Point::east).min().orElseThrow() - distance;
   }

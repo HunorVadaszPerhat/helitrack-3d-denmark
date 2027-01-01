@@ -8,7 +8,7 @@ import java.util.Optional;
 /**
  * The highest ground that an aircraft may fly over during the next seconds (Sub-Task 3.4.2).
  *
- * <p>It says nothing about danger yet. For that, Sub-task 3.4.3 compares each section with the
+ * <p>It says nothing about danger. For that, {@link TerrainRule} compares each section with the
  * height of the aircraft at that time.
  */
 public record LookAhead(List<Section> sections) {
@@ -29,8 +29,13 @@ public record LookAhead(List<Section> sections) {
    * @param seconds how far to look, from 30 to 60 s
    */
   public static LookAhead search(TerrainGrid terrain, FusedEstimate estimate, int seconds) {
+    return search(terrain, PathAhead.of(estimate, seconds));
+  }
+
+  /** Searches the ground under a path that is already known. */
+  static LookAhead search(TerrainGrid terrain, List<PathAhead.Section> path) {
     return new LookAhead(
-        PathAhead.of(estimate, seconds).stream()
+        path.stream()
             .map(
                 section ->
                     new Section(

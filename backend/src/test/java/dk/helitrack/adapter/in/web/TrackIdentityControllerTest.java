@@ -56,6 +56,7 @@ class TrackIdentityControllerTest {
             null,
             null,
             null,
+            null,
             ReportQuality.unknown(false)),
         null);
     mockMvc =

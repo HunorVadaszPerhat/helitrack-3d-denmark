@@ -32,7 +32,10 @@ public sealed interface DecodedAdsbMessage
       int cprLonRaw)
       implements DecodedAdsbMessage {}
 
-  /** TC 19: Airborne velocity (ground speed for subtypes 1-2; airspeed/heading for subtypes 3-4). */
+  /**
+   * TC 19: Airborne velocity (ground speed for subtypes 1-2; airspeed/heading for subtypes 3-4).
+   * The vertical rate is null if the aircraft does not state it.
+   */
   record AirborneVelocityMessage(
       String icao24,
       int typeCode,
@@ -40,7 +43,7 @@ public sealed interface DecodedAdsbMessage
       double speedKnots,
       double trackOrHeadingDeg,
       boolean isAirspeedHeading,
-      int verticalRateFpm,
+      Integer verticalRateFpm,
       boolean verticalRateBarometric)
       implements DecodedAdsbMessage {}
 

@@ -48,7 +48,7 @@ Measured with `LookAheadCoverageTest` in flights with good ADS-B (12 m, every se
 - An aircraft that speeds up strongly may be ahead of the volume after 60 s.
 - In a turn the volume is large, about 20 km². 3.4.5 has to show whether that leads to false alarms.
 - The terrain is held in memory: 2 MB for each block of 10 by 10 km, an estimated 1.2 GB for all of Denmark.
-- The backend does not load the terrain yet. That comes with 3.4.3, which is the first to use the result.
+- The [terrain warnings](0017-terrain-warnings.md) of 3.4.3 are the first to use the result.
 
 ## Traceability
 - Done when: `LookAheadTest` (time), on every build.

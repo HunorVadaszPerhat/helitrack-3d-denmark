@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { TerrainWarnings } from '../features/terrain/TerrainWarnings';
 
 interface AppShellProps {
   children: ReactNode;
@@ -43,6 +44,8 @@ export function AppShell({ children }: AppShellProps) {
           </NavLink>
         </nav>
       </header>
+
+      <TerrainWarnings />
 
       <main id="main-content" className="ht-main" tabIndex={-1}>
         {children}

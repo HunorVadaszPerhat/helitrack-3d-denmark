@@ -179,6 +179,7 @@ class CotServerTest {
             null,
             GroundSpeed.of(100, SpeedUnit.KNOTS),
             TrueTrack.ofDegrees(90),
+            null,
             ReportQuality.unknown(false)),
         null);
   }

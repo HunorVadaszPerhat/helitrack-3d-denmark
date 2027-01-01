@@ -248,6 +248,17 @@ class AviationValueObjectsTest {
     }
   }
 
+  @Test
+  @DisplayName("VerticalRate converts units and rejects impossible values (3.4.3)")
+  void verticalRate() {
+    assertThat(VerticalRate.ofFeetPerMinute(-1_000).metresPerSecond()).isCloseTo(-5.08, within(1e-9));
+    assertThat(VerticalRate.ofMetresPerSecond(5.08).inFeetPerMinute()).isCloseTo(1_000, within(1e-9));
+    for (double wrong : new double[] {Double.NaN, Double.POSITIVE_INFINITY, 32_641, -32_641}) {
+      assertThatThrownBy(() -> VerticalRate.ofFeetPerMinute(wrong))
+          .isInstanceOf(DomainValidationException.class);
+    }
+  }
+
   @Nested
   @Tag("HT-DOM-01")
   @DisplayName("GroundSpeed (unit-safe horizontal speed)")

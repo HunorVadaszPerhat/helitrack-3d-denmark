@@ -23,6 +23,7 @@ import dk.helitrack.domain.model.Squawk;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackState;
 import dk.helitrack.domain.model.TrueTrack;
+import dk.helitrack.domain.model.VerticalRate;
 import dk.helitrack.domain.model.Wgs84Position;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
@@ -58,6 +59,7 @@ class ProtobufEventCompatibilityTest {
         Squawk.of("7000"),
         GroundSpeed.of(132.5, SpeedUnit.KNOTS),
         TrueTrack.ofDegrees(276.0),
+        VerticalRate.ofFeetPerMinute(-640),
         ReportQuality.of(8, 9, 3, false));
   }
 
@@ -141,6 +143,7 @@ class ProtobufEventCompatibilityTest {
             Instant.parse("2026-12-30T08:20:00.200Z"),
             SurveillanceSource.live("opensky-dk"),
             new Wgs84Position(55.5856, 12.1314),
+            null,
             null,
             null,
             null,

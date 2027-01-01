@@ -30,6 +30,12 @@ public final class DanishScenarioCatalog {
    */
   public static final String SCENARIO_BORNHOLM_INTERFERENCE = "bornholm-interference";
 
+  /**
+   * Shows the terrain warnings (Sub-Task 3.4.3). Not one of the built-in five either, because it is
+   * meant to raise alerts. It needs the terrain around Ejer Bavnehøj.
+   */
+  public static final String SCENARIO_HIGH_GROUND_DESCENT = "high-ground-descent";
+
   public static final List<String> BUILT_IN_SCENARIO_IDS =
       List.of(
           SCENARIO_ROSKILDE_CIRCUITS,

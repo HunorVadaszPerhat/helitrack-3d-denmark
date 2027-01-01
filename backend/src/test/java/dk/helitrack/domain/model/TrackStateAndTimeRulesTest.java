@@ -50,6 +50,7 @@ class TrackStateAndTimeRulesTest {
         squawk,
         GroundSpeed.of(120.0, SpeedUnit.KNOTS),
         TrueTrack.ofDegrees(270.0),
+        null,
         ReportQuality.of(8, 9, 3, false));
   }
 
@@ -272,6 +273,7 @@ class TrackStateAndTimeRulesTest {
               BASE_TIME.plusMillis(450),
               SurveillanceSource.live("opensky"),
               Wgs84Position.of(55.5856, 12.1314),
+              null,
               null,
               null,
               null,

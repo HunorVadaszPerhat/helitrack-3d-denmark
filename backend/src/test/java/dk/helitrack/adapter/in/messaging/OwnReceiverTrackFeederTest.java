@@ -93,6 +93,7 @@ class OwnReceiverTrackFeederTest {
         null,
         null,
         null,
+        null,
         ReportQuality.unknown(false));
   }
 

@@ -263,6 +263,7 @@ class KafkaPoisonMessageDeadLetterTest {
         Squawk.of("7000"),
         GroundSpeed.of(128.0, SpeedUnit.KNOTS),
         TrueTrack.ofDegrees(276.0),
+        null,
         dk.helitrack.domain.model.ReportQuality.of(8, 9, 3, false));
   }
 }

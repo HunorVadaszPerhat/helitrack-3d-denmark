@@ -15,6 +15,7 @@ import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.model.Squawk;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrueTrack;
+import dk.helitrack.domain.model.VerticalRate;
 import dk.helitrack.domain.model.Wgs84Position;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -204,7 +205,10 @@ public class OpenSkyStateVectorMapper {
         readOptionalDouble(vector, IDX_TRUE_TRACK, RejectionCause.INVALID_TRUE_TRACK);
     TrueTrack trueTrack = trueTrackDeg != null ? TrueTrack.ofDegrees(trueTrackDeg) : null;
 
-    Double verticalRateMs = readOptionalDouble(vector, IDX_VERTICAL_RATE, null);
+    Double verticalRateMs =
+        readOptionalDouble(vector, IDX_VERTICAL_RATE, RejectionCause.INVALID_VERTICAL_RATE);
+    VerticalRate verticalRate =
+        verticalRateMs != null ? VerticalRate.ofMetresPerSecond(verticalRateMs) : null;
     Squawk squawk = parseOptionalSquawk(readOptionalString(vector, IDX_SQUAWK));
     boolean spi = readBoolean(vector, IDX_SPI);
     OpenSkyPositionSource positionSource =
@@ -225,6 +229,7 @@ public class OpenSkyStateVectorMapper {
             squawk,
             groundSpeed,
             trueTrack,
+            verticalRate,
             quality);
 
     return new OpenSkyStateObservation(

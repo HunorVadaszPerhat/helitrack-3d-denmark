@@ -252,7 +252,8 @@ public final class Adsb1090EsDecoder {
     boolean vrSourceBaro = ((frame[8] >>> 4) & 0x01) == 1;
     boolean vrSignDown = ((frame[8] >>> 3) & 0x01) == 1;
     int vrRaw = ((frame[8] & 0x07) << 6) | ((frame[9] >>> 2) & 0x3F);
-    int vrFpm = vrRaw == 0 ? 0 : (vrRaw - 1) * 64 * (vrSignDown ? -1 : 1);
+    // Raw 0 means "no information", which is not level flight.
+    Integer vrFpm = vrRaw == 0 ? null : (Integer) ((vrRaw - 1) * 64 * (vrSignDown ? -1 : 1));
 
     if (subtype == 1 || subtype == 2) {
       int scale = (subtype == 2) ? 4 : 1;

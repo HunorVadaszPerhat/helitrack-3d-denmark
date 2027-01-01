@@ -12,6 +12,7 @@ import dk.helitrack.domain.model.ReportQuality;
 import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrueTrack;
+import dk.helitrack.domain.model.VerticalRate;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.surveillance.CprDecoder.CprPosition;
 import dk.helitrack.domain.surveillance.DecodedAdsbMessage.AirbornePositionMessage;
@@ -126,6 +127,9 @@ public final class AdsbTrackAssembler {
       Instant receivedAt) {
     boolean velocityIsCurrent =
         memory.velocityAt != null && !isOlderThan(memory.velocityAt, receivedAt, MAX_VELOCITY_AGE);
+    boolean verticalRateIsCurrent =
+        memory.verticalRateAt != null
+            && !isOlderThan(memory.verticalRateAt, receivedAt, MAX_VELOCITY_AGE);
 
     PositionReport report =
         new PositionReport(
@@ -140,6 +144,7 @@ public final class AdsbTrackAssembler {
             null, // The squawk travels in DF5/DF21 replies, which this decoder does not read.
             velocityIsCurrent ? memory.groundSpeed : null,
             velocityIsCurrent ? memory.trueTrack : null,
+            verticalRateIsCurrent ? memory.verticalRate : null,
             ReportQuality.of(message.nic(), memory.nacp, memory.sil, false));
     return new AssembledReport(report, memory.emitterCategory);
   }
@@ -175,6 +180,8 @@ public final class AdsbTrackAssembler {
     private GroundSpeed groundSpeed;
     private TrueTrack trueTrack;
     private Instant velocityAt;
+    private VerticalRate verticalRate;
+    private Instant verticalRateAt;
 
     private Integer nacp;
     private Integer sil;
@@ -194,6 +201,10 @@ public final class AdsbTrackAssembler {
     }
 
     void rememberVelocity(AirborneVelocityMessage message, Instant receivedAt) {
+      if (message.verticalRateFpm() != null) {
+        verticalRate = VerticalRate.ofFeetPerMinute(message.verticalRateFpm());
+        verticalRateAt = receivedAt;
+      }
       if (message.isAirspeedHeading()) {
         return; // Airspeed and heading are not ground speed and track: wind separates them.
       }

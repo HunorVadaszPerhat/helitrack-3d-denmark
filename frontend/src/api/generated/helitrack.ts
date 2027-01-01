@@ -7,6 +7,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AcknowledgeAlertRequest,
   FeedHealthSnapshot,
   IdentityChangeView,
   InterferenceResponse,
@@ -15,6 +16,7 @@ import type {
   ReleaseIdentityRequest,
   SetIdentityRequest,
   TacticalExchangeStatus,
+  TerrainWarningStatus,
   TrackIdentityView,
   TracksResponse
 } from './model';
@@ -417,6 +419,155 @@ export const tacticalExchange = async ( options?: RequestInit): Promise<tactical
 
   const data: tacticalExchangeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as tacticalExchangeResponse
+}
+
+
+
+export type terrainWarningsResponse200 = {
+  data: TerrainWarningStatus
+  status: 200
+}
+
+export type terrainWarningsResponseSuccess = (terrainWarningsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type terrainWarningsResponse = (terrainWarningsResponseSuccess)
+
+export const getTerrainWarningsUrl = () => {
+
+
+
+
+  return `/api/v1/terrain-warnings`
+}
+
+/**
+ * Returns the open warnings, and the aircraft that cannot be watched with the reason. Advisory only, not for navigation (HT-TWS-03).
+ * @summary Query terrain and obstacle warnings
+ */
+export const terrainWarnings = async ( options?: RequestInit): Promise<terrainWarningsResponse> => {
+
+  const res = await fetch(getTerrainWarningsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: terrainWarningsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as terrainWarningsResponse
+}
+
+
+
+export type acknowledgeAlertResponse200 = {
+  data: void
+  status: 200
+}
+
+export type acknowledgeAlertResponse400 = {
+  data: void
+  status: 400
+}
+
+export type acknowledgeAlertResponse404 = {
+  data: void
+  status: 404
+}
+
+export type acknowledgeAlertResponseSuccess = (acknowledgeAlertResponse200) & {
+  headers: Headers;
+};
+export type acknowledgeAlertResponseError = (acknowledgeAlertResponse400 | acknowledgeAlertResponse404) & {
+  headers: Headers;
+};
+
+export type acknowledgeAlertResponse = (acknowledgeAlertResponseSuccess | acknowledgeAlertResponseError)
+
+export const getAcknowledgeAlertUrl = (alertId: string,) => {
+
+
+
+
+  return `/api/v1/alerts/${alertId}/acknowledge`
+}
+
+/**
+ * @summary Record that an operator has seen an alert
+ */
+export const acknowledgeAlert = async (alertId: string,
+    acknowledgeAlertRequest: AcknowledgeAlertRequest, options?: RequestInit): Promise<acknowledgeAlertResponse> => {
+
+  const res = await fetch(getAcknowledgeAlertUrl(alertId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', acknowledgeAlertRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: acknowledgeAlertResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as acknowledgeAlertResponse
+}
+
+
+
+export type clearAlertResponse200 = {
+  data: void
+  status: 200
+}
+
+export type clearAlertResponse404 = {
+  data: void
+  status: 404
+}
+
+export type clearAlertResponseSuccess = (clearAlertResponse200) & {
+  headers: Headers;
+};
+export type clearAlertResponseError = (clearAlertResponse404) & {
+  headers: Headers;
+};
+
+export type clearAlertResponse = (clearAlertResponseSuccess | clearAlertResponseError)
+
+export const getClearAlertUrl = (alertId: string,) => {
+
+
+
+
+  return `/api/v1/alerts/${alertId}/clear`
+}
+
+/**
+ * If the danger is still there, the alert is raised again with a new number.
+ * @summary Close an alert by hand
+ */
+export const clearAlert = async (alertId: string, options?: RequestInit): Promise<clearAlertResponse> => {
+
+  const res = await fetch(getClearAlertUrl(alertId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: clearAlertResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as clearAlertResponse
 }
 
 

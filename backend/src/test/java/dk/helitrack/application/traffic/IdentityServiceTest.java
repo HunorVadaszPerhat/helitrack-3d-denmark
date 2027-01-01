@@ -184,6 +184,7 @@ class IdentityServiceTest {
             Squawk.of(squawk),
             null,
             null,
+            null,
             ReportQuality.unknown(false)),
         null);
   }

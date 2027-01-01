@@ -9,7 +9,7 @@ Danish height model  ->  build  ->  terrain grid          ->  check
 GeoTIFF, 0.4 m           keeps the highest point    10 m, 2 MB per 10 x 10 km   1,000 random cells
 ```
 
-The search of Sub-task 3.4.2 reads this grid. The backend itself does not load it yet; that comes with the terrain warnings in 3.4.3.
+The backend loads this grid for the [terrain warnings](terrain-warnings.md).
 
 ## 1. Get the data
 

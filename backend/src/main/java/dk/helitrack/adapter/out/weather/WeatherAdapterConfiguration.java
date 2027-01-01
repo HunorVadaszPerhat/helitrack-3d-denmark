@@ -6,6 +6,11 @@ import dk.helitrack.application.weather.WeatherObservationPort;
 import dk.helitrack.domain.altimetry.CoarseDanishTerrainService;
 import dk.helitrack.domain.altimetry.DanishGeoidService;
 import java.time.Clock;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +25,10 @@ import org.springframework.web.client.RestClient;
 @Configuration
 @EnableConfigurationProperties(WeatherProperties.class)
 public class WeatherAdapterConfiguration {
+
+  private static final Logger log = LoggerFactory.getLogger(WeatherAdapterConfiguration.class);
+
+  private static final int WEATHER_REFRESH_MINUTES = 10;
 
   @Bean
   WeatherObservationPort weatherObservationPort(
@@ -39,6 +48,30 @@ public class WeatherAdapterConfiguration {
     WeatherCatalogService service = new WeatherCatalogService(port, clock);
     service.refresh();
     return service;
+  }
+
+  /**
+   * Loads new observations every 10 minutes (Sub-Task 3.4.3). Air pressure older than an hour does
+   * not correct altitudes any more. It has a thread of its own, because DMI may take a minute to
+   * answer.
+   */
+  @Bean(destroyMethod = "shutdownNow")
+  ScheduledExecutorService weatherRefresher(WeatherCatalogService weatherCatalogService) {
+    ScheduledExecutorService executor =
+        Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().daemon().name("weather-refresh").factory());
+    executor.scheduleWithFixedDelay(
+        () -> {
+          try {
+            weatherCatalogService.refresh();
+          } catch (RuntimeException ex) {
+            log.warn("The weather could not be refreshed: {}", ex.getMessage());
+          }
+        },
+        WEATHER_REFRESH_MINUTES,
+        WEATHER_REFRESH_MINUTES,
+        TimeUnit.MINUTES);
+    return executor;
   }
 
   @Bean

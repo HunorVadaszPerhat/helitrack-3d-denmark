@@ -10,8 +10,8 @@ import java.util.Optional;
  * provenance, unit-safe kinematics, and position quality indicators (Design Rules 2 and 3).
  *
  * <p>Optional surveillance fields ({@code pressureAltitude}, {@code geometricAltitude}, {@code
- * callsign}, {@code squawk}, {@code groundSpeed}, {@code trueTrack}) may be {@code null} when a
- * partial ADS-B frame or grounded aircraft omits them.
+ * callsign}, {@code squawk}, {@code groundSpeed}, {@code trueTrack}, {@code verticalRate}) may be
+ * {@code null} when a partial ADS-B frame or grounded aircraft omits them.
  */
 public record PositionReport(
     Icao24 icao24,
@@ -25,6 +25,7 @@ public record PositionReport(
     Squawk squawk,
     GroundSpeed groundSpeed,
     TrueTrack trueTrack,
+    VerticalRate verticalRate,
     ReportQuality quality) {
 
   /**
@@ -111,5 +112,9 @@ public record PositionReport(
 
   public Optional<TrueTrack> optionalTrueTrack() {
     return Optional.ofNullable(trueTrack);
+  }
+
+  public Optional<VerticalRate> optionalVerticalRate() {
+    return Optional.ofNullable(verticalRate);
   }
 }

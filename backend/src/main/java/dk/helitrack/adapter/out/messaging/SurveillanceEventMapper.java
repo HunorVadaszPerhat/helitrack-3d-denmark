@@ -19,6 +19,7 @@ import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.model.Squawk;
 import dk.helitrack.domain.model.TrackState;
 import dk.helitrack.domain.model.TrueTrack;
+import dk.helitrack.domain.model.VerticalRate;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -74,6 +75,9 @@ public final class SurveillanceEventMapper {
     if (report.trueTrack() != null) {
       builder.setTrueTrackDeg(report.trueTrack().inDegrees());
     }
+    if (report.verticalRate() != null) {
+      builder.setVerticalRateMps(report.verticalRate().metresPerSecond());
+    }
 
     return builder.build();
   }
@@ -119,6 +123,9 @@ public final class SurveillanceEventMapper {
         squawk,
         groundSpeed,
         trueTrack,
+        event.hasVerticalRateMps()
+            ? VerticalRate.ofMetresPerSecond(event.getVerticalRateMps())
+            : null,
         toDomain(event.getQuality()));
   }
 

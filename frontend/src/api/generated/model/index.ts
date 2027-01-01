@@ -7,6 +7,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './acknowledgeAlertRequest';
 export * from './aircraftClass';
 export * from './apiErrorCode';
 export * from './claimedAffiliation';
@@ -28,6 +29,13 @@ export * from './releasedTrack';
 export * from './releaseIdentityRequest';
 export * from './setIdentityRequest';
 export * from './tacticalExchangeStatus';
+export * from './terrainWarning';
+export * from './terrainWarningGap';
+export * from './terrainWarningGapReason';
+export * from './terrainWarningKind';
+export * from './terrainWarningLevel';
+export * from './terrainWarningState';
+export * from './terrainWarningStatus';
 export * from './trackFreshness';
 export * from './trackIdentityView';
 export * from './tracksResponse';
