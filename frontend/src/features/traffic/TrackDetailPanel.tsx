@@ -27,7 +27,7 @@ export function TrackDetailPanel({ track, onIdentityChanged }: TrackDetailPanelP
     return (
       <aside className="ht-detail-panel" aria-label="Aircraft detail">
         <h2>Aircraft Detail</h2>
-        <p className="ht-muted">Select a track from the traffic list to inspect its telemetry.</p>
+        <p className="ht-muted">No aircraft selected, or it is no longer in the list. Select one to inspect its telemetry.</p>
       </aside>
     );
   }

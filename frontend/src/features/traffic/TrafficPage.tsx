@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { listTracks } from '../../api/generated/helitrack';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   DataProvenance,
   TrackFreshness,
-  TracksResponse,
   TrackView,
 } from '../../api/generated/model';
 import { formatUtcIso } from '../../shared/aviationFormat';
@@ -15,55 +13,37 @@ import {
   type SortDirection,
   type TrafficSortColumn,
 } from './trackSorting';
+import { useTracks } from './useTracks';
 
 /**
  * Operator traffic view combining provenance/freshness filters, sortable traffic table, and
  * single-aircraft detail panel (Sub-Task 1.5.4, HT-HMI-01, HT-HMI-02).
  */
 export function TrafficPage() {
-  const [data, setData] = useState<TracksResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
   const [provenanceFilter, setProvenanceFilter] = useState<DataProvenance | ''>('');
   const [freshnessFilter, setFreshnessFilter] = useState<TrackFreshness | ''>('');
   const [sortColumn, setSortColumn] = useState<TrafficSortColumn>('callsign');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const loadTracks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await listTracks({
-        provenance: provenanceFilter || undefined,
-        freshness: freshnessFilter || undefined,
-      });
-      if (response.status === 200) {
-        setData(response.data);
-        setError(null);
-      } else {
-        setError(`[${response.data.errorCode}] ${response.data.detail}`);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to reach traffic API');
-    } finally {
-      setLoading(false);
-    }
-  }, [provenanceFilter, freshnessFilter]);
-
-  useEffect(() => {
-    void loadTracks();
-  }, [loadTracks]);
+  const { data, error, loading, reload } = useTracks({
+    provenance: provenanceFilter || undefined,
+    freshness: freshnessFilter || undefined,
+  });
 
   const sortedTracks = useMemo(
     () => (data ? sortTracks(data.tracks, sortColumn, sortDirection) : []),
     [data, sortColumn, sortDirection]
   );
 
-  const selectedTrack: TrackView | null = useMemo(() => {
-    if (!selectedKey) return sortedTracks[0] ?? null;
-    return sortedTracks.find((t) => trackKey(t) === selectedKey) ?? sortedTracks[0] ?? null;
-  }, [sortedTracks, selectedKey]);
+  // The first aircraft is selected once. After that only the operator changes the selection: the
+  // list moves all the time, and a half-written reason must not end up with another aircraft.
+  useEffect(() => {
+    if (!selectedKey && sortedTracks[0]) setSelectedKey(trackKey(sortedTracks[0]));
+  }, [selectedKey, sortedTracks]);
+
+  const selectedTrack: TrackView | null =
+    sortedTracks.find((track) => trackKey(track) === selectedKey) ?? null;
 
   const handleSort = (column: TrafficSortColumn) => {
     if (column === sortColumn) {
@@ -120,7 +100,7 @@ export function TrafficPage() {
           <button
             type="button"
             className="ht-button"
-            onClick={() => void loadTracks()}
+            onClick={reload}
             disabled={loading}
           >
             {loading ? 'Refreshing…' : 'Refresh'}
@@ -144,7 +124,7 @@ export function TrafficPage() {
           onSort={handleSort}
           onSelect={(track) => setSelectedKey(trackKey(track))}
         />
-        <TrackDetailPanel track={selectedTrack} onIdentityChanged={() => void loadTracks()} />
+        <TrackDetailPanel track={selectedTrack} onIdentityChanged={reload} />
       </div>
     </section>
   );
