@@ -9,6 +9,7 @@
 import type {
   FeedHealthSnapshot,
   IdentityChangeView,
+  InterferenceResponse,
   ListTracksParams,
   ProblemDetail,
   ReleaseIdentityRequest,
@@ -327,6 +328,50 @@ export const feedStatuses = async ( options?: RequestInit): Promise<feedStatuses
 
   const data: feedStatusesResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as feedStatusesResponse
+}
+
+
+
+export type interferenceResponse200 = {
+  data: InterferenceResponse
+  status: 200
+}
+
+export type interferenceResponseSuccess = (interferenceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type interferenceResponse = (interferenceResponseSuccess)
+
+export const getInterferenceUrl = () => {
+
+
+
+
+  return `/api/v1/interference`
+}
+
+/**
+ * Returns the grid cells in which several aircraft recently lost their position integrity or jumped to an impossible position. A suspicion from what aircraft report, not a proof. No cells also means "not enough aircraft to tell".
+ * @summary Query suspected satellite navigation interference
+ */
+export const interference = async ( options?: RequestInit): Promise<interferenceResponse> => {
+
+  const res = await fetch(getInterferenceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: interferenceResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as interferenceResponse
 }
 
 

@@ -1,11 +1,14 @@
 package dk.helitrack.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
+import dk.helitrack.application.interference.InterferenceService;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.FakeIdentityLog;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
@@ -16,6 +19,7 @@ import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.classification.ClassificationReason;
+import dk.helitrack.domain.interference.InterferenceArea;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
@@ -39,6 +43,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -118,6 +123,53 @@ class OpenApiContractSyncTest {
   }
 
   @Test
+  void interferenceEndpointPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
+    InMemoryTrackStore store = new InMemoryTrackStore();
+    List<Instant> now = new ArrayList<>(List.of(NOW));
+    Clock clock = mock(Clock.class);
+    when(clock.instant()).thenAnswer(call -> now.getFirst());
+    InterferenceService service = new InterferenceService(store, clock);
+    for (int second = 0; second <= 30; second++) {
+      now.set(0, NOW.plusSeconds(second));
+      for (String address : List.of("458801", "458802")) {
+        store.upsert(
+            new PositionReport(
+                Icao24.of(address),
+                now.getFirst(),
+                now.getFirst(),
+                SurveillanceSource.simulated("helitrack-simulator"),
+                Wgs84Position.of(55.1, 14.8),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                second < 5 ? ReportQuality.of(8, 9, 3, false) : ReportQuality.of(0, 0, 3, false)),
+            null);
+      }
+      service.update();
+    }
+    String body =
+        MockMvcBuilders.standaloneSetup(new InterferenceController(service))
+            .build()
+            .perform(get("/api/v1/interference"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("InterferenceResponse"));
+    assertThat(root.path("areas")).hasSize(1);
+    JsonNode area = root.path("areas").get(0);
+    assertThat(fieldNames(area)).isEqualTo(schemaPropertyNames("InterferenceArea"));
+    assertThat(area.path("suspicion").asString()).isEqualTo("JAMMING");
+    assertThat(area.path("south").asDouble()).isEqualTo(55.0);
+    assertThat(area.path("east").asDouble()).isEqualTo(15.0);
+  }
+
+  @Test
   void tracksEndpointPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
     String body =
         mockMvc
@@ -176,6 +228,7 @@ class OpenApiContractSyncTest {
     assertEnumSync("ApiErrorCode", ApiErrorCode.values());
     assertEnumSync("Identity", Identity.values());
     assertEnumSync("IdentitySetBy", TrackIdentity.SetBy.values());
+    assertEnumSync("InterferenceSuspicion", InterferenceArea.Suspicion.values());
   }
 
   @SuppressWarnings("unchecked")

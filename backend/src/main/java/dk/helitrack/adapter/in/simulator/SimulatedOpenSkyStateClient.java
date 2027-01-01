@@ -3,14 +3,22 @@ package dk.helitrack.adapter.in.simulator;
 import dk.helitrack.adapter.in.opensky.GeoBoundingBox;
 import dk.helitrack.adapter.in.opensky.OpenSkyPollResult;
 import dk.helitrack.adapter.in.opensky.OpenSkyStateClient;
+import dk.helitrack.adapter.in.opensky.OpenSkyStateObservation;
 import dk.helitrack.adapter.in.opensky.OpenSkyStateVectorMapper;
+import dk.helitrack.domain.model.Icao24;
+import dk.helitrack.domain.model.PositionReport;
+import dk.helitrack.domain.model.ReportQuality;
+import dk.helitrack.domain.model.Wgs84Position;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -26,6 +34,10 @@ import java.util.OptionalInt;
  * only the {@code SIMULATED} provenance of the {@link
  * dk.helitrack.domain.model.SurveillanceSource} differs. Consumers such as the credit-budget
  * scheduler and the feed-health monitor cannot tell which implementation they are talking to.
+ *
+ * <p>One thing goes beyond OpenSky: a scenario with {@link ScenarioInterference} also reports
+ * position integrity, as an own receiver would. Without it there would be nothing to drop (Sub-Task
+ * 3.3.4).
  *
  * <p>Simulated time follows the injected {@link Clock} in whole-second steps. The simulation keeps
  * a short history so each report can show the aircraft as it was one reporting delay ago.
@@ -43,6 +55,11 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
   private static final String ORIGIN_COUNTRY = "Denmark";
 
   private final List<ScenarioSimulationRunner> runners;
+
+  /** Interference for each flight, in the order of the frames; null for a clean scenario. */
+  private final List<ScenarioInterference> interferenceByFlight = new ArrayList<>();
+
+  private final Instant start;
   private final SensorModel sensorModel;
   private final OpenSkyStateVectorMapper mapper;
   private final HelicopterAttitudeSynthesizer attitudeSynthesizer;
@@ -71,11 +88,13 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
         Objects.requireNonNull(defaultBoundingBox, "defaultBoundingBox must not be null");
 
     // Start on a whole second so every poll lands on a predictable simulation grid.
-    Instant start = Instant.ofEpochSecond(clock.instant().getEpochSecond());
+    this.start = Instant.ofEpochSecond(clock.instant().getEpochSecond());
     HelicopterKinematicsEngine engine = new HelicopterKinematicsEngine();
     List<ScenarioSimulationRunner> created = new ArrayList<>(scenarios.size());
     for (ScenarioDefinition scenario : scenarios) {
       created.add(new ScenarioSimulationRunner(scenario, engine, start));
+      interferenceByFlight.addAll(
+          Collections.nCopies(scenario.flights().size(), scenario.interference()));
     }
     this.runners = List.copyOf(created);
     this.simulatedUntil = start;
@@ -93,13 +112,59 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
     advanceTo(now);
 
     List<List<Object>> rows = new ArrayList<>();
+    Map<Icao24, ReportQuality> qualities = new HashMap<>();
     Frame latest = history.peekLast();
     if (latest != null) {
       for (int index = 0; index < latest.flights().size(); index++) {
-        buildRow(index, now, boundingBox).ifPresent(rows::add);
+        buildRow(index, now, boundingBox, qualities).ifPresent(rows::add);
       }
     }
-    return mapper.mapEnvelope(now.getEpochSecond(), rows, now, OptionalInt.empty());
+    return withQuality(
+        mapper.mapEnvelope(now.getEpochSecond(), rows, now, OptionalInt.empty()), qualities);
+  }
+
+  /** OpenSky rows have no column for integrity, so it is added to the finished reports. */
+  private static OpenSkyPollResult withQuality(
+      OpenSkyPollResult result, Map<Icao24, ReportQuality> qualities) {
+    if (qualities.isEmpty()) {
+      return result;
+    }
+    return new OpenSkyPollResult(
+        result.snapshotTime(),
+        result.receivedAt(),
+        result.observations().stream()
+            .map(observation -> withQuality(observation, qualities))
+            .toList(),
+        result.batchRejections(),
+        result.rateLimitRemaining());
+  }
+
+  private static OpenSkyStateObservation withQuality(
+      OpenSkyStateObservation observation, Map<Icao24, ReportQuality> qualities) {
+    PositionReport r = observation.report();
+    ReportQuality quality = qualities.get(r.icao24());
+    if (quality == null || r.quality().onGround()) {
+      return observation;
+    }
+    return new OpenSkyStateObservation(
+        new PositionReport(
+            r.icao24(),
+            r.timeOfApplicability(),
+            r.timeOfReceipt(),
+            r.source(),
+            r.position(),
+            r.pressureAltitude(),
+            r.geometricAltitude(),
+            r.callsign(),
+            r.squawk(),
+            r.groundSpeed(),
+            r.trueTrack(),
+            quality),
+        observation.originCountry(),
+        observation.verticalRateMetersPerSecond(),
+        observation.specialPurposeIndicator(),
+        observation.positionSource(),
+        observation.emitterCategory());
   }
 
   /**
@@ -141,7 +206,8 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
     }
   }
 
-  private Optional<List<Object>> buildRow(int flightIndex, Instant now, GeoBoundingBox box) {
+  private Optional<List<Object>> buildRow(
+      int flightIndex, Instant now, GeoBoundingBox box, Map<Icao24, ReportQuality> qualities) {
     Instant lookAt = now.minus(sensorModel.drawLatency());
     ScenarioSimulationRunner.SimulatedFlightSample sample = sampleAt(flightIndex, lookAt);
     if (!sample.departed()) {
@@ -156,8 +222,23 @@ public final class SimulatedOpenSkyStateClient implements OpenSkyStateClient {
     }
 
     SensorMeasurement m = measurement.get();
-    double latitude = m.position().latitudeDegrees();
-    double longitude = m.position().longitudeDegrees();
+    Wgs84Position position = m.position();
+    ScenarioInterference interference = interferenceByFlight.get(flightIndex);
+    if (interference != null) {
+      double seconds = Duration.between(start, m.measuredAt()).toMillis() / 1000.0;
+      boolean affected = interference.affects(sample.state().position(), seconds);
+      boolean spoofed = affected && interference.spoofs(plan.icao24());
+      if (spoofed) {
+        position = interference.displace(position);
+      }
+      qualities.put(
+          plan.icao24(),
+          affected && !spoofed
+              ? ScenarioInterference.JAMMED_QUALITY
+              : ScenarioInterference.GOOD_QUALITY);
+    }
+    double latitude = position.latitudeDegrees();
+    double longitude = position.longitudeDegrees();
     if (latitude < box.minLatitude()
         || latitude > box.maxLatitude()
         || longitude < box.minLongitude()

@@ -487,6 +487,20 @@ body {
   color: var(--ht-text-muted);
 }
 
+.ht-interference {
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  border: 2px dashed #f59e0b;
+  border-radius: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.ht-interference ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
 .ht-globe-tracks {
   display: flex;
   flex-wrap: wrap;

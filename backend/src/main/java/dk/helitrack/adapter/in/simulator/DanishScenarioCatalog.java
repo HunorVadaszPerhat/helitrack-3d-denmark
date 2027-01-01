@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -22,6 +23,12 @@ public final class DanishScenarioCatalog {
   public static final String SCENARIO_ESBJERG_TYRA_SHUTTLE = "esbjerg-tyra-shuttle";
   public static final String SCENARIO_HORNS_REV_HOIST = "horns-rev-hoist";
   public static final String SCENARIO_RESCUE_LAUNCH = "rescue-launch";
+
+  /**
+   * Scenario S5. Not one of the built-in five, so that the default picture stays free of
+   * interference; select it with {@code helitrack.simulator.scenarios} (Sub-Task 3.3.4).
+   */
+  public static final String SCENARIO_BORNHOLM_INTERFERENCE = "bornholm-interference";
 
   public static final List<String> BUILT_IN_SCENARIO_IDS =
       List.of(
@@ -105,7 +112,27 @@ public final class DanishScenarioCatalog {
     }
 
     return new ScenarioDefinition(
-        json.scenarioId(), json.name(), json.description(), json.offshore(), wind, flights);
+        json.scenarioId(),
+        json.name(),
+        json.description(),
+        json.offshore(),
+        wind,
+        flights,
+        toDomain(json.interference()));
+  }
+
+  private static ScenarioInterference toDomain(InterferenceJson json) {
+    if (json == null) {
+      return null;
+    }
+    return new ScenarioInterference(
+        Wgs84Position.of(json.centre().latitude(), json.centre().longitude()),
+        json.radiusNm(),
+        json.startSeconds(),
+        json.durationSeconds(),
+        json.spoofedIcao24().stream().map(Icao24::of).collect(Collectors.toSet()),
+        json.jumpNorthNm(),
+        json.jumpEastNm());
   }
 
   private static HelicopterPerformanceProfile resolveProfile(String name) {
@@ -128,7 +155,17 @@ public final class DanishScenarioCatalog {
       String description,
       boolean offshore,
       WindJson wind,
-      List<FlightJson> flights) {}
+      List<FlightJson> flights,
+      InterferenceJson interference) {}
+
+  private record InterferenceJson(
+      LatLonJson centre,
+      double radiusNm,
+      int startSeconds,
+      int durationSeconds,
+      List<String> spoofedIcao24,
+      double jumpNorthNm,
+      double jumpEastNm) {}
 
   private record WindJson(double fromDirectionTrueDeg, double speedKnots) {}
 

@@ -1,0 +1,163 @@
+{
+  "scenarioId": "bornholm-interference",
+  "name": "Interference near Bornholm (S5)",
+  "description": "Four simulated helicopters around Bornholm (EKRN). After two minutes satellite navigation is disturbed for five minutes: two lose their position integrity and two jump 5 NM to the west.",
+  "offshore": true,
+  "wind": {
+    "fromDirectionTrueDeg": 250.0,
+    "speedKnots": 15.0
+  },
+  "flights": [
+    {
+      "icao24": "458811",
+      "callsign": "SIMBHM1",
+      "squawk": "4311",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.05,
+        "longitude": 14.6
+      },
+      "initialAltitudeFeet": 1500.0,
+      "initialHeadingDegrees": 200.0,
+      "initialAirspeedKnots": 120.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "Wind farm south-west",
+          "latitude": 54.8,
+          "longitude": 14.45,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 135.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Ronne",
+          "latitude": 55.06,
+          "longitude": 14.7,
+          "altitudeFeet": 1500.0,
+          "airspeedKnots": 135.0,
+          "hoverSeconds": 0
+        }
+      ]
+    },
+    {
+      "icao24": "458812",
+      "callsign": "SIMBHM2",
+      "squawk": "4311",
+      "profile": "AW139_OFFSHORE",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.2,
+        "longitude": 14.95
+      },
+      "initialAltitudeFeet": 2000.0,
+      "initialHeadingDegrees": 60.0,
+      "initialAirspeedKnots": 120.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "Christianso",
+          "latitude": 55.32,
+          "longitude": 15.19,
+          "altitudeFeet": 2000.0,
+          "airspeedKnots": 130.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Hammeren",
+          "latitude": 55.28,
+          "longitude": 14.75,
+          "altitudeFeet": 2000.0,
+          "airspeedKnots": 130.0,
+          "hoverSeconds": 0
+        }
+      ]
+    },
+    {
+      "icao24": "458813",
+      "callsign": "SIMBHM3",
+      "squawk": "4311",
+      "profile": "H145_HOIST",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 55.06,
+        "longitude": 15.1
+      },
+      "initialAltitudeFeet": 1000.0,
+      "initialHeadingDegrees": 120.0,
+      "initialAirspeedKnots": 90.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "East of Nexo",
+          "latitude": 55.04,
+          "longitude": 15.25,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 100.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Svaneke",
+          "latitude": 55.13,
+          "longitude": 15.16,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 100.0,
+          "hoverSeconds": 0
+        }
+      ]
+    },
+    {
+      "icao24": "458814",
+      "callsign": "SIMBHM4",
+      "squawk": "4311",
+      "profile": "AW101_SAR",
+      "departureDelaySeconds": 0,
+      "initialPosition": {
+        "latitude": 54.98,
+        "longitude": 14.85
+      },
+      "initialAltitudeFeet": 1200.0,
+      "initialHeadingDegrees": 180.0,
+      "initialAirspeedKnots": 100.0,
+      "onGround": false,
+      "loopWaypoints": true,
+      "waypoints": [
+        {
+          "name": "Search south",
+          "latitude": 54.78,
+          "longitude": 14.9,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        },
+        {
+          "name": "Search north",
+          "latitude": 54.95,
+          "longitude": 15.0,
+          "altitudeFeet": 1000.0,
+          "airspeedKnots": 110.0,
+          "hoverSeconds": 0
+        }
+      ]
+    }
+  ],
+  "interference": {
+    "centre": {
+      "latitude": 55.05,
+      "longitude": 14.9
+    },
+    "radiusNm": 40.0,
+    "startSeconds": 120,
+    "durationSeconds": 300,
+    "spoofedIcao24": [
+      "458812",
+      "458813"
+    ],
+    "jumpNorthNm": 0.0,
+    "jumpEastNm": -5.0
+  }
+}

@@ -7,8 +7,8 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
-import { listTracks } from '../../api/generated/helitrack';
-import type { TrackView } from '../../api/generated/model';
+import { interference, listTracks } from '../../api/generated/helitrack';
+import type { InterferenceArea, TrackView } from '../../api/generated/model';
 import {
   formatAltitudeFeet,
   formatDataAge,
@@ -30,6 +30,8 @@ import type { AirspaceVolume3dDto } from './airspaceVolumeGeometry';
 import { FlightTrailLayer } from './FlightTrailLayer';
 import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
+import { describeInterference, interferenceKey } from './interferenceAreas';
+import { InterferenceLayer } from './InterferenceLayer';
 import { WindFarmLayer } from './WindFarmLayer';
 import {
   formatObstacleAttribution,
@@ -84,6 +86,9 @@ export default function GlobePage() {
   const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
   const [airspaceVolumes, setAirspaceVolumes] = useState<AirspaceVolume3dDto[]>([]);
   const [obstacleData, setObstacleData] = useState<TurbineGeometryResponseDto | null>(null);
+
+  // Null while the monitor cannot be reached: "unknown" must not look like "nothing found".
+  const [interferenceAreas, setInterferenceAreas] = useState<InterferenceArea[] | null>([]);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -157,6 +162,27 @@ export default function GlobePage() {
       active = false;
       window.clearInterval(timer);
       window.clearInterval(watchdogTimer);
+    };
+  }, []);
+
+  // Areas of suspected satellite navigation interference (Sub-Task 3.3.4).
+  useEffect(() => {
+    let active = true;
+    const show = (areas: InterferenceArea[] | null) => {
+      if (!active) return;
+      setInterferenceAreas(areas);
+      viewerRef.current?.cesiumElement?.scene.requestRender();
+    };
+    const poll = () => {
+      interference()
+        .then((res) => show(res.status === 200 && res.data.evaluatedAt ? res.data.areas : null))
+        .catch(() => show(null));
+    };
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -358,6 +384,24 @@ export default function GlobePage() {
 
       <CameraPresetBar activePresetId={activePresetId} onSelectPreset={flyToPreset} />
 
+      {interferenceAreas === null && (
+        <p className="ht-muted">
+          <span aria-hidden="true">[?] </span>Interference monitor not available
+        </p>
+      )}
+      {interferenceAreas !== null && interferenceAreas.length > 0 && (
+        <div className="ht-interference" role="alert">
+          <ul aria-label="Suspected interference">
+            {interferenceAreas.map((area) => (
+              <li key={interferenceKey(area)}>
+                <span aria-hidden="true">[!] </span>
+                {describeInterference(area)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {showWeatherLayer && (
         <WeatherLayerOverlay
           weather={weather}
@@ -443,6 +487,7 @@ export default function GlobePage() {
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}
           {showAirspaceLayer && <AirspaceVolumeLayer volumes={airspaceVolumes} />}
           {showWindFarmLayer && <WindFarmLayer geometries={obstacleData?.geometries ?? []} />}
+          <InterferenceLayer areas={interferenceAreas ?? []} />
           <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>

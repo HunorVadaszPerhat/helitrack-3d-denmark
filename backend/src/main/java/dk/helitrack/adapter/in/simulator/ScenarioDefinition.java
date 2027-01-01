@@ -6,6 +6,8 @@ import java.util.Objects;
 /**
  * Complete validated definition of a repeatable Danish helicopter simulation scenario (Sub-Task
  * 1.4.2, HT-SIM-03).
+ *
+ * @param interference disturbed satellite navigation, or null for a clean scenario
  */
 public record ScenarioDefinition(
     String scenarioId,
@@ -13,7 +15,8 @@ public record ScenarioDefinition(
     String description,
     boolean offshore,
     WindVector wind,
-    List<ScenarioFlightPlan> flights) {
+    List<ScenarioFlightPlan> flights,
+    ScenarioInterference interference) {
 
   public ScenarioDefinition {
     if (scenarioId == null || scenarioId.isBlank()) {

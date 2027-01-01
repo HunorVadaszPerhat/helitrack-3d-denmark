@@ -250,8 +250,92 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/FeedHealthSnapshot'
+  /api/v1/interference:
+    get:
+      operationId: interference
+      summary: Query suspected satellite navigation interference
+      description: >
+        Returns the grid cells in which several aircraft recently lost their position integrity or
+        jumped to an impossible position. A suspicion from what aircraft report, not a proof. No
+        cells also means "not enough aircraft to tell".
+      tags:
+        - Traffic
+      responses:
+        '200':
+          description: The cells that are flagged now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterferenceResponse'
 components:
   schemas:
+    InterferenceResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - evaluatedAt
+        - areas
+      properties:
+        evaluatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null until the monitor has run once.
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterferenceArea'
+    InterferenceSuspicion:
+      type: string
+      enum:
+        - JAMMING
+        - SPOOFING
+    InterferenceArea:
+      type: object
+      additionalProperties: false
+      required:
+        - provenance
+        - suspicion
+        - south
+        - west
+        - north
+        - east
+        - integrityDrops
+        - positionJumps
+        - since
+        - lastSignAt
+      properties:
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        suspicion:
+          $ref: '#/components/schemas/InterferenceSuspicion'
+        south:
+          type: number
+          format: double
+        west:
+          type: number
+          format: double
+        north:
+          type: number
+          format: double
+        east:
+          type: number
+          format: double
+        integrityDrops:
+          type: integer
+          format: int32
+          description: Aircraft in and next to the cell that lost their position integrity.
+        positionJumps:
+          type: integer
+          format: int32
+          description: Aircraft in and next to the cell that report an impossible position.
+        since:
+          type: string
+          format: date-time
+        lastSignAt:
+          type: string
+          format: date-time
+          description: The flag ends five minutes after the last sign.
     DataProvenance:
       type: string
       enum:

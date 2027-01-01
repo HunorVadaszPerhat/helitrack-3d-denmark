@@ -20,6 +20,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0008](0008-push-channel-stomp-over-websocket.md) | STOMP over WebSocket as the live situation-picture push channel | Accepted | 2026-12-30 | 2.3 | `HT-LIV-01`, `HT-LIV-02`, `HT-LIV-03`, `HT-PLT-03` |
 | [ADR-0011](0011-track-fusion-imm.md) | Plot-level IMM track fusion with estimated radar bias | Accepted | 2027-01-01 | 3.3 | `HT-RAP-02`, `HT-SUR-03` |
 | [ADR-0012](0012-track-identity-and-symbols.md) | Track identity by rule or by hand, recorded first; APP-6 symbols | Accepted | 2027-01-01 | 3.3 | `HT-HMI-02` |
+| [ADR-0013](0013-interference-monitor.md) | Suspected jamming and spoofing per grid cell, when several aircraft agree | Accepted | 2027-01-01 | 3.3 | `HT-RAP-02` |
 
 ## Standard Structure
 
