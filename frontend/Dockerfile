@@ -15,10 +15,16 @@ COPY frontend/src ./src
 
 RUN npm run build && npm run bundle:check
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+# The official image is rebuilt as soon as nginx publishes a security fix; the "unprivileged" variant
+# lags behind by weeks. It starts as root by default, so the two changes below let it run without.
+FROM nginx:1.30-alpine AS runtime
+RUN sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+  && chown -R nginx:nginx /var/cache/nginx
 COPY --chown=nginx:nginx frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build --chown=nginx:nginx /workspace/frontend/dist /usr/share/nginx/html
 
+# 101 is nginx. As a number, so that Kubernetes can check "runAsNonRoot".
+USER 101
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
