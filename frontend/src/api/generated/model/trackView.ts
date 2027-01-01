@@ -12,6 +12,12 @@ import type { DataProvenance } from './dataProvenance';
 import type { TrackFreshness } from './trackFreshness';
 
 export interface TrackView {
+  /**
+     * One number per aircraft. Entries from different sources with the same number are the same aircraft (HT-RAP-01).
+     * @minimum 1
+     * @maximum 65535
+     */
+  systemTrackNumber: number;
   /** @pattern ^[0-9A-F]{6}$ */
   icao24: string;
   /** @nullable */

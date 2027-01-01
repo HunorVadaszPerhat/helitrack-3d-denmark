@@ -10,6 +10,7 @@ import {
 
 function makeTrack(overrides: Partial<TrackView> = {}): TrackView {
   return {
+    systemTrackNumber: 1,
     icao24: '458101',
     callsign: 'SIM-TYRA1',
     squawk: '7000',

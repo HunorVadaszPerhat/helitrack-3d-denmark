@@ -95,6 +95,7 @@ public final class TrackQueryService {
         state.lastKnownSquawk() != null && state.lastKnownSquawk().isSpecialEmergencyCode();
 
     return new TrackSnapshot(
+        entry.systemTrackNumber(),
         state.icao24().hex(),
         state.lastKnownCallsign() != null ? state.lastKnownCallsign().value() : null,
         state.lastKnownSquawk() != null ? state.lastKnownSquawk().code() : null,
@@ -126,6 +127,7 @@ public final class TrackQueryService {
 
   /** Read-only operator view of one active track with explicit units, source, and data age. */
   public record TrackSnapshot(
+      int systemTrackNumber,
       String icao24,
       String callsign,
       String squawk,

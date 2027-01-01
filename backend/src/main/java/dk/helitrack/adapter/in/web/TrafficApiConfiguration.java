@@ -18,8 +18,8 @@ public class TrafficApiConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  TrackStore trackStore() {
-    return new InMemoryTrackStore();
+  TrackStore trackStore(Clock clock) {
+    return new InMemoryTrackStore(clock);
   }
 
   @Bean

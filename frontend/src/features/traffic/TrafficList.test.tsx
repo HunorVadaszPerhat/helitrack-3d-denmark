@@ -17,6 +17,7 @@ afterEach(() => {
 });
 
 const FRESH_SIM: TrackView = {
+  systemTrackNumber: 1,
   icao24: '458801',
   callsign: 'SIMR44A',
   squawk: '7000',
@@ -39,6 +40,7 @@ const FRESH_SIM: TrackView = {
 };
 
 const STALE_SIM: TrackView = {
+  systemTrackNumber: 2,
   icao24: '458803',
   callsign: 'SIMSHU1',
   squawk: '4311',
@@ -61,6 +63,7 @@ const STALE_SIM: TrackView = {
 };
 
 const FRESH_LIVE_EMERG: TrackView = {
+  systemTrackNumber: 3,
   icao24: '4581A2',
   callsign: 'OYHTR1',
   squawk: '7700',
@@ -185,6 +188,7 @@ describe('Traffic list and detail panel (1.5.4, HT-HMI-01, HT-HMI-02)', () => {
 
     const detail = getByLabelText('Aircraft detail');
     expect(detail.textContent).toContain('SIMR44A');
+    expect(detail.textContent).toContain('Track 1'); // HT-RAP-01 (3.3.1)
 
     // Click the OYHTR1 row.
     const liveRow = Array.from(container.querySelectorAll('tbody tr')).find((row) =>

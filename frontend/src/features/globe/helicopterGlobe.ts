@@ -109,6 +109,7 @@ export const LABEL_VERTICAL_ORIGIN = VerticalOrigin.CENTER;
  * tests and offline demonstration when no live backend poll is active.
  */
 export const ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE: TrackView = {
+  systemTrackNumber: 1,
   icao24: '458803',
   callsign: 'SIMSHU1',
   squawk: '4311',

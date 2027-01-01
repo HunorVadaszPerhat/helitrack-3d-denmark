@@ -11,6 +11,7 @@ import java.time.Instant;
  * UTC ISO-8601 instants.
  */
 public record TrackView(
+    int systemTrackNumber,
     String icao24,
     String callsign,
     String squawk,
@@ -33,6 +34,7 @@ public record TrackView(
 
   public static TrackView from(TrackQueryService.TrackSnapshot s) {
     return new TrackView(
+        s.systemTrackNumber(),
         s.icao24(),
         s.callsign(),
         s.squawk(),

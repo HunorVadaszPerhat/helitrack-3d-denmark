@@ -1,11 +1,15 @@
 package dk.helitrack.application.traffic;
 
+import dk.helitrack.domain.airpicture.SensorPlot;
+import dk.helitrack.domain.airpicture.TrackCorrelator;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackState;
 import dk.helitrack.domain.model.TrackUpdateResult;
+import dk.helitrack.domain.model.UpdateOutcome;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,10 +20,22 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Thread-safe in-memory {@link TrackStore} keyed by {@code (icao24, source)} so live, simulated,
  * and replay tracks never overwrite one another (Design Rule 6, Sub-Task 1.5.1).
+ *
+ * <p>Each source keeps its own entry. The system track number, from {@link TrackCorrelator}, tells
+ * which entries are the same aircraft (Sub-Task 3.3.1, {@code HT-RAP-01}).
  */
 public final class InMemoryTrackStore implements TrackStore {
 
   private final ConcurrentHashMap<TrackKey, TrackedAircraft> tracks = new ConcurrentHashMap<>();
+  private final TrackCorrelator correlator;
+
+  public InMemoryTrackStore() {
+    this(Clock.systemUTC());
+  }
+
+  public InMemoryTrackStore(Clock clock) {
+    this.correlator = new TrackCorrelator(clock);
+  }
 
   @Override
   public TrackUpdateResult upsert(PositionReport report, AircraftClassification classification) {
@@ -33,14 +49,19 @@ public final class InMemoryTrackStore implements TrackStore {
           if (existing == null) {
             TrackState initialized = TrackState.initialize(report);
             outcomeRef.set(
-                new TrackUpdateResult(initialized, dk.helitrack.domain.model.UpdateOutcome.ACCEPTED));
-            return new TrackedAircraft(initialized, classification);
+                new TrackUpdateResult(initialized, UpdateOutcome.ACCEPTED));
+            return new TrackedAircraft(initialized, classification, systemTrackNumber(report));
           }
           TrackUpdateResult result = existing.trackState().apply(report);
           outcomeRef.set(result);
           AircraftClassification effectiveClass =
               classification != null ? classification : existing.classification();
-          return new TrackedAircraft(result.state(), effectiveClass);
+          // A late or duplicate report says nothing new about where the aircraft is.
+          int number =
+              result.outcome() == UpdateOutcome.ACCEPTED
+                  ? systemTrackNumber(report)
+                  : existing.systemTrackNumber();
+          return new TrackedAircraft(result.state(), effectiveClass, number);
         });
 
     return outcomeRef.get();
@@ -76,6 +97,11 @@ public final class InMemoryTrackStore implements TrackStore {
   @Override
   public void clear() {
     tracks.clear();
+  }
+
+  private int systemTrackNumber(PositionReport report) {
+    // Every position report has an ICAO address, and an address always gets a number.
+    return correlator.correlate(SensorPlot.from(report)).systemTrackNumber().orElseThrow();
   }
 
   private record TrackKey(Icao24 icao24, SurveillanceSource source) {}

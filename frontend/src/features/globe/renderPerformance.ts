@@ -142,6 +142,7 @@ export function generateSyntheticDanishTracks(count: number): TrackView[] {
     const lon = 7.9 + ((i * 53) % 720) * 0.01;
     const emergency = i === 0;
     tracks.push({
+      systemTrackNumber: i + 1,
       icao24: `45${(i + 1).toString(16).toUpperCase().padStart(4, '0')}`,
       callsign: `SIM${String(i + 1).padStart(4, '0')}`,
       squawk: emergency ? '7700' : '4311',

@@ -33,7 +33,7 @@ export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
           <h2>{track.callsign ?? track.icao24}</h2>
           <p className="ht-muted">
             ICAO24 <code>{track.icao24}</code> · {track.aircraftClass} (
-            {track.classificationConfidence})
+            {track.classificationConfidence}) · Track {track.systemTrackNumber}
           </p>
         </div>
         <FreshnessBadge track={track} />
