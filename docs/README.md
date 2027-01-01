@@ -11,3 +11,4 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 - [Track Identity Runbook](runbooks/track-identity.md) — Set friend, neutral, unknown or suspect, and read the record of changes.
 - [Interference Runbook](runbooks/interference.md) — Read and test the marks for suspected jamming and spoofing.
 - [Tactical Exchange Runbook](runbooks/tactical-exchange.md) — Share released tracks with TAK clients (`HT-RAP-03`).
+- [Elevation Data Runbook](runbooks/elevation-data.md) — Build and check the 10 m terrain grid (`HT-TWS-02`).

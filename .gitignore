@@ -14,6 +14,9 @@ infra/secrets/*
 # Build outputs
 backend/target/
 
+# Elevation data (large, downloaded; see docs/runbooks/elevation-data.md)
+/data/
+
 # OS and editor metadata
 .DS_Store
 Thumbs.db
