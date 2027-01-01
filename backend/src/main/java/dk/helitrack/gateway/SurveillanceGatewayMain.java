@@ -50,7 +50,16 @@ public final class SurveillanceGatewayMain {
     return decoder.decode(datagram);
   }
 
+  /**
+   * Starts the gateway. Without arguments it only checks that the decoders load; {@code
+   * --self-check} also decodes a malformed packet; {@code --receiver} reads your own 1090 MHz
+   * receiver until the process is stopped (Sub-Task 3.2.6).
+   */
   public static void main(String[] args) {
+    if (args.length > 0 && "--receiver".equals(args[0])) {
+      ReceiverGateway.run(System.getenv());
+      return;
+    }
     AsterixDecoder decoder = loadDefaultDecoder();
     SurveillanceGatewayMain gateway = new SurveillanceGatewayMain(decoder);
     System.out.println(

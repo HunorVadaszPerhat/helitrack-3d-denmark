@@ -30,4 +30,7 @@ message SurveillanceRawEvent {
   optional double true_track_deg = 12;
   ReportQuality quality = 13;
   optional GeometricAltitudeReference geometric_altitude_reference = 14;
+  // ADS-B emitter category in OpenSky numbering (0-20, 8 = rotorcraft), for helicopter
+  // classification. Added in 3.2.6.
+  optional int32 emitter_category = 15;
 }

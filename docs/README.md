@@ -6,3 +6,4 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 
 - [Architecture Decision Records (ADRs)](adr/README.md) — Technology and architectural choices with rejected options (`HT-PLT-03`).
 - [Local Infrastructure Start-Up Runbook](runbooks/local-startup.md) — Clean-clone setup, health verification, and troubleshooting (`HT-PLT-01`).
+- [Own 1090 MHz Receiver Runbook](runbooks/own-receiver.md) — Optional: show aircraft heard by your own antenna (`HT-SUR-03`).

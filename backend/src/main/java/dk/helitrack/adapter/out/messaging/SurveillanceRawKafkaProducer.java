@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.out.messaging;
 
+import dk.helitrack.adapter.out.messaging.proto.v1.SurveillanceRawEvent;
 import dk.helitrack.domain.model.PositionReport;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,9 +52,21 @@ public class SurveillanceRawKafkaProducer implements AutoCloseable {
 
   /** Publishes one validated {@link PositionReport} keyed by its canonical {@code Icao24}. */
   public CompletableFuture<RecordMetadata> publish(PositionReport report) {
+    return publish(report, null);
+  }
+
+  /**
+   * Publishes one validated {@link PositionReport} together with the aircraft's ADS-B emitter
+   * category in OpenSky numbering, or {@code null} if it is not known (Sub-Task 3.2.6).
+   */
+  public CompletableFuture<RecordMetadata> publish(PositionReport report, Integer emitterCategory) {
     Objects.requireNonNull(report, "report must not be null");
     String key = HeliTrackTopics.partitionKey(report.icao24());
-    byte[] payload = SurveillanceEventMapper.toProto(report).toByteArray();
+    SurveillanceRawEvent event = SurveillanceEventMapper.toProto(report);
+    if (emitterCategory != null) {
+      event = event.toBuilder().setEmitterCategory(emitterCategory).build();
+    }
+    byte[] payload = event.toByteArray();
     ProducerRecord<String, byte[]> record =
         new ProducerRecord<>(HeliTrackTopics.SURVEILLANCE_RAW, key, payload);
 

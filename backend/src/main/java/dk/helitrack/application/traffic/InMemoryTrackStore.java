@@ -6,7 +6,9 @@ import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackState;
 import dk.helitrack.domain.model.TrackUpdateResult;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -47,6 +49,23 @@ public final class InMemoryTrackStore implements TrackStore {
   @Override
   public List<TrackedAircraft> findAll() {
     return List.copyOf(tracks.values());
+  }
+
+  @Override
+  public int removeOlderThan(SurveillanceSource source, Instant cutoff) {
+    Objects.requireNonNull(source, "source must not be null");
+    Objects.requireNonNull(cutoff, "cutoff must not be null");
+    int removed = 0;
+    for (Map.Entry<TrackKey, TrackedAircraft> entry : tracks.entrySet()) {
+      boolean expired =
+          entry.getKey().source().equals(source)
+              && entry.getValue().trackState().lastPositionTime().isBefore(cutoff);
+      // The two-argument remove keeps a track that was updated since it was read.
+      if (expired && tracks.remove(entry.getKey(), entry.getValue())) {
+        removed++;
+      }
+    }
+    return removed;
   }
 
   @Override

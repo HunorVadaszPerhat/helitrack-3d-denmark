@@ -2,7 +2,9 @@ package dk.helitrack.application.traffic;
 
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.model.PositionReport;
+import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackUpdateResult;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -16,6 +18,12 @@ public interface TrackStore {
 
   /** Returns a snapshot of all currently tracked aircraft across all sources. */
   List<TrackedAircraft> findAll();
+
+  /**
+   * Removes the tracks of {@code source} whose latest position applied before {@code cutoff}, and
+   * returns how many were removed. Tracks of other sources are not touched (Sub-Task 3.2.6).
+   */
+  int removeOlderThan(SurveillanceSource source, Instant cutoff);
 
   /** Returns the current number of active tracks in the store. */
   int size();

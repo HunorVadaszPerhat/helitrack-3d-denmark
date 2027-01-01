@@ -49,6 +49,8 @@ spring:
     properties:
       hibernate:
         default_schema: "${HELITRACK_SCHEMA:helitrack}"
+  kafka:
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:${KAFKA_PORT:9092}}"
 
 server:
   address: "${BACKEND_BIND_ADDRESS:127.0.0.1}"
@@ -83,6 +85,12 @@ helitrack:
   traffic:
     # Single switch between live and simulated surveillance: "simulator" (default) or "opensky" (Sub-Task 1.4.3).
     source: "${HELITRACK_TRAFFIC_SOURCE:simulator}"
+  receiver:
+    # Show tracks from your own 1090 MHz receiver next to the source above (Sub-Task 3.2.6). Needs
+    # Kafka and the surveillance gateway running in receiver mode; uses no OpenSky credits.
+    enabled: "${HELITRACK_RECEIVER_ENABLED:false}"
+    # Must match the source id that the gateway stamps on its reports.
+    source-id: "${HELITRACK_RECEIVER_SOURCE_ID:own-receiver}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
     scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"
