@@ -37,6 +37,7 @@ const FRESH_SIM: TrackView = {
   timeOfReceipt: '2026-12-30T09:59:56Z',
   dataAgeSeconds: 5,
   freshness: 'FRESH',
+  fused: null,
 };
 
 const STALE_SIM: TrackView = {
@@ -60,6 +61,7 @@ const STALE_SIM: TrackView = {
   timeOfReceipt: '2026-12-30T09:57:56Z',
   dataAgeSeconds: 125,
   freshness: 'STALE',
+  fused: null,
 };
 
 const FRESH_LIVE_EMERG: TrackView = {
@@ -83,6 +85,7 @@ const FRESH_LIVE_EMERG: TrackView = {
   timeOfReceipt: '2026-12-30T09:59:51Z',
   dataAgeSeconds: 10,
   freshness: 'FRESH',
+  fused: null,
 };
 
 function InteractiveTrafficHarness({ tracks }: { tracks: readonly TrackView[] }) {

@@ -1,5 +1,6 @@
 package dk.helitrack.application.traffic;
 
+import dk.helitrack.domain.airpicture.SystemTrack;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.SurveillanceSource;
@@ -18,6 +19,9 @@ public interface TrackStore {
 
   /** Returns a snapshot of all currently tracked aircraft across all sources. */
   List<TrackedAircraft> findAll();
+
+  /** Returns one fused track per aircraft, whatever number of sources sees it (Sub-Task 3.3.2). */
+  List<SystemTrack> systemTracks();
 
   /**
    * Removes the tracks of {@code source} whose latest position applied before {@code cutoff}, and

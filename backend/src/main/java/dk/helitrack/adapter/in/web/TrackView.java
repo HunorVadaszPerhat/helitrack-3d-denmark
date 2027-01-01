@@ -30,7 +30,8 @@ public record TrackView(
     Instant timeOfApplicability,
     Instant timeOfReceipt,
     long dataAgeSeconds,
-    String freshness) {
+    String freshness,
+    FusedPositionView fused) {
 
   public static TrackView from(TrackQueryService.TrackSnapshot s) {
     return new TrackView(
@@ -53,6 +54,7 @@ public record TrackView(
         s.timeOfApplicability(),
         s.timeOfReceipt(),
         s.dataAgeSeconds(),
-        s.freshness().name());
+        s.freshness().name(),
+        s.fused() == null ? null : FusedPositionView.from(s.fused()));
   }
 }

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.Logger;
@@ -22,6 +24,7 @@ import org.slf4j.LoggerFactory;
  * <p>Every run lasts ten minutes of traffic. The radar may start before ADS-B, so that most tracks
  * are born without an address and have to learn it later, which is the harder case.
  */
+@Execution(ExecutionMode.CONCURRENT)
 class TwoSensorCorrelationTest {
 
   private static final Logger log = LoggerFactory.getLogger(TwoSensorCorrelationTest.class);
@@ -45,7 +48,7 @@ class TwoSensorCorrelationTest {
   void twoHundredAircraftOnTwoSensors(long seed, int radarAloneSeconds) {
     MutableClock clock = new MutableClock(START);
     TwoSensorTraffic traffic = new TwoSensorTraffic(AIRCRAFT, seed, START);
-    TrackCorrelator correlator = new TrackCorrelator(clock);
+    TrackCorrelator correlator = new TrackCorrelator(clock, TwoSensorTraffic::profileOf);
 
     Map<Integer, Map<Integer, Integer>> plotsByAircraftByNumber = new TreeMap<>();
     Map<Integer, Integer> numberByAddressedAircraft = new HashMap<>();

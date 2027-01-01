@@ -152,7 +152,7 @@ class TrackCorrelatorTest {
             SurveillanceSource.simulated("adsb"),
             live.time(),
             live.position(),
-            live.horizontalSigmaMetres(),
+            live.statedSigmaMetres(),
             live.pressureAltitude(),
             live.groundSpeed(),
             live.trueTrack(),
@@ -166,7 +166,7 @@ class TrackCorrelatorTest {
     send(adsb(0));
     SensorPlot bare =
         new SensorPlot(
-            RADAR, START.plusSeconds(4), position(4, 0), 150, null, null, null, null);
+            RADAR, START.plusSeconds(4), position(4, 0), 150.0, null, null, null, null);
     assertThat(send(bare).systemTrackNumber()).hasValue(1);
   }
 
@@ -183,7 +183,7 @@ class TrackCorrelatorTest {
                   ADSB,
                   START.plusSeconds(second),
                   Wgs84Position.of(latitude, longitude),
-                  15,
+                  15.0,
                   null,
                   null,
                   null,
@@ -210,6 +210,18 @@ class TrackCorrelatorTest {
     assertThat(last).as("1 is in use, so 65,535 is followed by 2").isEqualTo(2);
   }
 
+  @Test
+  @DisplayName("HT-RAP-02: the same plot sent again does not improve the position quality")
+  void repeatedPlotIsNotNewEvidence() {
+    send(adsb(0));
+    send(adsb(1));
+    FusedEstimate once = correlator.tracks().getFirst().estimate();
+    for (int i = 0; i < 1_000; i++) {
+      send(adsb(1));
+    }
+    assertThat(correlator.tracks().getFirst().estimate()).isEqualTo(once);
+  }
+
   private CorrelationResult send(SensorPlot plot) {
     clock.set(plot.time());
     return correlator.correlate(plot);
@@ -224,11 +236,11 @@ class TrackCorrelatorTest {
   }
 
   private static SensorPlot adsb(int second, Icao24 address, double metresEast) {
-    return plot(ADSB, second, metresEast, 15, 1_500, address);
+    return plot(ADSB, second, metresEast, 15.0, 1_500, address);
   }
 
   private static SensorPlot radar(int second, double metresEast, double altitudeFeet) {
-    return plot(RADAR, second, metresEast, 150, altitudeFeet, null);
+    return plot(RADAR, second, metresEast, 150.0, altitudeFeet, null);
   }
 
   /** An aircraft that flies north from Roskilde at 60 m/s (117 kt), moved sideways if asked. */
@@ -236,7 +248,7 @@ class TrackCorrelatorTest {
       SurveillanceSource sensor,
       int second,
       double metresEast,
-      double sigma,
+      Double sigma,
       double altitudeFeet,
       Icao24 address) {
     return new SensorPlot(

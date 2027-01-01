@@ -34,6 +34,7 @@ class AdsbTrackAssemblerTest {
   private static final String EVEN_GNSS_500_M = "8D458F01A01F410E9C395EB52C1B"; // type code 20
   private static final String IDENT_ROTORCRAFT = "8D458F01274C93520D6C31C9E17A"; // SIMRCV01
   private static final String VELOCITY_120_KT_060 = "8D458F0199106907B004002A01EA";
+  private static final String VELOCITY_UNKNOWN = "8D458F0199100000100400EE3D29";
   private static final String VELOCITY_HOVER = "8D458F0199100100300400A84BCE";
   private static final String AIRSPEED_ONLY = "8D458F019B106907B004006D000D";
   private static final String STATUS_NACP9_SIL3 = "8D458F01F8000000004930E95696";
@@ -119,6 +120,9 @@ class AdsbTrackAssemblerTest {
     assertThat(noAltitude.quality().sil()).isNull();
 
     accept(AIRSPEED_ONLY, 2);
+    assertThat(accept(EVEN, 2).orElseThrow().report().groundSpeed()).isNull();
+
+    accept(VELOCITY_UNKNOWN, 2); // "No information" is not the same as 0 kt (Sub-Task 3.3.2).
     assertThat(accept(EVEN, 2).orElseThrow().report().groundSpeed()).isNull();
 
     accept(VELOCITY_HOVER, 3);

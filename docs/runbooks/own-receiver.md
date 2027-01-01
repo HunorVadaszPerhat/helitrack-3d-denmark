@@ -73,6 +73,8 @@ Open <http://127.0.0.1:5173/globe>. Aircraft from your antenna appear marked `LI
 curl -s 'http://127.0.0.1:8080/api/v1/tracks?source=own-receiver'
 ```
 
+If OpenSky or another source sees the same aircraft, the globe shows one symbol at the combined position and names all sources. `POS ±47 m` in its label means: in 95% of cases the aircraft is within 47 m of the symbol. `(assumed)` means that no source stated its accuracy, so this rests on a typical value.
+
 A first position needs two frames, one even and one odd, within 10 s. An aircraft that leaves radio range turns `STALE` after 60 s and disappears after 5 minutes.
 
 ## 5. Try it without an antenna

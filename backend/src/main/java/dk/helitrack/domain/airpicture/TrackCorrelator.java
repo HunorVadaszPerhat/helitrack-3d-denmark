@@ -1,16 +1,13 @@
 package dk.helitrack.domain.airpicture;
 
 import dk.helitrack.domain.airpicture.CorrelationResult.Outcome;
+import dk.helitrack.domain.airpicture.FusionFilter.Measurement;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.obstacle.Utm32Projection;
 import dk.helitrack.domain.obstacle.Utm32Projection.Utm32Point;
-import dk.helitrack.domain.prediction.KalmanTrackFilter;
-import dk.helitrack.domain.prediction.KalmanTrackState;
-import dk.helitrack.domain.prediction.MeasurementNoise;
-import dk.helitrack.domain.prediction.PositionMeasurement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -44,6 +42,10 @@ import java.util.stream.Collectors;
  *
  * <p>When two explanations are almost equally likely, the plot is held back rather than guessed: a
  * missed update costs one radar turn, a swapped track gives a pilot's identity to someone else.
+ *
+ * <p>The plots of a track are fused by a {@link FusionFilter}. Its prediction is also what the next
+ * plot is compared with, so better fusion means safer matching. Aircraft seen by a radar and by
+ * ADS-B teach a {@link RadarBiasEstimator} how far that radar is off (Sub-Task 3.3.2).
  *
  * <p>Live, simulated and replayed plots never share a track (Design Rule 6). Instances are
  * thread-safe.
@@ -76,19 +78,19 @@ public final class TrackCorrelator {
   /** With nothing but jumps for this long, the aircraft really is where the jumps say. */
   private static final double REANCHOR_AFTER_SECONDS = 15.0;
 
-  /**
-   * A reported velocity older than this no longer describes the aircraft. Three turns of the
-   * slowest radar.
-   */
-  private static final double MAX_VELOCITY_AGE_SECONDS = 36.0;
+  /** Margin in the comparison of two velocities, m/s (1 sigma). */
+  private static final double VELOCITY_MARGIN_MPS = 5.0;
 
-  /** Acceleration a helicopter can reach in a brisk turn, m/s² (1 sigma). */
-  private static final double MANOEUVRE_SIGMA_MPS2 = 3.0;
-
-  private static final double VERTICAL_ACCEL_SIGMA_MPS2 = 0.5;
-  private static final double VELOCITY_SIGMA_MPS = 5.0;
   private static final double ALTITUDE_SIGMA_METRES = 30.0;
-  private static final double UNKNOWN_ALTITUDE_SIGMA_METRES = 1e5;
+
+  /** Usual rate of climb or descent of a helicopter, m/s (about 1,000 ft/min). */
+  private static final double CLIMB_RATE_MPS = 5.0;
+
+  /** A radar is compared with a satellite position at most this far away in time. */
+  private static final double MAX_REFERENCE_AGE_SECONDS = 5.0;
+
+  /** Acceleration that the comparison has to allow for meanwhile, m/s² (1 sigma). */
+  private static final double MANOEUVRE_MPS2 = 3.0;
 
   /** 99.9% chi-squared limits, indexed by the number of compared values (2 = position only). */
   private static final double[] GATE = {0, 0, 13.82, 16.27, 18.47, 20.52};
@@ -99,18 +101,32 @@ public final class TrackCorrelator {
    */
   private static final double DECISION_MARGIN = 9.2;
 
-  /** Tracks farther away than this cannot match, whatever the velocity. Saves the full test. */
+  /**
+   * A track whose last plot is farther away than this cannot match, whatever its velocity. Checked
+   * first, because predicting three models for every pair of plot and track is slow.
+   */
   private static final double COARSE_GATE_METRES = 20_000.0;
 
   private final Clock clock;
   private final List<Track> tracks = new ArrayList<>();
   private final Map<AddressKey, Track> byAddress = new HashMap<>();
   private final Set<Integer> numbersInUse = new HashSet<>();
+  private final Map<SurveillanceSource, RadarBiasEstimator> radarBiases = new HashMap<>();
+  private final Function<SurveillanceSource, SensorProfile> profiles;
   private int lastNumber = 0;
 
-  /** The clock decides when a silent track is dropped; matching uses the times in the plots. */
+  /** Treats every sensor as ADS-B. */
   public TrackCorrelator(Clock clock) {
+    this(clock, sensor -> SensorProfile.adsb());
+  }
+
+  /**
+   * @param clock decides when a silent track is dropped; matching uses the times in the plots
+   * @param profiles describes the errors of each sensor; must always give the same answer
+   */
+  public TrackCorrelator(Clock clock, Function<SurveillanceSource, SensorProfile> profiles) {
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    this.profiles = Objects.requireNonNull(profiles, "profiles must not be null");
   }
 
   /** Correlates a single plot. See {@link #correlate(List)}. */
@@ -133,7 +149,7 @@ public final class TrackCorrelator {
     List<Candidate> withoutAddress = new ArrayList<>();
     for (int i = 0; i < plots.size(); i++) {
       SensorPlot plot = plots.get(i);
-      Candidate candidate = new Candidate(i, plot, project(plot));
+      Candidate candidate = prepare(i, plot);
       Track known = plot.icao24() == null ? null : byAddress.get(AddressKey.of(plot));
       if (known != null) {
         known.accept(candidate, now);
@@ -149,11 +165,19 @@ public final class TrackCorrelator {
     return List.of(results);
   }
 
-  /** Returns all numbered tracks; tentative ones are left out. */
-  public synchronized List<SystemTrack> tracks() {
+  /**
+   * Returns all numbered tracks; tentative ones are left out. Each estimate applies to the time of
+   * the newest plot of its track, so nothing in it is extrapolated.
+   */
+  public List<SystemTrack> tracks() {
+    return tracksAt(null);
+  }
+
+  /** As {@link #tracks()}, but every track is moved to the same moment. */
+  synchronized List<SystemTrack> tracksAt(Instant time) {
     Instant now = clock.instant();
     dropSilentTracks(now);
-    return tracks.stream().filter(Track::isNumbered).map(track -> track.view(now)).toList();
+    return tracks.stream().filter(Track::isNumbered).map(track -> track.view(now, time)).toList();
   }
 
   /**
@@ -327,9 +351,57 @@ public final class TrackCorrelator {
     return lastNumber;
   }
 
-  private static Utm32Point project(SensorPlot plot) {
-    return Utm32Projection.wgs84ToUtm32(
-        plot.position().latitudeDegrees(), plot.position().longitudeDegrees());
+  /** Translates a plot into map coordinates and removes the bias known so far. */
+  private Candidate prepare(int index, SensorPlot plot) {
+    SensorProfile profile = profiles.apply(plot.sensor());
+    Utm32Point measured =
+        Utm32Projection.wgs84ToUtm32(
+            plot.position().latitudeDegrees(), plot.position().longitudeDegrees());
+    Utm32Point point = measured;
+    Covariance2 noise;
+    Covariance2 bias = Covariance2.ZERO;
+    RadarBiasEstimator radar = null;
+    if (profile.kind() == SensorProfile.Kind.RADAR) {
+      radar =
+          radarBiases.computeIfAbsent(plot.sensor(), sensor -> new RadarBiasEstimator(profile));
+      point = radar.correct(measured);
+      noise = radar.noiseAt(point);
+      bias = radar.uncertaintyAt(point);
+    } else {
+      noise =
+          Covariance2.circular(
+              plot.statedSigmaMetres() != null
+                  ? plot.statedSigmaMetres()
+                  : profile.positionSigmaMetres());
+    }
+
+    double eastSpeed = 0;
+    double northSpeed = 0;
+    Covariance2 velocityNoise = null;
+    if (plot.hasVelocity()) {
+      double gridTrack =
+          Math.toRadians(
+              plot.trackDegreesOrZero()
+                  - GridNorth.convergenceDegrees(
+                      plot.position().latitudeDegrees(), plot.position().longitudeDegrees()));
+      eastSpeed = plot.groundSpeed().inMetresPerSecond() * Math.sin(gridTrack);
+      northSpeed = plot.groundSpeed().inMetresPerSecond() * Math.cos(gridTrack);
+      velocityNoise = Covariance2.circular(profile.velocitySigmaMps());
+    }
+    return new Candidate(
+        index,
+        plot,
+        measured,
+        radar,
+        new Measurement(
+            plot.time(),
+            point.eastingMetres(),
+            point.northingMetres(),
+            noise,
+            bias,
+            eastSpeed,
+            northSpeed,
+            velocityNoise));
   }
 
   private static double secondsBetween(Instant from, Instant to) {
@@ -342,7 +414,19 @@ public final class TrackCorrelator {
     }
   }
 
-  private record Candidate(int index, SensorPlot plot, Utm32Point point) {}
+  /**
+   * A plot on its way to a track.
+   *
+   * @param measured position as the sensor gave it, before any correction
+   * @param radar what is known about the bias of the sensor, or null if it is not a radar
+   * @param measurement the corrected plot in the terms of the filter
+   */
+  private record Candidate(
+      int index,
+      SensorPlot plot,
+      Utm32Point measured,
+      RadarBiasEstimator radar,
+      Measurement measurement) {}
 
   private record Pairing(Candidate candidate, Track track, double cost) {}
 
@@ -355,18 +439,18 @@ public final class TrackCorrelator {
     }
   }
 
-  /** One aircraft, with just enough motion state to recognise its next plot. */
+  /** One aircraft. */
   private static final class Track {
 
     private final DataProvenance provenance;
     private final Map<SurveillanceSource, Instant> lastPlotBySensor = new HashMap<>();
     private final Map<SurveillanceSource, Instant> lastSeenBySensor = new HashMap<>();
-    private KalmanTrackFilter filter;
-    private KalmanTrackState estimate;
-    private Instant lastUsedPlot;
+    private FusionFilter filter;
+    private Measurement lastPlot;
     private Instant lastSeenAt;
-    private boolean altitudeKnown;
-    private SensorPlot lastVelocityPlot;
+    private Instant accuracyStatedAt;
+    private SensorPlot lastAltitudePlot;
+    private Candidate lastReference;
     private Icao24 icao24;
     private int number;
     private int plots;
@@ -384,15 +468,22 @@ public final class TrackCorrelator {
       return last != null && Math.abs(secondsBetween(last, plot.time())) < MIN_REVISIT_SECONDS;
     }
 
-    SystemTrack view(Instant now) {
+    SystemTrack view(Instant now, Instant estimateAt) {
       Set<SurveillanceSource> active =
           lastSeenBySensor.entrySet().stream()
-              .filter(
-                  seen ->
-                      Duration.between(seen.getValue(), now).compareTo(Duration.ofMinutes(1)) <= 0)
+              .filter(seen -> isRecent(seen.getValue(), now))
               .map(Map.Entry::getKey)
               .collect(Collectors.toSet());
-      return new SystemTrack(number, Optional.ofNullable(icao24), active, estimate);
+      return new SystemTrack(
+          number,
+          Optional.ofNullable(icao24),
+          active,
+          FusedEstimate.from(filter.stateAt(estimateAt == null ? filter.time() : estimateAt)),
+          accuracyStatedAt == null || !isRecent(accuracyStatedAt, now));
+    }
+
+    private static boolean isRecent(Instant seen, Instant now) {
+      return Duration.between(seen, now).compareTo(Duration.ofMinutes(1)) <= 0;
     }
 
     /**
@@ -400,49 +491,38 @@ public final class TrackCorrelator {
      * divided by the error we expect in it, so metres, m/s and feet can be added up.
      */
     double cost(Candidate candidate) {
-      SensorPlot plot = candidate.plot;
-      if (Math.abs(candidate.point.eastingMetres() - estimate.eastingMetres()) > COARSE_GATE_METRES
-          || Math.abs(candidate.point.northingMetres() - estimate.northingMetres())
-              > COARSE_GATE_METRES) {
+      Measurement plot = candidate.measurement;
+      double dt = secondsBetween(filter.time(), plot.time());
+      if (dt > MAX_PREDICTION_SECONDS || -dt > FusionFilter.MAX_LATENESS.toSeconds()) {
         return Double.POSITIVE_INFINITY;
       }
-      double dt = secondsBetween(estimate.timestamp(), plot.time());
-      if (Math.abs(dt) > MAX_PREDICTION_SECONDS) {
+      if (Math.abs(plot.east() - lastPlot.east()) > COARSE_GATE_METRES
+          || Math.abs(plot.north() - lastPlot.north()) > COARSE_GATE_METRES) {
         return Double.POSITIVE_INFINITY;
       }
+      FusionFilter.State there = filter.stateAt(plot.time());
+      double east = plot.east() - there.east();
+      double north = plot.north() - there.north();
 
-      KalmanTrackState there = dt > 0 ? filter.predictTo(plot.time()) : estimate;
-      double back = Math.min(dt, 0.0); // A late plot is compared with where the track came from.
-      double backSigma = 0.5 * MANOEUVRE_SIGMA_MPS2 * back * back - VELOCITY_SIGMA_MPS * back;
-      double plotVariance = square(plot.horizontalSigmaMetres()) + square(backSigma);
-      double eastVariance = square(there.sigmaEastMetres()) + plotVariance;
-      double northVariance = square(there.sigmaNorthMetres()) + plotVariance;
-      double misfit =
-          square(candidate.point.eastingMetres() - there.eastingMetres() - there.vxMps() * back)
-                  / eastVariance
-              + square(
-                      candidate.point.northingMetres()
-                          - there.northingMetres()
-                          - there.vyMps() * back)
-                  / northVariance;
+      Covariance2 expected = there.position().plus(plot.position());
+      double misfit = expected.misfit(east, north);
       int compared = 2;
-
-      double velocityAge =
-          lastVelocityPlot == null
-              ? Double.POSITIVE_INFINITY
-              : Math.abs(secondsBetween(lastVelocityPlot.time(), plot.time()));
-      if (plot.hasVelocity() && velocityAge <= MAX_VELOCITY_AGE_SECONDS) {
-        double variance =
-            2 * square(VELOCITY_SIGMA_MPS) + square(MANOEUVRE_SIGMA_MPS2 * velocityAge);
+      if (plot.velocity() != null) {
         misfit +=
-            (square(eastSpeed(plot) - eastSpeed(lastVelocityPlot))
-                    + square(northSpeed(plot) - northSpeed(lastVelocityPlot)))
-                / variance;
+            there
+                .velocity()
+                .plus(plot.velocity())
+                .plus(Covariance2.circular(VELOCITY_MARGIN_MPS))
+                .misfit(
+                    plot.eastSpeed() - there.eastSpeed(), plot.northSpeed() - there.northSpeed());
         compared += 2;
       }
-      if (plot.pressureAltitude() != null && altitudeKnown) {
-        double variance = square(there.sigmaAltMetres()) + square(ALTITUDE_SIGMA_METRES);
-        misfit += square(altitudeMetres(plot) - there.altitudeMslMetres()) / variance;
+      if (candidate.plot.pressureAltitude() != null && lastAltitudePlot != null) {
+        double climb =
+            CLIMB_RATE_MPS * secondsBetween(lastAltitudePlot.time(), candidate.plot.time());
+        misfit +=
+            square(altitudeMetres(candidate.plot) - altitudeMetres(lastAltitudePlot))
+                / (square(ALTITUDE_SIGMA_METRES) + square(climb));
         compared += 1;
       }
       if (misfit > GATE[compared]) {
@@ -450,7 +530,7 @@ public final class TrackCorrelator {
       }
       // A vague track fits many plots a little, so its width counts against it. A value that could
       // not be compared counts as an average fit, so that knowing less is never an advantage.
-      return misfit + (5 - compared) + Math.log(eastVariance * northVariance);
+      return misfit + (5 - compared) + Math.log(expected.determinant());
     }
 
     void accept(Candidate candidate, Instant now) {
@@ -458,79 +538,72 @@ public final class TrackCorrelator {
       plots++;
       lastSeenAt = now;
       lastSeenBySensor.put(plot.sensor(), now);
-      lastPlotBySensor.merge(plot.sensor(), plot.time(), (a, b) -> a.isAfter(b) ? a : b);
+      Instant previous = lastPlotBySensor.get(plot.sensor());
+      if (plot.time().equals(previous)) {
+        return; // The same plot again. Counting it twice would fake a better quality.
+      }
+      if (previous == null || plot.time().isAfter(previous)) {
+        lastPlotBySensor.put(plot.sensor(), plot.time());
+      }
 
-      double gap = filter == null ? 0.0 : secondsBetween(lastUsedPlot, plot.time());
-      if (filter != null && gap <= MAX_PREDICTION_SECONDS && isJump(candidate)) {
+      double gap = filter == null ? 0.0 : secondsBetween(filter.time(), plot.time());
+      boolean restart = filter == null || gap > MAX_PREDICTION_SECONDS;
+      if (!restart && isJump(candidate)) {
         if (gap <= REANCHOR_AFTER_SECONDS) {
           return; // Same aircraft, but its position is not believed (yet).
         }
-        filter = null;
+        restart = true;
       }
-      if (filter == null || gap > MAX_PREDICTION_SECONDS) {
-        filter =
-            new KalmanTrackFilter(
-                MANOEUVRE_SIGMA_MPS2, VERTICAL_ACCEL_SIGMA_MPS2, Double.MAX_VALUE);
-        altitudeKnown = false;
-        lastVelocityPlot = null;
+      if (restart) {
+        filter = new FusionFilter(candidate.measurement);
+      } else if (!filter.update(candidate.measurement)) {
+        return; // Too late: the plot proves presence but adds no position.
       }
-      update(plot);
+
+      lastPlot = candidate.measurement;
+      if (plot.statedSigmaMetres() != null || candidate.radar != null) {
+        accuracyStatedAt = now;
+      }
+      if (plot.pressureAltitude() != null) {
+        lastAltitudePlot = plot;
+      }
+      if (candidate.radar == null) {
+        lastReference = plot.hasVelocity() ? candidate : null;
+      } else if (lastReference != null) {
+        compareWithReference(candidate);
+      }
+    }
+
+    private void compareWithReference(Candidate radarPlot) {
+      Measurement reference = lastReference.measurement;
+      double dt = secondsBetween(reference.time(), radarPlot.plot.time());
+      if (Math.abs(dt) > MAX_REFERENCE_AGE_SECONDS) {
+        return;
+      }
+      // The satellite position, moved to the time of the radar plot by its own velocity. Using the
+      // fused position instead would compare the radar partly with itself and hide its bias.
+      radarPlot.radar.compare(
+          radarPlot.measured,
+          new Utm32Point(
+              reference.east() + reference.eastSpeed() * dt,
+              reference.north() + reference.northSpeed() * dt),
+          Math.sqrt(
+              square(reference.position().largestSigma())
+                  + square(reference.velocity().largestSigma() * dt)
+                  + square(0.5 * MANOEUVRE_MPS2 * dt * dt)));
     }
 
     private boolean isJump(Candidate candidate) {
-      KalmanTrackState there = filter.predictTo(candidate.plot.time());
-      double distance =
-          Math.hypot(
-              candidate.point.eastingMetres() - there.eastingMetres(),
-              candidate.point.northingMetres() - there.northingMetres());
-      double sigma =
-          Math.sqrt(
-              square(Math.max(there.sigmaEastMetres(), there.sigmaNorthMetres()))
-                  + square(candidate.plot.horizontalSigmaMetres()));
-      return distance > JUMP_METRES && square(distance / sigma) > GATE[2];
-    }
-
-    private void update(SensorPlot plot) {
-      boolean hasAltitude = plot.pressureAltitude() != null;
-      double altitude =
-          hasAltitude ? altitudeMetres(plot) : estimate == null ? 0.0 : estimate.altitudeMslMetres();
-      boolean used =
-          filter
-              .update(
-                  new PositionMeasurement(
-                      plot.position().latitudeDegrees(),
-                      plot.position().longitudeDegrees(),
-                      altitude,
-                      plot.hasVelocity() ? plot.groundSpeed().inMetresPerSecond() : null,
-                      plot.hasVelocity() ? plot.trueTrack().inDegrees() : null,
-                      new MeasurementNoise(
-                          plot.horizontalSigmaMetres(),
-                          hasAltitude
-                              ? MeasurementNoise.DEFAULT_VERTICAL_SIGMA_METRES
-                              : UNKNOWN_ALTITUDE_SIGMA_METRES),
-                      plot.time()))
-              .accepted();
-      if (!used) {
-        return; // Older than the estimate: the plot proves presence but adds no position.
-      }
-      estimate = filter.currentState();
-      lastUsedPlot = plot.time();
-      altitudeKnown |= hasAltitude;
-      if (plot.hasVelocity()) {
-        lastVelocityPlot = plot;
-      }
+      Measurement plot = candidate.measurement;
+      FusionFilter.State there = filter.stateAt(plot.time());
+      double east = plot.east() - there.east();
+      double north = plot.north() - there.north();
+      return Math.hypot(east, north) > JUMP_METRES
+          && there.position().plus(plot.position()).misfit(east, north) > GATE[2];
     }
 
     private static double altitudeMetres(SensorPlot plot) {
       return plot.pressureAltitude().toUnit(AltitudeUnit.METRES).value();
-    }
-
-    private static double eastSpeed(SensorPlot plot) {
-      return plot.groundSpeed().inMetresPerSecond() * Math.sin(plot.trueTrack().inRadians());
-    }
-
-    private static double northSpeed(SensorPlot plot) {
-      return plot.groundSpeed().inMetresPerSecond() * Math.cos(plot.trueTrack().inRadians());
     }
 
     private static double square(double value) {

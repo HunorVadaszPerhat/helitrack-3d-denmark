@@ -190,6 +190,7 @@ components:
         - timeOfReceipt
         - dataAgeSeconds
         - freshness
+        - fused
       properties:
         systemTrackNumber:
           type: integer
@@ -256,6 +257,49 @@ components:
           minimum: 0
         freshness:
           $ref: '#/components/schemas/TrackFreshness'
+        fused:
+          nullable: true
+          description: >-
+            Position combined from all sensors of this aircraft. Entries with the same
+            systemTrackNumber have the same value. Null if the aircraft is no longer tracked.
+          allOf:
+            - $ref: '#/components/schemas/FusedPositionView'
+    FusedPositionView:
+      type: object
+      additionalProperties: false
+      required:
+        - latitude
+        - longitude
+        - uncertainty95Metres
+        - accuracyAssumed
+        - sensors
+        - timeOfApplicability
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        uncertainty95Metres:
+          type: number
+          format: double
+          description: >-
+            Position quality (HT-RAP-02). At timeOfApplicability the aircraft was within this
+            distance of the position in about 95% of cases.
+        accuracyAssumed:
+          type: boolean
+          description: >-
+            True if no sensor stated its accuracy, so that uncertainty95Metres rests on an
+            assumption.
+        sensors:
+          type: array
+          description: Sensors that saw the aircraft within the last minute (HT-SUR-03).
+          items:
+            type: string
+        timeOfApplicability:
+          type: string
+          format: date-time
     FeedHealthSnapshot:
       type: object
       additionalProperties: false

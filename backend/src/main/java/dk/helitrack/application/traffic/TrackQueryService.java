@@ -1,5 +1,6 @@
 package dk.helitrack.application.traffic;
 
+import dk.helitrack.domain.airpicture.SystemTrack;
 import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.model.AltitudeUnit;
@@ -11,7 +12,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Application use case for querying active helicopter/aircraft tracks with bounding-box, source,
@@ -35,10 +39,13 @@ public final class TrackQueryService {
     Objects.requireNonNull(query, "query must not be null");
     Instant evaluatedAt = clock.instant();
 
+    Map<Integer, SystemTrack> systemTracks =
+        trackStore.systemTracks().stream()
+            .collect(Collectors.toMap(SystemTrack::number, Function.identity()));
     List<TrackSnapshot> matched =
         trackStore.findAll().stream()
             .filter(entry -> matches(entry, query, evaluatedAt))
-            .map(entry -> toSnapshot(entry, evaluatedAt))
+            .map(entry -> toSnapshot(entry, systemTracks.get(entry.systemTrackNumber()), evaluatedAt))
             .sorted(STABLE_ORDER)
             .toList();
 
@@ -64,7 +71,8 @@ public final class TrackQueryService {
     return true;
   }
 
-  private static TrackSnapshot toSnapshot(TrackedAircraft entry, Instant evaluatedAt) {
+  private static TrackSnapshot toSnapshot(
+      TrackedAircraft entry, SystemTrack fused, Instant evaluatedAt) {
     TrackState state = entry.trackState();
     PositionReport latest = state.latestReport();
     long ageSeconds = Math.max(0L, state.dataAgeAt(evaluatedAt).toSeconds());
@@ -114,7 +122,8 @@ public final class TrackQueryService {
         latest.timeOfApplicability(),
         latest.timeOfReceipt(),
         ageSeconds,
-        freshness);
+        freshness,
+        fused);
   }
 
   /** Query response snapshot paired with its UTC evaluation timestamp. */
@@ -125,7 +134,11 @@ public final class TrackQueryService {
     }
   }
 
-  /** Read-only operator view of one active track with explicit units, source, and data age. */
+  /**
+   * Read-only operator view of one active track with explicit units, source, and data age.
+   *
+   * @param fused the aircraft as all its sensors together see it; null if it is no longer tracked
+   */
   public record TrackSnapshot(
       int systemTrackNumber,
       String icao24,
@@ -146,5 +159,6 @@ public final class TrackQueryService {
       Instant timeOfApplicability,
       Instant timeOfReceipt,
       long dataAgeSeconds,
-      TrackFreshness freshness) {}
+      TrackFreshness freshness,
+      SystemTrack fused) {}
 }

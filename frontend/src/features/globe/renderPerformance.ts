@@ -162,6 +162,7 @@ export function generateSyntheticDanishTracks(count: number): TrackView[] {
       timeOfReceipt: '2026-12-30T10:00:01Z',
       dataAgeSeconds: i % 15 === 0 ? 90 : 4,
       freshness: i % 15 === 0 ? 'STALE' : 'FRESH',
+      fused: null,
     });
   }
   return tracks;

@@ -24,6 +24,22 @@ export function formatAltitudeFeet(feet: number | null | undefined): string {
   return `${INTEGER_FORMAT.format(normalized)} ft`;
 }
 
+/**
+ * Formats the position quality of a fused track, the radius that holds the aircraft in 95% of cases
+ * (Sub-Task 3.3.2, HT-RAP-02). Rounds up: a quality figure must not look better than it is.
+ */
+export function formatPositionQuality(
+  fused: { uncertainty95Metres: number; accuracyAssumed: boolean } | null | undefined
+): string {
+  if (!fused || !Number.isFinite(fused.uncertainty95Metres)) {
+    return 'unknown';
+  }
+  const metres = fused.uncertainty95Metres;
+  const radius =
+    metres < 1000 ? `±${Math.ceil(metres)} m` : `±${(Math.ceil(metres / 100) / 10).toFixed(1)} km`;
+  return fused.accuracyAssumed ? `${radius} (assumed)` : radius;
+}
+
 export type AltitudeReferenceDatum =
   | 'STANDARD_PRESSURE_1013_25_HPA'
   | 'MEAN_SEA_LEVEL'

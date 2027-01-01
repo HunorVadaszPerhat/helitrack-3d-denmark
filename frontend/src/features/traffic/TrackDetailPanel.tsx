@@ -2,6 +2,7 @@ import type { TrackView } from '../../api/generated/model';
 import {
   formatAltitudeFeet,
   formatDegreesTrue,
+  formatPositionQuality,
   formatSpeedKnots,
   formatUtcIso,
   formatWgs84Position,
@@ -14,7 +15,7 @@ interface TrackDetailPanelProps {
 
 /**
  * Aircraft detail panel displaying the full telemetry data block, source, provenance, data age,
- * and UTC timestamps formatted through {@code aviationFormat.ts} (Sub-Tasks 1.5.4 & 1.5.5).
+ * and UTC timestamps formatted through {@code aviationFormat.ts} (Sub-Tasks 1.5.4, 1.5.5 & 3.3.2).
  */
 export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
   if (!track) {
@@ -65,6 +66,15 @@ export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
           <dt>Position (WGS-84)</dt>
           <dd>
             <code>{formatWgs84Position(track.latitude, track.longitude)}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Fused Position Quality (95%)</dt>
+          <dd>
+            {formatPositionQuality(track.fused)}
+            {track.fused && track.fused.sensors.length > 0 && (
+              <span className="ht-sub-meta"> · {track.fused.sensors.join(' + ')}</span>
+            )}
           </dd>
         </div>
         <div>

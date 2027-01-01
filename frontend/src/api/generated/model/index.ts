@@ -13,6 +13,7 @@ export * from './classificationConfidence';
 export * from './dataProvenance';
 export * from './feedHealthSnapshot';
 export * from './feedHealthState';
+export * from './fusedPositionView';
 export * from './listTracksParams';
 export * from './problemDetail';
 export * from './trackFreshness';

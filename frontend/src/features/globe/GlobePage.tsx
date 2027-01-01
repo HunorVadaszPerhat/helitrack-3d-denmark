@@ -14,6 +14,7 @@ import {
   formatDataAge,
   formatWgs84Position,
 } from '../../shared/aviationFormat';
+import { onePerAircraft } from '../traffic/fusedTracks';
 import { trackKey } from '../traffic/trackSorting';
 import { CameraPresetBar } from './CameraPresetBar';
 import {
@@ -131,7 +132,7 @@ export default function GlobePage() {
                   timestampMs: lastUpdateMs ?? tickMs,
                 });
               }
-              return res.data.tracks;
+              return onePerAircraft(res.data.tracks);
             });
             setLastUpdateMs(tickMs);
             setFeedState('HEALTHY');

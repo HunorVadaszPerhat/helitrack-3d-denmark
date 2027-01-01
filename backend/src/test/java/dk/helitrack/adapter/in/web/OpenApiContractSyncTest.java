@@ -126,6 +126,8 @@ class OpenApiContractSyncTest {
     assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("TracksResponse"));
     assertThat(root.path("tracks")).hasSize(1);
     assertThat(fieldNames(root.path("tracks").get(0))).isEqualTo(schemaPropertyNames("TrackView"));
+    assertThat(fieldNames(root.path("tracks").get(0).path("fused")))
+        .isEqualTo(schemaPropertyNames("FusedPositionView"));
   }
 
   @Test

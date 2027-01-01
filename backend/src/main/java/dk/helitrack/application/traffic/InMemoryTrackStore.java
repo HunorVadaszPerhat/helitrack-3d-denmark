@@ -1,6 +1,7 @@
 package dk.helitrack.application.traffic;
 
 import dk.helitrack.domain.airpicture.SensorPlot;
+import dk.helitrack.domain.airpicture.SystemTrack;
 import dk.helitrack.domain.airpicture.TrackCorrelator;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.model.Icao24;
@@ -22,7 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * and replay tracks never overwrite one another (Design Rule 6, Sub-Task 1.5.1).
  *
  * <p>Each source keeps its own entry. The system track number, from {@link TrackCorrelator}, tells
- * which entries are the same aircraft (Sub-Task 3.3.1, {@code HT-RAP-01}).
+ * which entries are the same aircraft (Sub-Task 3.3.1, {@code HT-RAP-01}); {@link #systemTracks}
+ * holds their common, fused position (Sub-Task 3.3.2).
  */
 public final class InMemoryTrackStore implements TrackStore {
 
@@ -70,6 +72,11 @@ public final class InMemoryTrackStore implements TrackStore {
   @Override
   public List<TrackedAircraft> findAll() {
     return List.copyOf(tracks.values());
+  }
+
+  @Override
+  public List<SystemTrack> systemTracks() {
+    return correlator.tracks();
   }
 
   @Override

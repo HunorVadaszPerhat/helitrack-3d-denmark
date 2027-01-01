@@ -197,6 +197,9 @@ public final class AdsbTrackAssembler {
       if (message.isAirspeedHeading()) {
         return; // Airspeed and heading are not ground speed and track: wind separates them.
       }
+      if (Double.isNaN(message.speedKnots())) {
+        return; // The aircraft does not know its velocity. The last one stays until it is too old.
+      }
       groundSpeed = GroundSpeed.of(message.speedKnots(), SpeedUnit.KNOTS);
       // A helicopter in a hover has no direction of motion, so it has no track either.
       trueTrack =

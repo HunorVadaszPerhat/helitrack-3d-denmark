@@ -35,6 +35,17 @@ final class TwoSensorTraffic {
   private static final double RADAR_RANGE_BIAS_METRES = 40.0;
   private static final double RADAR_AZIMUTH_BIAS = Math.toRadians(0.05);
 
+  /** What the operator knows about the two sensors: their noise, but not the bias of the radar. */
+  static SensorProfile profileOf(SurveillanceSource sensor) {
+    Utm32Projection.Wgs84Point site = Utm32Projection.utm32ToWgs84(RADAR_EAST, RADAR_NORTH);
+    return sensor.equals(RADAR)
+        ? SensorProfile.radar(
+            Wgs84Position.of(site.latitudeDegrees(), site.longitudeDegrees()),
+            RADAR_RANGE_SIGMA_METRES,
+            Math.toDegrees(RADAR_AZIMUTH_SIGMA))
+        : SensorProfile.adsb();
+  }
+
   /** A plot together with the index of the aircraft that really caused it. */
   record TruePlot(int aircraft, SensorPlot plot) {}
 
@@ -167,10 +178,6 @@ final class TwoSensorTraffic {
           range + RADAR_RANGE_BIAS_METRES + random.nextGaussian() * RADAR_RANGE_SIGMA_METRES;
       double measuredAzimuth =
           azimuth + RADAR_AZIMUTH_BIAS + random.nextGaussian() * RADAR_AZIMUTH_SIGMA;
-      double sigma =
-          Math.hypot(
-              Math.max(RADAR_RANGE_SIGMA_METRES, range * RADAR_AZIMUTH_SIGMA),
-              Math.max(RADAR_RANGE_BIAS_METRES, range * RADAR_AZIMUTH_BIAS));
       plots.add(
           plot(
               i,
@@ -178,7 +185,7 @@ final class TwoSensorTraffic {
               time,
               RADAR_EAST + measuredRange * Math.sin(measuredAzimuth),
               RADAR_NORTH + measuredRange * Math.cos(measuredAzimuth),
-              sigma,
+              null,
               100,
               3.0,
               null));
@@ -192,7 +199,7 @@ final class TwoSensorTraffic {
       double time,
       double east,
       double north,
-      double sigma,
+      Double statedSigma,
       int altitudeStepFeet,
       double speedSigma,
       Icao24 address) {
@@ -206,12 +213,17 @@ final class TwoSensorTraffic {
             sensor,
             start.plusNanos(Math.round(time * 1e9)),
             Wgs84Position.of(point.latitudeDegrees(), point.longitudeDegrees()),
-            sigma,
+            statedSigma,
             PressureAltitude.of(
                 Math.round(a.altitudeFeet / altitudeStepFeet) * (double) altitudeStepFeet,
                 AltitudeUnit.FEET),
             GroundSpeed.of(Math.hypot(vEast, vNorth), SpeedUnit.METRES_PER_SECOND),
-            TrueTrack.ofDegrees((Math.toDegrees(Math.atan2(vEast, vNorth)) + 360.0) % 360.0),
+            TrueTrack.ofDegrees(
+                (Math.toDegrees(Math.atan2(vEast, vNorth))
+                        + GridNorth.convergenceDegrees(
+                            point.latitudeDegrees(), point.longitudeDegrees())
+                        + 360.0)
+                    % 360.0),
             address));
   }
 }

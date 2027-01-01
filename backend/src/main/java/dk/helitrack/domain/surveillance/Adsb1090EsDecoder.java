@@ -261,8 +261,9 @@ public final class Adsb1090EsDecoder {
       boolean nsSouth = ((frame[7] >>> 7) & 0x01) == 1;
       int nsRaw = ((frame[7] & 0x7F) << 3) | ((frame[8] >>> 5) & 0x07);
 
-      double vEw = ewRaw == 0 ? 0.0 : (ewRaw - 1) * scale * (ewWest ? -1.0 : 1.0);
-      double vNs = nsRaw == 0 ? 0.0 : (nsRaw - 1) * scale * (nsSouth ? -1.0 : 1.0);
+      // Raw 0 means "no information"; 1 means 0 kt. Mixing them up turns a flight into a hover.
+      double vEw = ewRaw == 0 ? Double.NaN : (ewRaw - 1) * scale * (ewWest ? -1.0 : 1.0);
+      double vNs = nsRaw == 0 ? Double.NaN : (nsRaw - 1) * scale * (nsSouth ? -1.0 : 1.0);
       double speedKt = Math.hypot(vEw, vNs);
       double trackDeg = (Math.toDegrees(Math.atan2(vEw, vNs)) + 360.0) % 360.0;
 

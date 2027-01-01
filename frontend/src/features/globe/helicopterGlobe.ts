@@ -15,6 +15,7 @@ import {
   formatAltitudeFeet,
   formatDataAge,
   formatDegreesTrue,
+  formatPositionQuality,
   formatSpeedKnots,
 } from '../../shared/aviationFormat';
 import { isTrackStale } from '../traffic/trackSorting';
@@ -86,7 +87,7 @@ export function computeTrackOrientation(
 
 /**
  * Formats the multi-line operator data block shown beside each helicopter on the 3D globe
- * (Sub-Task 1.6.3, HT-HMI-01, HT-HMI-02).
+ * (Sub-Tasks 1.6.3 & 3.3.2, HT-HMI-01, HT-HMI-02, HT-RAP-02).
  */
 export function formatTrackDataBlock(track: TrackView): string {
   const ident = track.callsign ?? track.icao24;
@@ -98,7 +99,13 @@ export function formatTrackDataBlock(track: TrackView): string {
   const trk = formatDegreesTrue(track.trueTrackDegrees);
   const age = formatDataAge(track.dataAgeSeconds);
 
-  return `${ident} [${provTag}]${staleSuffix}\n${alt} · ${spd} · ${trk}\n${track.sourceId} · ${age}`;
+  const sensors = track.fused?.sensors.length ? track.fused.sensors.join(' + ') : track.sourceId;
+  const quality = formatPositionQuality(track.fused);
+
+  return (
+    `${ident} [${provTag}]${staleSuffix}\n${alt} · ${spd} · ${trk}\n` +
+    `${sensors} · ${age}\nPOS ${quality}`
+  );
 }
 
 export const LABEL_HORIZONTAL_ORIGIN = HorizontalOrigin.LEFT;
@@ -129,4 +136,5 @@ export const ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE: TrackView = {
   timeOfReceipt: '2026-12-30T10:00:01Z',
   dataAgeSeconds: 2,
   freshness: 'FRESH',
+  fused: null,
 };
