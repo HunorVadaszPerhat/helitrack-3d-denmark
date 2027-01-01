@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.DoubleBinaryOperator;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.mockito.Mockito;
 
@@ -65,6 +66,9 @@ public final class TerrainWarningPicture {
   public double windFromDegrees = 270;
 
   public boolean weatherInvented = true;
+
+  /** Replaces the weather above, if it is not null. */
+  public Function<Instant, Map<String, WeatherObservation>> recordedWeather;
 
   public TerrainWarningPicture(Instant start, TerrainGrid terrain, WindTurbine... turbines) {
     this(start, terrain, List.of(), turbines);
@@ -111,6 +115,9 @@ public final class TerrainWarningPicture {
   }
 
   private Map<String, WeatherObservation> weather() {
+    if (recordedWeather != null) {
+      return recordedWeather.apply(now);
+    }
     if (qnh == null) {
       return Map.of();
     }
@@ -150,6 +157,10 @@ public final class TerrainWarningPicture {
         keys.add(new TerrainBlock.Key(middle.east() + east, middle.north() + north));
       }
     }
+    return terrain(keys, height);
+  }
+
+  public static TerrainGrid terrain(List<TerrainBlock.Key> keys, DoubleBinaryOperator height) {
     return new TerrainGrid(
         IntStream.range(0, keys.size())
             .parallel()

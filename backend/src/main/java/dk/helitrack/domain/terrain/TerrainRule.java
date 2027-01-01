@@ -34,7 +34,7 @@ public final class TerrainRule {
     /** Slower, or near an aerodrome. */
     LANDING(new Limits(20, 10), 10, FAST_SINK_MPS),
     /** Hover and slow flight, often close to obstacles on purpose. Only the sink rate counts. */
-    HOVER(new Limits(0, 0), 0, FAST_SINK_MPS);
+    HOVER(new Limits(0, 0), 0, FAST_SINK_IN_HOVER_MPS);
 
     private final Limits ahead;
     private final double clearanceMetres;
@@ -130,14 +130,21 @@ public final class TerrainRule {
   /** About 1,000 ft/min. Normal approaches stay below 800. */
   static final double FAST_SINK_MPS = 5;
 
+  /**
+   * About 1,500 ft/min. In a touchdown, the reported rate lags behind, and real flights often gave
+   * a warning when they stood already (Sub-Task 3.4.5).
+   */
+  static final double FAST_SINK_IN_HOVER_MPS = 7.5;
+
   static final Limits SINK_LIMITS = new Limits(20, 10);
 
   /**
    * A descent is expected to go on for this long and then to level off. Without that, every normal
    * descent over hilly land would raise an alert. It has to be longer than any warning limit, or a
-   * steep descent would give a warning without a caution ({@code HT-TWS-01}).
+   * steep descent would give a warning without a caution ({@code HT-TWS-01}). 30 s gave more alerts
+   * in real descents, and no more time in dangerous ones (Sub-Task 3.4.5).
    */
-  static final int SINK_SECONDS = 30;
+  static final int SINK_SECONDS = 25;
 
   /** Sea level stands in for the real height of the water, which changes with tide and waves. */
   private static final TerrainGrid.Ground SEA =

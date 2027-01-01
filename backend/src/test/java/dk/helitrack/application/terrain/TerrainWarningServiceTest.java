@@ -12,6 +12,7 @@ import dk.helitrack.domain.alert.AlertSeverity;
 import dk.helitrack.domain.alert.AlertState;
 import dk.helitrack.domain.alert.OperationalAlert;
 import dk.helitrack.domain.model.AltitudeUnit;
+import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.GeometricAltitude;
 import dk.helitrack.domain.model.GroundSpeed;
 import dk.helitrack.domain.model.Icao24;
@@ -127,6 +128,34 @@ class TerrainWarningServiceTest {
     assertThat(flight.flying(100, -530).untilAlerts(2))
         .extracting(OperationalAlert::severity)
         .containsExactly(AlertSeverity.CAUTION, AlertSeverity.CRITICAL);
+  }
+
+  @Test
+  @DisplayName("3.4.5: counts alerts and the time of watched flight, and no time without data")
+  void countsForTheNuisanceRate() {
+    TerrainWarningPicture picture = new TerrainWarningPicture(START, ridge);
+    Flight flight = new Flight(picture, 90).at(-7_000, 250).flying(100, -200);
+    int rounds = 0;
+    while (picture.alerts.listAll().size() < 2) {
+      flight.fly(1);
+      rounds++;
+    }
+    double hours = picture.service.hoursWatched(DataProvenance.SIMULATED);
+    assertThat(hours * 3_600).isBetween(rounds - 3.0, (double) rounds);
+    for (Level level : Level.values()) {
+      assertThat(picture.service.alertsRaised(DataProvenance.SIMULATED, Kind.TERRAIN, level))
+          .isEqualTo(1);
+    }
+    assertThat(picture.service.alertsRaised(DataProvenance.LIVE, Kind.TERRAIN, Level.CAUTION))
+        .isZero();
+    assertThat(picture.service.hoursWatched(DataProvenance.LIVE)).isZero();
+
+    // Nobody is watched any more: the reports are too old.
+    picture.advance(60);
+    picture.evaluate();
+    picture.advance(1);
+    picture.evaluate();
+    assertThat(picture.service.hoursWatched(DataProvenance.SIMULATED)).isEqualTo(hours);
   }
 
   @Test

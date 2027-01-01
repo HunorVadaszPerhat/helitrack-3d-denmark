@@ -27,9 +27,9 @@ The limits depend on the phase of flight:
 |---|---|---|---|---|
 | Cruise | 80 kt or more, and more than 5 km from an aerodrome | 40 s / 20 s | 30 m | 300 ft/min |
 | Landing | Everything between | 20 s / 10 s | 10 m | 1,000 ft/min |
-| Hover | Below 40 kt | none | none | 1,000 ft/min |
+| Hover | Below 40 kt | none | none | 1,500 ft/min |
 
-Sink rate has the limits 20 s and 10 s in every phase. The clearance is never more than half the present height above ground, so that low flying as such is silent. A descent is expected to level off after 30 s.
+Sink rate has the limits 20 s and 10 s in every phase. The clearance is never more than half the present height above ground, so that low flying as such is silent. A descent is expected to level off after 25 s.
 
 `TerrainWarningService` applies the rule to every airborne aircraft once a second:
 
@@ -41,7 +41,7 @@ Sink rate has the limits 20 s and 10 s in every phase. The clearance is never mo
 
 The interface shows a bar on every page. It says that the warnings are advisory and not for navigation (`HT-TWS-03`), whether they work, and how many aircraft are watched.
 
-All limits are our own choice. They were tried on simulated flights only.
+All limits are our own choice. Sub-task 3.4.5 measured them with real flights and changed two of them, see [ADR-0019](0019-nuisance-tuning.md). The tables here show the present ones.
 
 ## Rejected Options
 - **Limits from a certified cockpit system:** made for a pilot who reacts at once. Here they would come too late. We could also not read any such document, so we claim no likeness.
@@ -52,15 +52,15 @@ All limits are our own choice. They were tried on simulated flights only.
 - **Run without terrain when the files are missing or damaged:** whoever set the directory would believe they were protected. The backend does not start instead.
 
 ## Consequences
-- A slow descent into level ground looks like a landing and stays silent below 80 kt or near an aerodrome, unless it is faster than 1,000 ft/min.
+- A slow descent into level ground looks like a landing and stays silent below 80 kt or near an aerodrome, unless it is faster than 1,000 ft/min, or 1,500 ft/min below 40 kt.
 - Only offshore wind turbines are known as obstacles. The terrain has no buildings, trees, masts or onshore turbines.
 - We know the ground speed, not the airspeed. Over the open North Sea other rules apply, see [ADR-0018](0018-offshore-warnings.md).
 - Until Sub-task 3.4.4, the height of real aircraft was corrected with invented pressure if no real weather source was set. Such aircraft now need a satellite height.
-- The vertical rate now travels with every report, but is not stored in the database. Sub-task 3.4.5 may need it to replay flights.
+- The vertical rate now travels with every report, but is not stored in the database, so stored flights cannot be replayed through the warnings.
 - The regional pressure used to be read only once, at the start. After an hour no height could be corrected any more. It is now refreshed every 10 minutes.
 - OpenSky is asked every 30 s and states no integrity. Its aircraft are not watched for part of the time, and an operator has to close their warnings.
 - There is no sound yet.
-- How often false alerts come is not known. Sub-task 3.4.5 measures it.
+- How often false alerts come: see the [nuisance rate](../verification/terrain-nuisance-rate.md).
 
 ## Traceability
 - Feature 3.4, Sub-task 3.4.3

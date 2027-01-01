@@ -46,6 +46,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.DoubleAdder;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -73,6 +76,9 @@ public final class TerrainWarningService {
 
   static final Duration CONFIRM_WITHIN = Duration.ofSeconds(3);
   static final Duration OVER_AFTER = Duration.ofSeconds(10);
+
+  /** Time between two rounds beyond this was not watched. */
+  static final Duration LONGEST_ROUND = Duration.ofSeconds(5);
 
   /** Room for what the path ahead adds to speed times time. */
   private static final double EXTRA_SEARCH_METRES = 5_000;
@@ -147,6 +153,8 @@ public final class TerrainWarningService {
   private final Clock clock;
 
   private final Map<ThreatKey, Watch> watches = new HashMap<>();
+  private final Map<DataProvenance, DoubleAdder> secondsWatched = new ConcurrentHashMap<>();
+  private final Map<AlertType, LongAdder> alertsRaised = new ConcurrentHashMap<>();
   private boolean obstaclesKnown;
   private volatile Status status;
 
@@ -174,9 +182,26 @@ public final class TerrainWarningService {
     return status;
   }
 
+  /** Flight time of fully watched aircraft since the start, in hours (Sub-Task 3.4.5). */
+  public double hoursWatched(DataProvenance provenance) {
+    DoubleAdder seconds = secondsWatched.get(provenance);
+    return seconds == null ? 0 : seconds.sum() / 3_600;
+  }
+
+  /** Alerts raised since the start. Divided by the hours, this is the nuisance rate. */
+  public long alertsRaised(DataProvenance provenance, Kind kind, Level level) {
+    LongAdder count = alertsRaised.get(new AlertType(provenance, kind, level));
+    return count == null ? 0 : count.sum();
+  }
+
   /** Judges every aircraft once. Call this about once per second. */
   public synchronized void update() {
     Instant now = clock.instant();
+    Duration sinceLast =
+        status.evaluatedAt() == null
+            ? Duration.ZERO
+            : Duration.between(status.evaluatedAt(), now);
+    double seconds = Math.min(sinceLast.toMillis(), LONGEST_ROUND.toMillis()) / 1e3;
     if (!obstaclesKnown) {
       loadObstacles();
     }
@@ -204,6 +229,9 @@ public final class TerrainWarningService {
       Optional<Gap> gap = judge(subject, estimates.get(entry.getKey()), now);
       if (gap.isEmpty()) {
         watched++;
+        secondsWatched
+            .computeIfAbsent(subject.newest.source().provenance(), ignored -> new DoubleAdder())
+            .add(seconds);
       } else {
         gaps.add(
             new GapView(
@@ -324,6 +352,11 @@ public final class TerrainWarningService {
             now);
     watch.alertId = alert.id();
     watch.level = level;
+    alertsRaised
+        .computeIfAbsent(
+            new AlertType(watch.subject.newest.source().provenance(), key.kind, level),
+            ignored -> new LongAdder())
+        .increment();
     log.warn(
         "{} {} [{}] {} {}: {}",
         key.kind,
@@ -534,6 +567,8 @@ public final class TerrainWarningService {
   }
 
   private record ThreatKey(int trackNumber, Kind kind) {}
+
+  private record AlertType(DataProvenance provenance, Kind kind, Level level) {}
 
   /** When a danger of some level first appeared, and in which report. */
   private record FirstSign(Instant seenAt, Instant reportTime) {}

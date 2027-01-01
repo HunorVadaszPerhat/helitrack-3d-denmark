@@ -1,6 +1,6 @@
 # Terrain Warnings Runbook
 
-How to switch the terrain warnings on, read them, and try them out (Sub-Tasks 3.4.3 and 3.4.4). The rules and their limits are in [ADR-0017](../adr/0017-terrain-warnings.md) for land and [ADR-0018](../adr/0018-offshore-warnings.md) for the North Sea.
+How to switch the terrain warnings on, read them, and try them out (Sub-Tasks 3.4.3 to 3.4.5). The rules and their limits are in [ADR-0017](../adr/0017-terrain-warnings.md) for land and [ADR-0018](../adr/0018-offshore-warnings.md) for the North Sea.
 
 > **Training project. The alerts are advisory and not for navigation** (`HT-TWS-03`).
 
@@ -67,6 +67,45 @@ HELITRACK_HELIDECKS="SIM-DECK 56.00 7.70" HELITRACK_SIMULATOR_SCENARIOS=platform
 
 Simulated flights know nothing about the real ground. With real terrain, the other scenarios may raise alerts where their invented route is too low.
 
+## How often does it alert for nothing?
+The [published table](../verification/terrain-nuisance-rate.md) has the rate for the present limits: **1.61 alerts per flight hour**, measured with real flights.
+
+The running backend counts as well, from its start on:
+
+```bash
+curl -s 'http://localhost:8080/actuator/metrics/helitrack.terrain.alerts?tag=provenance:LIVE'
+curl -s 'http://localhost:8080/actuator/metrics/helitrack.terrain.hours.watched?tag=provenance:LIVE'
+```
+
+Divide the first by the second. Add `&tag=kind:SINK_RATE` or `&tag=level:WARNING` to see one kind or level. These are all alerts. Whether one needed action, only you can say. Wait for at least 20 flight hours before you compare: with few alerts, chance decides.
+
+## Change a limit
+The build fails after any change of a limit until the new rate is published. Use this:
+
+**1. Get the data, once.** About 10 minutes, 2 GB. Git ignores `data/`. The recordings show what real people did: never commit or share them.
+
+```bash
+pip install rasterio==1.4.3 numpy crc32c
+python3 infra/scripts/fetch-coarse-terrain.py data/coarse-terrain
+python3 infra/scripts/fetch-recorded-traffic.py data/recordings \
+  2026-03-01 2026-04-01 2026-05-01 2026-06-01 2026-07-01 \
+  2026-08-01 2026-09-01 2026-10-01 2026-11-01 2026-12-01
+```
+
+**2. Change the limit, measure, and publish.** This adds a row to the table, in less than a minute:
+
+```bash
+cd backend
+./mvnw test -Dtest='TerrainNuisanceRateTest#publish' -Djacoco.skip=true \
+  -Dhelitrack.recordings=../data/recordings -Dhelitrack.terrain=../data/coarse-terrain
+```
+
+**3. Compare the new row with the one before.** Keep the change only if both "dangerous flights" columns stay about the same. Otherwise undo it: fewer alerts that come too late are no gain.
+
+**4. Describe the change** in the new row, in place of `(describe the change)`, and run the whole test. Commit the code and the table together. Update [ADR-0017](../adr/0017-terrain-warnings.md) or [ADR-0018](../adr/0018-offshore-warnings.md).
+
+Rows are comparable only with the same days and the same terrain. With other data, measure the limits before your change as well, and say so in both rows.
+
 ## Questions
 | Question | Answer |
 |---|---|
@@ -74,4 +113,5 @@ Simulated flights know nothing about the real ground. With real terrain, the oth
 | "Terrain warnings are not available" | The backend does not answer, or has made no new round for 5 s. Nothing is watched. |
 | "Wind turbines not available" | The list could not be read from the database. The backend keeps trying. |
 | `There are no terrain files in …` or `Damaged …` at the start | Check the directory, or build the grid again. |
+| The build fails with "A limit or a rule of the terrain warnings has changed" | See [Change a limit](#change-a-limit). |
 | An aircraft is low and there is no warning | See the limits in the ADR: a landing, a hover, or an obstacle that is not in the data. |
