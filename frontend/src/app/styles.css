@@ -237,7 +237,8 @@ body {
 
 .ht-table th,
 .ht-table td {
-  padding: 0.55rem 0.7rem;
+  /* Narrow, so that the data age stays in view at 1280 px even with a wide system font. */
+  padding: 0.55rem 0.4rem;
   border-bottom: 1px solid var(--ht-border);
   text-align: left;
   vertical-align: middle;
