@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+
+/** An offshore flight from the plan to the arrival, with the real backend (Sub-Task 3.5.1). */
+test('a flight departs only with endurance and a number on board, then arrives', async ({
+  page,
+}) => {
+  const callsign = `E2E${Date.now() % 100_000}`;
+  const utc = (minutes: number) =>
+    new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+
+  await page.goto('/offshore');
+  await page.getByLabel(/Operator/).fill('e2e');
+  await page.getByRole('button', { name: 'New plan' }).click();
+  const form = page.getByRole('form', { name: 'New flight plan' });
+  await form.getByLabel('Callsign').fill(callsign);
+  await form.getByLabel('Aircraft is').selectOption('SIMULATED');
+  await form.getByLabel(/Planned departure/).fill(utc(0));
+  await form.getByLabel(/^From/).selectOption('known:EKEB');
+  await form.getByLabel('Name').fill('SIM-DECK');
+  await form.getByLabel(/Latitude/).fill('56.0');
+  await form.getByLabel(/Longitude/).fill('7.7');
+  await form.getByLabel(/Minutes after/).fill('30');
+  await form.getByRole('button', { name: 'File plan' }).click();
+
+  const flight = page.getByRole('region', { name: `Flight ${callsign}` });
+  await expect(flight).toContainText('Missing: endurance, number on board');
+  await flight.getByRole('button', { name: 'Now' }).click();
+  await expect(flight.getByRole('button', { name: 'Record take-off' })).toBeDisabled();
+
+  // The button is a help. The rule is in the backend, and holds for everybody.
+  const flights = await (await page.request.get('/api/v1/offshore-flights')).json();
+  const { id } = flights.find((each: { callsign: string }) => each.callsign === callsign);
+  const refused = await page.request.post(`/api/v1/offshore-flights/${id}/depart`, {
+    data: { version: 1, at: new Date().toISOString(), operatorId: 'e2e' },
+  });
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).detail).toContain('cannot depart without the endurance');
+
+  await flight.getByRole('button', { name: 'Change plan' }).click();
+  const change = page.getByRole('form', { name: `Plan of ${callsign}` });
+  await change.getByLabel(/Endurance/).fill('120');
+  await change.getByLabel(/Number on board/).fill('12');
+  await change.getByRole('button', { name: 'Save changes' }).click();
+
+  await flight.getByRole('button', { name: 'Now' }).click();
+  await flight.getByRole('button', { name: 'Record take-off' }).click();
+  await expect(flight).toContainText('ACTIVE');
+
+  await page.reload();
+  await page.getByLabel(/Operator/).fill('e2e');
+  await page.getByRole('button', { name: callsign }).click();
+  await flight.getByRole('button', { name: 'Now' }).click();
+  await flight.getByRole('button', { name: 'Record arrival' }).click();
+  await expect(flight).toContainText('ARRIVED');
+});

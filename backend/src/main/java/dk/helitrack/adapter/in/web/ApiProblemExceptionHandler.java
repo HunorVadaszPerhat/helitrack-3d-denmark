@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.IdentityException;
 import dk.helitrack.application.traffic.InvalidTrackQueryException;
@@ -47,6 +48,19 @@ public class ApiProblemExceptionHandler {
           case HT_TRACK_NOT_FOUND -> HttpStatus.NOT_FOUND;
           case HT_TRACK_CHANGED -> HttpStatus.CONFLICT;
           case HT_IDENTITY_LOG_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+          default -> HttpStatus.BAD_REQUEST;
+        };
+    return buildProblem(status, ex.errorCode(), ex.getMessage(), request);
+  }
+
+  @ExceptionHandler(OffshoreFlightException.class)
+  public ResponseEntity<ProblemDetail> handleOffshoreFlight(
+      OffshoreFlightException ex, HttpServletRequest request) {
+    HttpStatus status =
+        switch (ex.errorCode()) {
+          case HT_FLIGHT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+          case HT_FLIGHT_CHANGED, HT_FLIGHT_STEP_REFUSED -> HttpStatus.CONFLICT;
+          case HT_FLIGHT_LOG_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
           default -> HttpStatus.BAD_REQUEST;
         };
     return buildProblem(status, ex.errorCode(), ex.getMessage(), request);

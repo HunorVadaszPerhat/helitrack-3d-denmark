@@ -336,8 +336,271 @@ paths:
           description: Closed.
         '404':
           description: There is no such alert.
+  /api/v1/offshore-flights:
+    get:
+      operationId: listOffshoreFlights
+      summary: Offshore flights that are active or planned, or were closed in the last 24 hours
+      tags:
+        - Offshore
+      responses:
+        '200':
+          description: Active flights first, then planned ones, then closed ones.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OffshoreFlightView'
+        '503':
+          description: The record does not answer.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: fileOffshoreFlight
+      summary: File the plan of an offshore flight
+      description: >
+        Endurance and number on board may still be unknown. They are needed for the departure.
+      tags:
+        - Offshore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileFlightRequest'
+      responses:
+        '200':
+          description: The planned flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/places:
+    get:
+      operationId: offshoreFlightPlaces
+      summary: Known aerodromes, and the helidecks from the settings
+      tags:
+        - Offshore
+      responses:
+        '200':
+          description: Places for the route. Others can be used too.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FlightPlace'
+  /api/v1/offshore-flights/{flightId}/revise:
+    post:
+      operationId: reviseOffshoreFlight
+      summary: Change the plan of an open flight
+      description: >
+        Also for an active flight: a new ETA, new fuel, or people who got off or on. Callsign, source and departure are fixed then.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseFlightRequest'
+      responses:
+        '200':
+          description: The new version of the flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else changed the flight first, or it is closed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/depart:
+    post:
+      operationId: departOffshoreFlight
+      summary: Record the take-off; the flight is active from now on
+      description: >
+        Refused without endurance and number on board.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlightTimeRequest'
+      responses:
+        '200':
+          description: The new version of the flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Endurance or number on board is missing, somebody else changed the flight first, it is not planned, or another flight with this callsign is active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/arrive:
+    post:
+      operationId: arriveOffshoreFlight
+      summary: Record the arrival message at the destination
+      description: >
+        Nothing else ends an active flight (HT-OFF-01).
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlightTimeRequest'
+      responses:
+        '200':
+          description: The new version of the flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else changed the flight first, or it is not active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/cancel:
+    post:
+      operationId: cancelOffshoreFlight
+      summary: Cancel a planned flight
+      description: >
+        An active flight cannot be cancelled.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelFlightRequest'
+      responses:
+        '200':
+          description: The new version of the flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else changed the flight first, or it is not planned.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 components:
   parameters:
+    FlightId:
+      name: flightId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     AlertId:
       name: alertId
       in: path
@@ -345,6 +608,278 @@ components:
       schema:
         type: string
   schemas:
+    PlaceKind:
+      type: string
+      description: A POINT is passed without a landing.
+      enum:
+        - AERODROME
+        - HELIDECK
+        - POINT
+    OffshoreFlightStatus:
+      type: string
+      enum:
+        - PLANNED
+        - ACTIVE
+        - ARRIVED
+        - CANCELLED
+    FlightRequirement:
+      type: string
+      enum:
+        - ENDURANCE
+        - PEOPLE_ON_BOARD
+    FlightPlace:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - name
+        - latitude
+        - longitude
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlaceKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    FlightStop:
+      type: object
+      additionalProperties: false
+      required:
+        - place
+        - minutesFromDeparture
+      properties:
+        place:
+          $ref: '#/components/schemas/FlightPlace'
+        minutesFromDeparture:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+          description: Estimated time from the first take-off, so a late departure moves every ETA.
+    FlightStopView:
+      type: object
+      additionalProperties: false
+      required:
+        - place
+        - minutesFromDeparture
+        - eta
+      properties:
+        place:
+          $ref: '#/components/schemas/FlightPlace'
+        minutesFromDeparture:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+          description: Estimated time from the first take-off, so a late departure moves every ETA.
+        eta:
+          type: string
+          format: date-time
+    FlightPlanRequest:
+      type: object
+      description: There is no field for names, on purpose (HT-OFF-03).
+      additionalProperties: false
+      required:
+        - callsign
+        - provenance
+        - plannedDeparture
+        - departure
+        - stops
+        - enduranceMinutes
+        - peopleOnBoard
+      properties:
+        callsign:
+          type: string
+          minLength: 1
+          maxLength: 8
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        plannedDeparture:
+          type: string
+          format: date-time
+        departure:
+          $ref: '#/components/schemas/FlightPlace'
+        stops:
+          type: array
+          description: After the departure, in order. The last one is the destination.
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/FlightStop'
+        enduranceMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+          nullable: true
+          description: How long the fuel lasts from the first take-off. Null if not known yet.
+        peopleOnBoard:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+          nullable: true
+          description: Crew and passengers, as a count (HT-OFF-03). Null if not known yet.
+    FileFlightRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - plan
+        - operatorId
+      properties:
+        plan:
+          $ref: '#/components/schemas/FlightPlanRequest'
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    ReviseFlightRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - plan
+        - operatorId
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The version on the screen. If there is a newer one, the step is refused.
+        plan:
+          $ref: '#/components/schemas/FlightPlanRequest'
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    FlightTimeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - at
+        - operatorId
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The version on the screen. If there is a newer one, the step is refused.
+        at:
+          type: string
+          format: date-time
+          description: The actual take-off or arrival.
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    CancelFlightRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - operatorId
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The version on the screen. If there is a newer one, the step is refused.
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    OffshoreFlightView:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - status
+        - callsign
+        - provenance
+        - plannedDeparture
+        - departedAt
+        - closedAt
+        - departure
+        - stops
+        - enduranceMinutes
+        - fuelUntil
+        - peopleOnBoard
+        - missing
+        - changedBy
+        - changedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/OffshoreFlightStatus'
+        callsign:
+          type: string
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        plannedDeparture:
+          type: string
+          format: date-time
+        departedAt:
+          type: string
+          format: date-time
+          nullable: true
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Arrival or cancellation.
+        departure:
+          $ref: '#/components/schemas/FlightPlace'
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlightStopView'
+        enduranceMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+          nullable: true
+          description: How long the fuel lasts from the first take-off. Null if not known yet.
+        fuelUntil:
+          type: string
+          format: date-time
+          nullable: true
+        peopleOnBoard:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 99
+          nullable: true
+          description: Crew and passengers, as a count (HT-OFF-03). Null if not known yet.
+        missing:
+          type: array
+          description: The flight cannot depart before this is empty.
+          items:
+            $ref: '#/components/schemas/FlightRequirement'
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
     AcknowledgeAlertRequest:
       type: object
       additionalProperties: false
@@ -689,6 +1224,11 @@ components:
         - HT_TRACK_CHANGED
         - HT_INVALID_IDENTITY_CHANGE
         - HT_IDENTITY_LOG_UNAVAILABLE
+        - HT_INVALID_FLIGHT_PLAN
+        - HT_FLIGHT_NOT_FOUND
+        - HT_FLIGHT_CHANGED
+        - HT_FLIGHT_STEP_REFUSED
+        - HT_FLIGHT_LOG_UNAVAILABLE
     TracksResponse:
       type: object
       additionalProperties: false

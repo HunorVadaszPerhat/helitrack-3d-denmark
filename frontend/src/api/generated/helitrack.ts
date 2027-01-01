@@ -8,12 +8,18 @@
  */
 import type {
   AcknowledgeAlertRequest,
+  CancelFlightRequest,
   FeedHealthSnapshot,
+  FileFlightRequest,
+  FlightPlace,
+  FlightTimeRequest,
   IdentityChangeView,
   InterferenceResponse,
   ListTracksParams,
+  OffshoreFlightView,
   ProblemDetail,
   ReleaseIdentityRequest,
+  ReviseFlightRequest,
   SetIdentityRequest,
   TacticalExchangeStatus,
   TerrainWarningStatus,
@@ -568,6 +574,413 @@ export const clearAlert = async (alertId: string, options?: RequestInit): Promis
 
   const data: clearAlertResponse['data'] = body ? JSON.parse(body) : undefined
   return { data, status: res.status, headers: res.headers } as clearAlertResponse
+}
+
+
+
+export type listOffshoreFlightsResponse200 = {
+  data: OffshoreFlightView[]
+  status: 200
+}
+
+export type listOffshoreFlightsResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type listOffshoreFlightsResponseSuccess = (listOffshoreFlightsResponse200) & {
+  headers: Headers;
+};
+export type listOffshoreFlightsResponseError = (listOffshoreFlightsResponse503) & {
+  headers: Headers;
+};
+
+export type listOffshoreFlightsResponse = (listOffshoreFlightsResponseSuccess | listOffshoreFlightsResponseError)
+
+export const getListOffshoreFlightsUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-flights`
+}
+
+/**
+ * @summary Offshore flights that are active or planned, or were closed in the last 24 hours
+ */
+export const listOffshoreFlights = async ( options?: RequestInit): Promise<listOffshoreFlightsResponse> => {
+
+  const res = await fetch(getListOffshoreFlightsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listOffshoreFlightsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listOffshoreFlightsResponse
+}
+
+
+
+export type fileOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type fileOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type fileOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type fileOffshoreFlightResponseSuccess = (fileOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type fileOffshoreFlightResponseError = (fileOffshoreFlightResponse400 | fileOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type fileOffshoreFlightResponse = (fileOffshoreFlightResponseSuccess | fileOffshoreFlightResponseError)
+
+export const getFileOffshoreFlightUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-flights`
+}
+
+/**
+ * Endurance and number on board may still be unknown. They are needed for the departure.
+ * @summary File the plan of an offshore flight
+ */
+export const fileOffshoreFlight = async (fileFlightRequest: FileFlightRequest, options?: RequestInit): Promise<fileOffshoreFlightResponse> => {
+
+  const res = await fetch(getFileOffshoreFlightUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', fileFlightRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: fileOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as fileOffshoreFlightResponse
+}
+
+
+
+export type offshoreFlightPlacesResponse200 = {
+  data: FlightPlace[]
+  status: 200
+}
+
+export type offshoreFlightPlacesResponseSuccess = (offshoreFlightPlacesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type offshoreFlightPlacesResponse = (offshoreFlightPlacesResponseSuccess)
+
+export const getOffshoreFlightPlacesUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-flights/places`
+}
+
+/**
+ * @summary Known aerodromes, and the helidecks from the settings
+ */
+export const offshoreFlightPlaces = async ( options?: RequestInit): Promise<offshoreFlightPlacesResponse> => {
+
+  const res = await fetch(getOffshoreFlightPlacesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: offshoreFlightPlacesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as offshoreFlightPlacesResponse
+}
+
+
+
+export type reviseOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type reviseOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type reviseOffshoreFlightResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type reviseOffshoreFlightResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type reviseOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type reviseOffshoreFlightResponseSuccess = (reviseOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type reviseOffshoreFlightResponseError = (reviseOffshoreFlightResponse400 | reviseOffshoreFlightResponse404 | reviseOffshoreFlightResponse409 | reviseOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type reviseOffshoreFlightResponse = (reviseOffshoreFlightResponseSuccess | reviseOffshoreFlightResponseError)
+
+export const getReviseOffshoreFlightUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/revise`
+}
+
+/**
+ * Also for an active flight: a new ETA, new fuel, or people who got off or on. Callsign, source and departure are fixed then.
+ * @summary Change the plan of an open flight
+ */
+export const reviseOffshoreFlight = async (flightId: string,
+    reviseFlightRequest: ReviseFlightRequest, options?: RequestInit): Promise<reviseOffshoreFlightResponse> => {
+
+  const res = await fetch(getReviseOffshoreFlightUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', reviseFlightRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reviseOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as reviseOffshoreFlightResponse
+}
+
+
+
+export type departOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type departOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type departOffshoreFlightResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type departOffshoreFlightResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type departOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type departOffshoreFlightResponseSuccess = (departOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type departOffshoreFlightResponseError = (departOffshoreFlightResponse400 | departOffshoreFlightResponse404 | departOffshoreFlightResponse409 | departOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type departOffshoreFlightResponse = (departOffshoreFlightResponseSuccess | departOffshoreFlightResponseError)
+
+export const getDepartOffshoreFlightUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/depart`
+}
+
+/**
+ * Refused without endurance and number on board.
+ * @summary Record the take-off; the flight is active from now on
+ */
+export const departOffshoreFlight = async (flightId: string,
+    flightTimeRequest: FlightTimeRequest, options?: RequestInit): Promise<departOffshoreFlightResponse> => {
+
+  const res = await fetch(getDepartOffshoreFlightUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', flightTimeRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: departOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as departOffshoreFlightResponse
+}
+
+
+
+export type arriveOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type arriveOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type arriveOffshoreFlightResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type arriveOffshoreFlightResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type arriveOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type arriveOffshoreFlightResponseSuccess = (arriveOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type arriveOffshoreFlightResponseError = (arriveOffshoreFlightResponse400 | arriveOffshoreFlightResponse404 | arriveOffshoreFlightResponse409 | arriveOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type arriveOffshoreFlightResponse = (arriveOffshoreFlightResponseSuccess | arriveOffshoreFlightResponseError)
+
+export const getArriveOffshoreFlightUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/arrive`
+}
+
+/**
+ * Nothing else ends an active flight (HT-OFF-01).
+ * @summary Record the arrival message at the destination
+ */
+export const arriveOffshoreFlight = async (flightId: string,
+    flightTimeRequest: FlightTimeRequest, options?: RequestInit): Promise<arriveOffshoreFlightResponse> => {
+
+  const res = await fetch(getArriveOffshoreFlightUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', flightTimeRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: arriveOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as arriveOffshoreFlightResponse
+}
+
+
+
+export type cancelOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type cancelOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type cancelOffshoreFlightResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type cancelOffshoreFlightResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type cancelOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type cancelOffshoreFlightResponseSuccess = (cancelOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type cancelOffshoreFlightResponseError = (cancelOffshoreFlightResponse400 | cancelOffshoreFlightResponse404 | cancelOffshoreFlightResponse409 | cancelOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type cancelOffshoreFlightResponse = (cancelOffshoreFlightResponseSuccess | cancelOffshoreFlightResponseError)
+
+export const getCancelOffshoreFlightUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/cancel`
+}
+
+/**
+ * An active flight cannot be cancelled.
+ * @summary Cancel a planned flight
+ */
+export const cancelOffshoreFlight = async (flightId: string,
+    cancelFlightRequest: CancelFlightRequest, options?: RequestInit): Promise<cancelOffshoreFlightResponse> => {
+
+  const res = await fetch(getCancelOffshoreFlightUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', cancelFlightRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: cancelOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as cancelOffshoreFlightResponse
 }
 
 

@@ -112,7 +112,8 @@ helitrack:
     # docs/runbooks/terrain-warnings.md.
     directory: "${HELITRACK_TERRAIN_DIRECTORY:}"
     # Offshore helidecks (Sub-Task 3.4.4): "Name latitude longitude; Name latitude longitude". Near
-    # them, a loss of airspeed before the final approach is noticed earlier.
+    # them, a loss of airspeed before the final approach is noticed earlier. They are also offered as
+    # places for offshore flight plans (Sub-Task 3.5.1).
     helidecks: "${HELITRACK_HELIDECKS:}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.

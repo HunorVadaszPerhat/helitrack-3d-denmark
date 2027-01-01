@@ -1,0 +1,171 @@
+import { useEffect, useState } from 'react';
+import { offshoreFlightPlaces } from '../../api/generated/helitrack';
+import type { FlightPlace, OffshoreFlightView } from '../../api/generated/model';
+import { FlightPanel } from './FlightPanel';
+import { Field, FlightPlanForm } from './FlightPlanForm';
+import { formatUtcMinute } from './flightPlanModel';
+import { useOffshoreFlights } from './useOffshoreFlights';
+
+/** Plans, departures and arrivals of offshore flights (Sub-Task 3.5.1). */
+export function OffshorePage() {
+  const { flights, error, reload } = useOffshoreFlights();
+  const [places, setPlaces] = useState<FlightPlace[]>([]);
+  const [operatorId, setOperatorId] = useState('');
+  // The newest version this page knows; the list follows with its next answer.
+  const [selected, setSelected] = useState<OffshoreFlightView | null>(null);
+  // The plan being changed stays as it was when the form was opened, and so does its version.
+  const [form, setForm] = useState<{ flight: OffshoreFlightView | null } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    // Without them, every place can still be typed.
+    offshoreFlightPlaces()
+      .then((response) => {
+        if (active && response.status === 200) setPlaces(response.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const listed = flights?.find(({ id }) => id === selected?.id);
+  const shown = listed && selected && listed.version > selected.version ? listed : selected;
+
+  const show = (flight: OffshoreFlightView) => {
+    setSelected(flight);
+    setForm(null);
+    reload();
+  };
+
+  return (
+    <section className="ht-panel">
+      <div className="ht-toolbar">
+        <div>
+          <h1>Offshore Flights</h1>
+          <p className="ht-muted">
+            Training only. This list alerts nobody yet. All times are UTC.
+          </p>
+        </div>
+        <div className="ht-filters">
+          <Field label="Operator (required for every change)">
+            <input
+              value={operatorId}
+              maxLength={64}
+              onChange={(e) => setOperatorId(e.target.value)}
+            />
+          </Field>
+          <button type="button" className="ht-button" onClick={() => setForm({ flight: null })}>
+            New plan
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="ht-error-panel ht-error-detail">
+          <span aria-hidden="true">[!] </span>
+          {error}
+        </p>
+      )}
+
+      <div className="ht-traffic-layout">
+        <FlightTable flights={flights} selectedId={shown?.id} onSelect={show} />
+        {form ? (
+          <FlightPlanForm
+            key={form.flight?.id ?? 'new'}
+            flight={form.flight}
+            places={places}
+            operatorId={operatorId}
+            onSaved={show}
+            onClose={() => setForm(null)}
+          />
+        ) : shown ? (
+          <FlightPanel
+            key={`${shown.id}-${shown.version}`}
+            flight={shown}
+            operatorId={operatorId}
+            onChanged={show}
+            onEdit={() => setForm({ flight: shown })}
+          />
+        ) : (
+          <p className="ht-detail-panel ht-muted">Select a flight, or file a new plan.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function FlightTable({
+  flights,
+  selectedId,
+  onSelect,
+}: {
+  flights: OffshoreFlightView[] | null;
+  selectedId: string | undefined;
+  onSelect: (flight: OffshoreFlightView) => void;
+}) {
+  return (
+    <div className="ht-table-wrap">
+      <table className="ht-table">
+        <caption className="ht-sr-only">
+          Active and planned offshore flights, and those closed in the last 24 hours
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Callsign</th>
+            <th scope="col">Status</th>
+            <th scope="col">Route</th>
+            <th scope="col">Departure</th>
+            <th scope="col">Last ETA</th>
+            <th scope="col">Fuel until</th>
+            <th scope="col">On board</th>
+          </tr>
+        </thead>
+        <tbody>
+          {!flights?.length && (
+            <tr>
+              <td colSpan={7} className="ht-empty-row">
+                {flights ? 'There are no offshore flights.' : 'No answer from the server yet.'}
+              </td>
+            </tr>
+          )}
+          {flights?.map((flight) => (
+            <tr key={flight.id} className={flight.id === selectedId ? 'ht-row-selected' : ''}>
+              <td>
+                <button
+                  type="button"
+                  className="ht-button"
+                  aria-pressed={flight.id === selectedId}
+                  onClick={() => onSelect(flight)}
+                >
+                  {flight.callsign}
+                </button>{' '}
+                <span
+                  className={`ht-prov ${flight.provenance === 'LIVE' ? 'ht-prov-live' : 'ht-prov-sim'}`}
+                >
+                  {flight.provenance}
+                </span>
+              </td>
+              <td>
+                <strong>{flight.status}</strong>
+              </td>
+              <td>
+                {[flight.departure, ...flight.stops.map(({ place }) => place)]
+                  .map(({ name }) => name)
+                  .join(' → ')}
+              </td>
+              <td className="ht-num">
+                {formatUtcMinute(flight.departedAt ?? flight.plannedDeparture)}
+              </td>
+              <td className="ht-num">{formatUtcMinute(flight.stops.at(-1)?.eta ?? null)}</td>
+              <td className="ht-num">
+                {flight.fuelUntil ? formatUtcMinute(flight.fuelUntil) : '[!] unknown'}
+              </td>
+              <td className="ht-num">{flight.peopleOnBoard ?? '[!] unknown'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

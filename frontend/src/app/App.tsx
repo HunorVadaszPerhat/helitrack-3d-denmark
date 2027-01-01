@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { FeedsPage } from '../features/feeds/FeedsPage';
+import { OffshorePage } from '../features/offshore/OffshorePage';
 import { TrafficPage } from '../features/traffic/TrafficPage';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -40,6 +41,14 @@ export function App() {
                   >
                     <GlobePage />
                   </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/offshore"
+              element={
+                <ErrorBoundary scope="offshore flights">
+                  <OffshorePage />
                 </ErrorBoundary>
               }
             />

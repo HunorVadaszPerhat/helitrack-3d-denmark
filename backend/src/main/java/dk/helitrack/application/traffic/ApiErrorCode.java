@@ -13,7 +13,12 @@ public enum ApiErrorCode {
   HT_TRACK_NOT_FOUND("track-not-found", "Track not found"),
   HT_TRACK_CHANGED("track-changed", "Track is a different aircraft"),
   HT_INVALID_IDENTITY_CHANGE("invalid-identity-change", "Invalid identity change"),
-  HT_IDENTITY_LOG_UNAVAILABLE("identity-log-unavailable", "Identity record unavailable");
+  HT_IDENTITY_LOG_UNAVAILABLE("identity-log-unavailable", "Identity record unavailable"),
+  HT_INVALID_FLIGHT_PLAN("invalid-flight-plan", "Invalid flight plan"),
+  HT_FLIGHT_NOT_FOUND("flight-not-found", "Flight not found"),
+  HT_FLIGHT_CHANGED("flight-changed", "Flight was changed by somebody else"),
+  HT_FLIGHT_STEP_REFUSED("flight-step-refused", "Step not possible now"),
+  HT_FLIGHT_LOG_UNAVAILABLE("flight-log-unavailable", "Flight record unavailable");
 
   private static final String PROBLEM_TYPE_PREFIX = "https://helitrack.dk/problems/";
 

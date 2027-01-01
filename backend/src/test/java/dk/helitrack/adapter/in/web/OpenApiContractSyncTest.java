@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.interference.InterferenceService;
+import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
+import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.tactical.ExternalContact;
 import dk.helitrack.application.tactical.ReleasePolicy;
 import dk.helitrack.application.tactical.TacticalExchangeService;
@@ -41,6 +43,10 @@ import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.OffshoreFlight;
+import dk.helitrack.domain.offshore.Place;
+import dk.helitrack.domain.offshore.RouteStop;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -332,6 +338,54 @@ class OpenApiContractSyncTest {
   }
 
   @Test
+  void offshoreFlightPayloadsMatchPublishedOpenApiSchemasExactly() throws Exception {
+    OffshoreFlightService service =
+        new OffshoreFlightService(
+            new FakeOffshoreFlightLog(), Clock.fixed(NOW, ZoneOffset.UTC));
+    service.file(
+        new FlightPlan(
+            Callsign.of("SIMSHU1"),
+            DataProvenance.SIMULATED,
+            NOW,
+            new Place(Place.Kind.AERODROME, "EKEB", Wgs84Position.of(55.5259, 8.5534)),
+            List.of(
+                new RouteStop(
+                    new Place(Place.Kind.HELIDECK, "Deck-A", Wgs84Position.of(55.7, 4.8)), 64)),
+            null,
+            null),
+        "op-7");
+    String body =
+        MockMvcBuilders.standaloneSetup(new OffshoreFlightController(service, ""))
+            .build()
+            .perform(get("/api/v1/offshore-flights"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode flight = JSON.readTree(body).get(0);
+    assertThat(fieldNames(flight)).isEqualTo(schemaPropertyNames("OffshoreFlightView"));
+    JsonNode stop = flight.path("stops").get(0);
+    assertThat(fieldNames(stop)).isEqualTo(schemaPropertyNames("FlightStopView"));
+    assertThat(fieldNames(stop.path("place"))).isEqualTo(schemaPropertyNames("FlightPlace"));
+    for (Class<?> request :
+        List.of(
+            OffshoreFlightController.FlightPlanRequest.class,
+            OffshoreFlightController.FlightStop.class,
+            OffshoreFlightController.FileFlightRequest.class,
+            OffshoreFlightController.ReviseFlightRequest.class,
+            OffshoreFlightController.FlightTimeRequest.class,
+            OffshoreFlightController.CancelFlightRequest.class)) {
+      assertThat(
+              Arrays.stream(request.getRecordComponents())
+                  .map(component -> component.getName())
+                  .collect(Collectors.toSet()))
+          .as(request.getSimpleName())
+          .isEqualTo(schemaPropertyNames(request.getSimpleName()));
+    }
+  }
+
+  @Test
   void openApiEnumsStaySynchronizedWithJavaDomainAndApiEnums() {
     assertEnumSync("DataProvenance", DataProvenance.values());
     assertEnumSync("TrackFreshness", TrackFreshness.values());
@@ -346,6 +400,9 @@ class OpenApiContractSyncTest {
     assertEnumSync("TerrainWarningGapReason", TerrainWarningService.Gap.values());
     assertEnumSync("TerrainWarningKind", TerrainRule.Kind.values());
     assertEnumSync("TerrainWarningLevel", TerrainRule.Level.values());
+    assertEnumSync("PlaceKind", Place.Kind.values());
+    assertEnumSync("OffshoreFlightStatus", OffshoreFlight.Status.values());
+    assertEnumSync("FlightRequirement", FlightPlan.Required.values());
     assertEnumSync("TerrainWarningState", TerrainWarningService.WarningState.values());
   }
 

@@ -27,6 +27,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0017](0017-terrain-warnings.md) | Terrain warnings: rising ground far ahead, sink rate close by, limits by flight phase | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01`, `HT-TWS-03` |
 | [ADR-0018](0018-offshore-warnings.md) | Offshore warnings: published limits for sink rate and height, and an estimated airspeed | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01` |
 | [ADR-0019](0019-nuisance-tuning.md) | Nuisance tuning: no change of a limit without a new published rate | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01` |
+| [ADR-0020](0020-offshore-flight-record.md) | Offshore flight record: append-only versions, no departure without endurance and number on board | Accepted | 2027-01-02 | 3.5 | `HT-OFF-03` |
 
 ## Standard Structure
 

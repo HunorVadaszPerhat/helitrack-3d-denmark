@@ -37,6 +37,12 @@ export function AppShell({ children }: AppShellProps) {
             3D Globe
           </NavLink>
           <NavLink
+            to="/offshore"
+            className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
+          >
+            Offshore
+          </NavLink>
+          <NavLink
             to="/feeds"
             className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
           >
