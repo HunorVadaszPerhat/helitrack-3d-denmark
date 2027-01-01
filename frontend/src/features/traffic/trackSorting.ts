@@ -2,6 +2,7 @@ import type { TrackView } from '../../api/generated/model';
 
 export type TrafficSortColumn =
   | 'callsign'
+  | 'identity'
   | 'aircraftClass'
   | 'pressureAltitudeFeet'
   | 'groundSpeedKnots'
@@ -48,6 +49,8 @@ function compareColumn(a: TrackView, b: TrackView, column: TrafficSortColumn): n
   switch (column) {
     case 'callsign':
       return (a.callsign ?? a.icao24).localeCompare(b.callsign ?? b.icao24);
+    case 'identity':
+      return a.identity.identity.localeCompare(b.identity.identity);
     case 'aircraftClass':
       return a.aircraftClass.localeCompare(b.aircraftClass);
     case 'pressureAltitudeFeet':

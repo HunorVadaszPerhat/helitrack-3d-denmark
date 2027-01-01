@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.application.traffic.IdentityException;
 import dk.helitrack.application.traffic.InvalidTrackQueryException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -35,6 +37,29 @@ public class ApiProblemExceptionHandler {
         String.format(
             "Query parameter '%s' has invalid value '%s'", ex.getName(), ex.getValue());
     return buildProblem(HttpStatus.BAD_REQUEST, ApiErrorCode.HT_INVALID_PARAMETER, detail, request);
+  }
+
+  @ExceptionHandler(IdentityException.class)
+  public ResponseEntity<ProblemDetail> handleIdentity(
+      IdentityException ex, HttpServletRequest request) {
+    HttpStatus status =
+        switch (ex.errorCode()) {
+          case HT_TRACK_NOT_FOUND -> HttpStatus.NOT_FOUND;
+          case HT_TRACK_CHANGED -> HttpStatus.CONFLICT;
+          case HT_IDENTITY_LOG_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+          default -> HttpStatus.BAD_REQUEST;
+        };
+    return buildProblem(status, ex.errorCode(), ex.getMessage(), request);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ProblemDetail> handleUnreadableBody(
+      HttpMessageNotReadableException ex, HttpServletRequest request) {
+    return buildProblem(
+        HttpStatus.BAD_REQUEST,
+        ApiErrorCode.HT_INVALID_PARAMETER,
+        "The request body is missing, is not JSON, or has a value of the wrong kind",
+        request);
   }
 
   private static ResponseEntity<ProblemDetail> buildProblem(

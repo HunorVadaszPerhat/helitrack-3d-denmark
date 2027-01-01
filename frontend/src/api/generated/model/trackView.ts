@@ -11,6 +11,7 @@ import type { ClassificationConfidence } from './classificationConfidence';
 import type { DataProvenance } from './dataProvenance';
 import type { FusedPositionView } from './fusedPositionView';
 import type { TrackFreshness } from './trackFreshness';
+import type { TrackIdentityView } from './trackIdentityView';
 
 export interface TrackView {
   /**
@@ -54,4 +55,5 @@ export interface TrackView {
   freshness: TrackFreshness;
   /** Position combined from all sensors of this aircraft. Entries with the same systemTrackNumber have the same value. Null if the aircraft is no longer tracked. */
   fused: FusedPositionView | null;
+  identity: TrackIdentityView;
 }

@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.adapter.in.opensky.OpenSkyPollResult;
 import dk.helitrack.adapter.in.opensky.OpenSkyStateObservation;
+import dk.helitrack.application.traffic.IdentityService;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
 import dk.helitrack.application.traffic.TrackQueryService;
 import dk.helitrack.application.traffic.TrackStore;
@@ -23,8 +24,9 @@ public class TrafficApiConfiguration {
   }
 
   @Bean
-  TrackQueryService trackQueryService(TrackStore trackStore, Clock clock) {
-    return new TrackQueryService(trackStore, clock);
+  TrackQueryService trackQueryService(
+      TrackStore trackStore, IdentityService identityService, Clock clock) {
+    return new TrackQueryService(trackStore, identityService, clock);
   }
 
   /**

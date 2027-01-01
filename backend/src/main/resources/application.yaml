@@ -85,6 +85,10 @@ helitrack:
   traffic:
     # Single switch between live and simulated surveillance: "simulator" (default) or "opensky" (Sub-Task 1.4.3).
     source: "${HELITRACK_TRAFFIC_SOURCE:simulator}"
+  identity:
+    # ICAO addresses of your own aircraft, comma-separated; they are shown as FRIEND (Sub-Task 3.3.3).
+    # Which aircraft are yours may be sensitive: set it in the environment, never commit it.
+    friendly-addresses: "${HELITRACK_FRIENDLY_ADDRESSES:}"
   receiver:
     # Show tracks from your own 1090 MHz receiver next to the source above (Sub-Task 3.2.6). Needs
     # Kafka and the surveillance gateway running in receiver mode; uses no OpenSky credits.

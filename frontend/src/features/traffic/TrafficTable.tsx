@@ -1,5 +1,6 @@
 import type { TrackView } from '../../api/generated/model';
 import { formatAltitudeFeet, formatSpeedKnots } from '../../shared/aviationFormat';
+import { IdentityBadge } from '../identity/IdentityBadge';
 import { EmergencySquawkBadge, FreshnessBadge, ProvenanceBadge } from './FreshnessBadge';
 import {
   isTrackStale,
@@ -19,6 +20,7 @@ interface TrafficTableProps {
 
 const COLUMNS: readonly { key: TrafficSortColumn; label: string }[] = [
   { key: 'callsign', label: 'Callsign' },
+  { key: 'identity', label: 'Identity' },
   { key: 'aircraftClass', label: 'Type' },
   { key: 'pressureAltitudeFeet', label: 'Altitude (ft)' },
   { key: 'groundSpeedKnots', label: 'Speed (kt)' },
@@ -27,7 +29,7 @@ const COLUMNS: readonly { key: TrafficSortColumn; label: string }[] = [
 ];
 
 /**
- * Accessible, sortable operator traffic table displaying callsign, type, altitude, speed, source,
+ * Accessible, sortable operator traffic table displaying callsign, identity, type, altitude, speed, source,
  * and data age with icon + text freshness indicators (Sub-Task 1.5.4, HT-HMI-01, HT-HMI-02).
  */
 export function TrafficTable({
@@ -109,6 +111,9 @@ export function TrafficTable({
                         emergencySquawk={track.emergencySquawk}
                       />
                     </div>
+                  </td>
+                  <td>
+                    <IdentityBadge track={track} />
                   </td>
                   <td>
                     <span>{track.aircraftClass}</span>

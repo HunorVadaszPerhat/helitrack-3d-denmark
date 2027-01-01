@@ -38,6 +38,13 @@ const FRESH_SIM: TrackView = {
   dataAgeSeconds: 5,
   freshness: 'FRESH',
   fused: null,
+  identity: {
+    identity: 'NEUTRAL',
+    setBy: 'RULE',
+    reason: 'Identifies itself with address and callsign',
+    operatorId: null,
+    since: '2026-12-30T09:59:00Z',
+  },
 };
 
 const STALE_SIM: TrackView = {
@@ -62,6 +69,13 @@ const STALE_SIM: TrackView = {
   dataAgeSeconds: 125,
   freshness: 'STALE',
   fused: null,
+  identity: {
+    identity: 'NEUTRAL',
+    setBy: 'RULE',
+    reason: 'Identifies itself with address and callsign',
+    operatorId: null,
+    since: '2026-12-30T09:59:00Z',
+  },
 };
 
 const FRESH_LIVE_EMERG: TrackView = {
@@ -86,6 +100,13 @@ const FRESH_LIVE_EMERG: TrackView = {
   dataAgeSeconds: 10,
   freshness: 'FRESH',
   fused: null,
+  identity: {
+    identity: 'NEUTRAL',
+    setBy: 'RULE',
+    reason: 'Identifies itself with address and callsign',
+    operatorId: null,
+    since: '2026-12-30T09:59:00Z',
+  },
 };
 
 function InteractiveTrafficHarness({ tracks }: { tracks: readonly TrackView[] }) {
@@ -115,7 +136,7 @@ function InteractiveTrafficHarness({ tracks }: { tracks: readonly TrackView[] })
         onSort={handleSort}
         onSelect={(track) => setSelectedKey(trackKey(track))}
       />
-      <TrackDetailPanel track={selected} />
+      <TrackDetailPanel track={selected} onIdentityChanged={() => {}} />
     </div>
   );
 }

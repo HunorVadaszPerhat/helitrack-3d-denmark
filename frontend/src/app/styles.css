@@ -212,7 +212,7 @@ body {
 
 .ht-traffic-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -504,6 +504,64 @@ body {
   font-size: 0.82rem;
 }
 
+.ht-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
 
+/* Symbol above text: a narrow column, so that the data age stays in view. */
+.ht-table .ht-identity {
+  flex-direction: column;
+  gap: 0;
+}
 
+/* Keeps its size while the symbol library loads, so the table does not jump. */
+.ht-identity-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 46px;
+}
 
+.ht-identity-panel {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ht-border);
+}
+
+.ht-identity-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ht-identity-panel p {
+  margin: 0.25rem 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.ht-identity-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.ht-filter-field input {
+  background: var(--ht-surface-alt);
+  color: var(--ht-text);
+  border: 1px solid var(--ht-border);
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  font: inherit;
+}
+
+.ht-identity-history {
+  padding-left: 1.5rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

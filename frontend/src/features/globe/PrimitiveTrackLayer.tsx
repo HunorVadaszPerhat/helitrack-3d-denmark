@@ -1,24 +1,26 @@
 import {
   BillboardCollection,
+  Cartesian2,
   Color,
   LabelCollection,
-  Math as CesiumMath,
 } from 'cesium';
 import { useEffect, useRef } from 'react';
 import { useCesium } from 'resium';
 import type { TrackView } from '../../api/generated/model';
+import { trackSymbol } from '../identity/trackSymbol';
 import {
-  HELICOPTER_SYMBOL_DATA_URI,
   LABEL_BACKGROUND_COLOR,
   LABEL_HORIZONTAL_ORIGIN,
   LABEL_PIXEL_OFFSET,
   LABEL_VERTICAL_ORIGIN,
+  SYMBOL_ALWAYS_IN_FRONT_METRES,
   trackToCartesian3,
 } from './helicopterGlobe';
 import { clusterTrackLabels } from './renderPerformance';
 
 interface PrimitiveTrackLayerProps {
   tracks: readonly TrackView[];
+  pixelRatio: number;
 }
 
 /**
@@ -28,7 +30,7 @@ interface PrimitiveTrackLayerProps {
  * Bypasses React per-entity reconciliation and Cesium EntityCollection observers so 500+ tracks
  * update well within the 20 ms (50 FPS) frame budget under {@code requestRenderMode}.
  */
-export function PrimitiveTrackLayer({ tracks }: PrimitiveTrackLayerProps) {
+export function PrimitiveTrackLayer({ tracks, pixelRatio }: PrimitiveTrackLayerProps) {
   const { scene } = useCesium();
   const billboardsRef = useRef<BillboardCollection | null>(null);
   const labelsRef = useRef<LabelCollection | null>(null);
@@ -61,12 +63,14 @@ export function PrimitiveTrackLayer({ tracks }: PrimitiveTrackLayerProps) {
 
     billboards.removeAll();
     for (const track of tracks) {
+      const symbol = trackSymbol(track, pixelRatio);
       billboards.add({
         position: trackToCartesian3(track),
-        image: HELICOPTER_SYMBOL_DATA_URI,
-        width: 24,
-        height: 24,
-        rotation: -CesiumMath.toRadians(track.trueTrackDegrees ?? 0),
+        image: symbol.image,
+        width: symbol.width,
+        height: symbol.height,
+        pixelOffset: new Cartesian2(symbol.offsetX, symbol.offsetY),
+        disableDepthTestDistance: SYMBOL_ALWAYS_IN_FRONT_METRES,
       });
     }
 
@@ -87,7 +91,7 @@ export function PrimitiveTrackLayer({ tracks }: PrimitiveTrackLayerProps) {
     }
 
     scene.requestRender();
-  }, [scene, tracks]);
+  }, [scene, tracks, pixelRatio]);
 
   return null;
 }

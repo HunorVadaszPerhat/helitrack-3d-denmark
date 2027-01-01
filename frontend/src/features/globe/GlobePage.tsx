@@ -389,6 +389,7 @@ export default function GlobePage() {
                 >
                   <strong>{track.callsign ?? track.icao24}</strong>
                   <span className="ht-sub-meta"> [{track.provenance}]</span>
+                  <span> · {track.identity.identity}</span>
                   <span> · {formatAltitudeFeet(track.pressureAltitudeFeet)}</span>
                   <span className="ht-sub-meta"> · {formatDataAge(track.dataAgeSeconds)}</span>
                   {isSelected && <span className="ht-sub-meta"> · [CURTAIN]</span>}
@@ -435,6 +436,8 @@ export default function GlobePage() {
           infoBox={false}
           selectionIndicator={false}
           requestRenderMode={true}
+          // Draw in device pixels; otherwise everything is blurred at 200% zoom (Sub-Task 3.3.3).
+          useBrowserRecommendedResolution={false}
           maximumRenderTimeChange={Number.POSITIVE_INFINITY}
         >
           {imageryProvider && <ImageryLayer imageryProvider={imageryProvider} />}

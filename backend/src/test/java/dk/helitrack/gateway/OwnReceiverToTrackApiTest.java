@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.within;
 import dk.helitrack.adapter.in.messaging.OwnReceiverTrackFeeder;
 import dk.helitrack.adapter.in.opensky.OpenSkyClassificationConfiguration;
 import dk.helitrack.adapter.in.opensky.OpenSkyStateClient;
+import dk.helitrack.adapter.in.web.IdentityConfiguration;
 import dk.helitrack.adapter.in.web.TrafficApiConfiguration;
 import dk.helitrack.adapter.out.messaging.EventPipelineMetrics;
 import dk.helitrack.adapter.out.messaging.HeliTrackTopics;
 import dk.helitrack.adapter.out.messaging.SurveillanceRawKafkaProducer;
+import dk.helitrack.application.traffic.FakeIdentityLog;
+import dk.helitrack.application.traffic.IdentityLog;
 import dk.helitrack.application.traffic.TrackQuery;
 import dk.helitrack.application.traffic.TrackQueryService;
 import dk.helitrack.application.traffic.TrackQueryService.TrackSnapshot;
@@ -56,9 +59,11 @@ class OwnReceiverToTrackApiTest {
           .withUserConfiguration(
               OwnReceiverTrackFeeder.class,
               TrafficApiConfiguration.class,
+              IdentityConfiguration.class,
               OpenSkyClassificationConfiguration.class,
               EventPipelineMetrics.class)
           .withBean(Clock.class, Clock::systemUTC)
+          .withBean(IdentityLog.class, FakeIdentityLog::new)
           .withBean(SimpleMeterRegistry.class)
           .withPropertyValues("spring.config.import=");
 

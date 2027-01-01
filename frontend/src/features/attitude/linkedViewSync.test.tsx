@@ -31,6 +31,13 @@ function makeTrack(overrides: Partial<TrackView> = {}): TrackView {
     dataAgeSeconds: 0.2,
     freshness: 'FRESH',
     fused: null,
+    identity: {
+      identity: 'NEUTRAL',
+      setBy: 'RULE',
+      reason: 'Identifies itself with address and callsign',
+      operatorId: null,
+      since: '2026-12-30T09:59:00Z',
+    },
     ...overrides,
   };
 }

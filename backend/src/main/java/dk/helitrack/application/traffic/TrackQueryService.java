@@ -1,6 +1,7 @@
 package dk.helitrack.application.traffic;
 
 import dk.helitrack.domain.airpicture.SystemTrack;
+import dk.helitrack.domain.airpicture.TrackIdentity;
 import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.model.AltitudeUnit;
@@ -27,9 +28,13 @@ public final class TrackQueryService {
       Comparator.comparing(TrackSnapshot::icao24).thenComparing(TrackSnapshot::sourceId);
 
   private final TrackStore trackStore;
+  private final IdentityService identityService;
   private final Clock clock;
 
-  public TrackQueryService(TrackStore trackStore, Clock clock) {
+  public TrackQueryService(
+      TrackStore trackStore, IdentityService identityService, Clock clock) {
+    this.identityService =
+        Objects.requireNonNull(identityService, "identityService must not be null");
     this.trackStore = Objects.requireNonNull(trackStore, "trackStore must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
@@ -71,7 +76,7 @@ public final class TrackQueryService {
     return true;
   }
 
-  private static TrackSnapshot toSnapshot(
+  private TrackSnapshot toSnapshot(
       TrackedAircraft entry, SystemTrack fused, Instant evaluatedAt) {
     TrackState state = entry.trackState();
     PositionReport latest = state.latestReport();
@@ -123,7 +128,8 @@ public final class TrackQueryService {
         latest.timeOfReceipt(),
         ageSeconds,
         freshness,
-        fused);
+        fused,
+        identityService.identityOf(entry.systemTrackNumber(), state.icao24()));
   }
 
   /** Query response snapshot paired with its UTC evaluation timestamp. */
@@ -160,5 +166,6 @@ public final class TrackQueryService {
       Instant timeOfReceipt,
       long dataAgeSeconds,
       TrackFreshness freshness,
-      SystemTrack fused) {}
+      SystemTrack fused,
+      TrackIdentity identity) {}
 }

@@ -144,7 +144,7 @@ export function TrafficPage() {
           onSort={handleSort}
           onSelect={(track) => setSelectedKey(trackKey(track))}
         />
-        <TrackDetailPanel track={selectedTrack} />
+        <TrackDetailPanel track={selectedTrack} onIdentityChanged={() => void loadTracks()} />
       </div>
     </section>
   );

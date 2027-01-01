@@ -16,7 +16,6 @@ import {
   computeTrackOrientation,
   ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE,
   formatTrackDataBlock,
-  HELICOPTER_SYMBOL_DATA_URI,
   MODEL_DISTANCE_CONDITION,
   MODEL_MAX_DISTANCE_METRES,
   SYMBOL_DISTANCE_CONDITION,
@@ -87,11 +86,10 @@ describe('Helicopters on the 3D globe (1.6.3, HT-GEO-02)', () => {
     }
   });
 
-  it('uses a valid local glTF 2.0 helicopter model up close and an offline SVG symbol at distance', () => {
+  it('uses a valid local glTF 2.0 helicopter model up close and a symbol at distance', () => {
     expect(MODEL_DISTANCE_CONDITION.near).toBe(0);
     expect(MODEL_DISTANCE_CONDITION.far).toBe(MODEL_MAX_DISTANCE_METRES);
     expect(SYMBOL_DISTANCE_CONDITION.near).toBe(MODEL_MAX_DISTANCE_METRES);
-    expect(HELICOPTER_SYMBOL_DATA_URI.startsWith('data:image/svg+xml')).toBe(true);
 
     const gltfPath = resolve(__dirname, '../../../public/models/helicopter.gltf');
     const gltf = JSON.parse(readFileSync(gltfPath, 'utf8'));
@@ -103,6 +101,7 @@ describe('Helicopters on the 3D globe (1.6.3, HT-GEO-02)', () => {
   it('formats data block with callsign, altitude, speed, track, source, age, and stale warning', () => {
     const freshBlock = formatTrackDataBlock(ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE);
     expect(freshBlock).toContain('SIMSHU1 [SIM]');
+    expect(freshBlock).toContain('NEUTRAL');
     expect(freshBlock).toContain('1,500 ft');
     expect(freshBlock).toContain('135 kt');
     expect(freshBlock).toContain('276° T');

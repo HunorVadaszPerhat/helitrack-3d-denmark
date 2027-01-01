@@ -163,6 +163,13 @@ export function generateSyntheticDanishTracks(count: number): TrackView[] {
       dataAgeSeconds: i % 15 === 0 ? 90 : 4,
       freshness: i % 15 === 0 ? 'STALE' : 'FRESH',
       fused: null,
+      identity: {
+        identity: (['NEUTRAL', 'FRIEND', 'UNKNOWN', 'SUSPECT'] as const)[i % 4]!,
+        setBy: 'RULE',
+        reason: 'Synthetic',
+        operatorId: null,
+        since: '2026-12-30T09:59:00Z',
+      },
     });
   }
   return tracks;

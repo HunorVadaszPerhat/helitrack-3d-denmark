@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { TrackView } from '../../api/generated/model';
 import {
   formatAltitudeFeet,
@@ -7,17 +8,21 @@ import {
   formatUtcIso,
   formatWgs84Position,
 } from '../../shared/aviationFormat';
+import { IdentityPanel } from '../identity/IdentityPanel';
 import { EmergencySquawkBadge, FreshnessBadge, ProvenanceBadge } from './FreshnessBadge';
 
 interface TrackDetailPanelProps {
   track: TrackView | null;
+  onIdentityChanged: () => void;
 }
 
 /**
  * Aircraft detail panel displaying the full telemetry data block, source, provenance, data age,
  * and UTC timestamps formatted through {@code aviationFormat.ts} (Sub-Tasks 1.5.4, 1.5.5 & 3.3.2).
  */
-export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
+export function TrackDetailPanel({ track, onIdentityChanged }: TrackDetailPanelProps) {
+  const [operatorId, setOperatorId] = useState('');
+
   if (!track) {
     return (
       <aside className="ht-detail-panel" aria-label="Aircraft detail">
@@ -48,6 +53,14 @@ export function TrackDetailPanel({ track }: TrackDetailPanelProps) {
           />
         </div>
       )}
+
+      <IdentityPanel
+        key={`${track.systemTrackNumber}/${track.icao24}`}
+        track={track}
+        operatorId={operatorId}
+        onOperatorIdChange={setOperatorId}
+        onChanged={onIdentityChanged}
+      />
 
       <dl className="ht-detail-grid">
         <div>

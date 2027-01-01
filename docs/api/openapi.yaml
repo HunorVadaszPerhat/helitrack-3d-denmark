@@ -88,6 +88,150 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/tracks/{systemTrackNumber}/identity:
+    post:
+      operationId: setTrackIdentity
+      summary: Set the identity of a track by hand
+      description: >
+        Stays until the next change by hand; rules do not override it.
+      tags:
+        - Traffic
+      parameters:
+        - name: systemTrackNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 65535
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetIdentityRequest'
+      responses:
+        '200':
+          description: The new identity. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackIdentityView'
+        '400':
+          description: Identity, reason or operator is missing or too long.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: No active track has this number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: The track is a different aircraft than the icao24 in the request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The change could not be recorded and was not made.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/tracks/{systemTrackNumber}/identity/release:
+    post:
+      operationId: releaseTrackIdentity
+      summary: Let the rules decide the identity again
+      description: >
+        Ends a decision by hand, or a suspicion raised by a rule.
+      tags:
+        - Traffic
+      parameters:
+        - name: systemTrackNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 65535
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseIdentityRequest'
+      responses:
+        '200':
+          description: The new identity. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackIdentityView'
+        '400':
+          description: Identity, reason or operator is missing or too long.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: No active track has this number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: The track is a different aircraft than the icao24 in the request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The change could not be recorded and was not made.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/tracks/{systemTrackNumber}/identity/history:
+    get:
+      operationId: trackIdentityHistory
+      summary: All recorded identity changes of an active track, oldest first
+      tags:
+        - Traffic
+      parameters:
+        - name: systemTrackNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 65535
+      responses:
+        '200':
+          description: Recorded changes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IdentityChangeView'
+        '404':
+          description: No active track has this number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record cannot be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/v1/feeds/status:
     get:
       operationId: feedStatuses
@@ -146,6 +290,10 @@ components:
         - HT_INVALID_PROVENANCE
         - HT_INVALID_FRESHNESS
         - HT_INVALID_PARAMETER
+        - HT_TRACK_NOT_FOUND
+        - HT_TRACK_CHANGED
+        - HT_INVALID_IDENTITY_CHANGE
+        - HT_IDENTITY_LOG_UNAVAILABLE
     TracksResponse:
       type: object
       additionalProperties: false
@@ -191,6 +339,7 @@ components:
         - dataAgeSeconds
         - freshness
         - fused
+        - identity
       properties:
         systemTrackNumber:
           type: integer
@@ -264,6 +413,8 @@ components:
             systemTrackNumber have the same value. Null if the aircraft is no longer tracked.
           allOf:
             - $ref: '#/components/schemas/FusedPositionView'
+        identity:
+          $ref: '#/components/schemas/TrackIdentityView'
     FusedPositionView:
       type: object
       additionalProperties: false
@@ -300,6 +451,95 @@ components:
         timeOfApplicability:
           type: string
           format: date-time
+    Identity:
+      type: string
+      enum:
+        - FRIEND
+        - NEUTRAL
+        - UNKNOWN
+        - SUSPECT
+    IdentitySetBy:
+      type: string
+      enum:
+        - RULE
+        - OPERATOR
+    TrackIdentityView:
+      type: object
+      additionalProperties: false
+      required:
+        - identity
+        - setBy
+        - reason
+        - operatorId
+        - since
+      properties:
+        identity:
+          $ref: '#/components/schemas/Identity'
+        setBy:
+          $ref: '#/components/schemas/IdentitySetBy'
+        reason:
+          type: string
+        operatorId:
+          type: string
+          nullable: true
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null until the track has been assessed.
+    IdentityChangeView:
+      type: object
+      additionalProperties: false
+      required:
+        - previous
+        - current
+      properties:
+        previous:
+          $ref: '#/components/schemas/Identity'
+        current:
+          $ref: '#/components/schemas/TrackIdentityView'
+    SetIdentityRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - icao24
+        - identity
+        - reason
+        - operatorId
+      properties:
+        icao24:
+          type: string
+          description: Address of the aircraft on the operator's screen; must match the track.
+        identity:
+          $ref: '#/components/schemas/Identity'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+    ReleaseIdentityRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - icao24
+        - reason
+        - operatorId
+      properties:
+        icao24:
+          type: string
+          description: Address of the aircraft on the operator's screen; must match the track.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
     FeedHealthSnapshot:
       type: object
       additionalProperties: false

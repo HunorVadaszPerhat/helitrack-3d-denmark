@@ -36,23 +36,14 @@ export const SYMBOL_DISTANCE_CONDITION = new DistanceDisplayCondition(
   Number.POSITIVE_INFINITY
 );
 
-export const LABEL_PIXEL_OFFSET = new Cartesian2(18, -14);
-export const LABEL_BACKGROUND_COLOR = Color.fromCssColorString('rgba(11, 17, 23, 0.85)');
-
 /**
- * Local inline SVG symbol for distant tracks (pointing North/up; rotated by -trueTrackDegrees
- * on the globe). Zero network requests.
+ * Up to this distance from the camera, track symbols are drawn in front of everything, so that no
+ * label can cover them (Sub-Task 3.3.3). Further away, the Earth hides what is behind it.
  */
-export const HELICOPTER_SYMBOL_DATA_URI =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">' +
-      '<circle cx="16" cy="14" r="10" fill="none" stroke="#4aa8ff" stroke-width="2" stroke-dasharray="3 2"/>' +
-      '<path d="M16 3 L21 18 L16 15 L11 18 Z" fill="#f5b942" stroke="#0b1117" stroke-width="1.2"/>' +
-      '<line x1="16" y1="15" x2="16" y2="28" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<line x1="12" y1="27" x2="20" y2="27" stroke="#f5b942" stroke-width="2" stroke-linecap="round"/>' +
-      '</svg>'
-  );
+export const SYMBOL_ALWAYS_IN_FRONT_METRES = 3_000_000;
+
+export const LABEL_PIXEL_OFFSET = new Cartesian2(36, -14);
+export const LABEL_BACKGROUND_COLOR = Color.fromCssColorString('rgba(11, 17, 23, 0.85)');
 
 /**
  * Converts a track's WGS-84 position and altitude into Cesium Earth-centred Cartesian3
@@ -87,7 +78,7 @@ export function computeTrackOrientation(
 
 /**
  * Formats the multi-line operator data block shown beside each helicopter on the 3D globe
- * (Sub-Tasks 1.6.3 & 3.3.2, HT-HMI-01, HT-HMI-02, HT-RAP-02).
+ * (Sub-Tasks 1.6.3, 3.3.2 & 3.3.3, HT-HMI-01, HT-HMI-02, HT-RAP-02).
  */
 export function formatTrackDataBlock(track: TrackView): string {
   const ident = track.callsign ?? track.icao24;
@@ -103,7 +94,7 @@ export function formatTrackDataBlock(track: TrackView): string {
   const quality = formatPositionQuality(track.fused);
 
   return (
-    `${ident} [${provTag}]${staleSuffix}\n${alt} · ${spd} · ${trk}\n` +
+    `${ident} [${provTag}]${staleSuffix}\n${track.identity.identity}\n${alt} · ${spd} · ${trk}\n` +
     `${sensors} · ${age}\nPOS ${quality}`
   );
 }
@@ -137,4 +128,11 @@ export const ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE: TrackView = {
   dataAgeSeconds: 2,
   freshness: 'FRESH',
   fused: null,
+  identity: {
+    identity: 'NEUTRAL',
+    setBy: 'RULE',
+    reason: 'Identifies itself with address and callsign',
+    operatorId: null,
+    since: '2026-12-30T09:59:00Z',
+  },
 };

@@ -8,11 +8,41 @@
  */
 import type {
   FeedHealthSnapshot,
+  IdentityChangeView,
   ListTracksParams,
   ProblemDetail,
+  ReleaseIdentityRequest,
+  SetIdentityRequest,
+  TrackIdentityView,
   TracksResponse
 } from './model';
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
 
 export type listTracksResponse200 = {
   data: TracksResponse
@@ -68,6 +98,191 @@ export const listTracks = async (params?: ListTracksParams, options?: RequestIni
 
   const data: listTracksResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as listTracksResponse
+}
+
+
+
+export type setTrackIdentityResponse200 = {
+  data: TrackIdentityView
+  status: 200
+}
+
+export type setTrackIdentityResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type setTrackIdentityResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type setTrackIdentityResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type setTrackIdentityResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type setTrackIdentityResponseSuccess = (setTrackIdentityResponse200) & {
+  headers: Headers;
+};
+export type setTrackIdentityResponseError = (setTrackIdentityResponse400 | setTrackIdentityResponse404 | setTrackIdentityResponse409 | setTrackIdentityResponse503) & {
+  headers: Headers;
+};
+
+export type setTrackIdentityResponse = (setTrackIdentityResponseSuccess | setTrackIdentityResponseError)
+
+export const getSetTrackIdentityUrl = (systemTrackNumber: number,) => {
+
+
+
+
+  return `/api/v1/tracks/${systemTrackNumber}/identity`
+}
+
+/**
+ * Stays until the next change by hand; rules do not override it.
+ * @summary Set the identity of a track by hand
+ */
+export const setTrackIdentity = async (systemTrackNumber: number,
+    setIdentityRequest: SetIdentityRequest, options?: RequestInit): Promise<setTrackIdentityResponse> => {
+
+  const res = await fetch(getSetTrackIdentityUrl(systemTrackNumber),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', setIdentityRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setTrackIdentityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setTrackIdentityResponse
+}
+
+
+
+export type releaseTrackIdentityResponse200 = {
+  data: TrackIdentityView
+  status: 200
+}
+
+export type releaseTrackIdentityResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type releaseTrackIdentityResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type releaseTrackIdentityResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type releaseTrackIdentityResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type releaseTrackIdentityResponseSuccess = (releaseTrackIdentityResponse200) & {
+  headers: Headers;
+};
+export type releaseTrackIdentityResponseError = (releaseTrackIdentityResponse400 | releaseTrackIdentityResponse404 | releaseTrackIdentityResponse409 | releaseTrackIdentityResponse503) & {
+  headers: Headers;
+};
+
+export type releaseTrackIdentityResponse = (releaseTrackIdentityResponseSuccess | releaseTrackIdentityResponseError)
+
+export const getReleaseTrackIdentityUrl = (systemTrackNumber: number,) => {
+
+
+
+
+  return `/api/v1/tracks/${systemTrackNumber}/identity/release`
+}
+
+/**
+ * Ends a decision by hand, or a suspicion raised by a rule.
+ * @summary Let the rules decide the identity again
+ */
+export const releaseTrackIdentity = async (systemTrackNumber: number,
+    releaseIdentityRequest: ReleaseIdentityRequest, options?: RequestInit): Promise<releaseTrackIdentityResponse> => {
+
+  const res = await fetch(getReleaseTrackIdentityUrl(systemTrackNumber),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', releaseIdentityRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: releaseTrackIdentityResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as releaseTrackIdentityResponse
+}
+
+
+
+export type trackIdentityHistoryResponse200 = {
+  data: IdentityChangeView[]
+  status: 200
+}
+
+export type trackIdentityHistoryResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type trackIdentityHistoryResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type trackIdentityHistoryResponseSuccess = (trackIdentityHistoryResponse200) & {
+  headers: Headers;
+};
+export type trackIdentityHistoryResponseError = (trackIdentityHistoryResponse404 | trackIdentityHistoryResponse503) & {
+  headers: Headers;
+};
+
+export type trackIdentityHistoryResponse = (trackIdentityHistoryResponseSuccess | trackIdentityHistoryResponseError)
+
+export const getTrackIdentityHistoryUrl = (systemTrackNumber: number,) => {
+
+
+
+
+  return `/api/v1/tracks/${systemTrackNumber}/identity/history`
+}
+
+/**
+ * @summary All recorded identity changes of an active track, oldest first
+ */
+export const trackIdentityHistory = async (systemTrackNumber: number, options?: RequestInit): Promise<trackIdentityHistoryResponse> => {
+
+  const res = await fetch(getTrackIdentityHistoryUrl(systemTrackNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: trackIdentityHistoryResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as trackIdentityHistoryResponse
 }
 
 

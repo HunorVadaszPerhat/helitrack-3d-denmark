@@ -7,8 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.application.traffic.FakeIdentityLog;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
 import dk.helitrack.application.traffic.TrackQueryService;
+import dk.helitrack.domain.airpicture.Identity;
+import dk.helitrack.domain.airpicture.TrackIdentity;
 import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.classification.ClassificationConfidence;
@@ -101,7 +104,9 @@ class OpenApiContractSyncTest {
     Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     TracksController tracksController =
-        new TracksController(new TrackQueryService(store, fixedClock), registry);
+        new TracksController(
+            new TrackQueryService(
+                store, FakeIdentityLog.serviceFor(store, fixedClock), fixedClock), registry);
     OpenSkyFeedHealthMonitor monitor =
         new OpenSkyFeedHealthMonitor("opensky-live", 3, Duration.ofSeconds(90), registry, fixedClock);
     FeedStatusController feedStatusController = new FeedStatusController(monitor);
@@ -128,6 +133,8 @@ class OpenApiContractSyncTest {
     assertThat(fieldNames(root.path("tracks").get(0))).isEqualTo(schemaPropertyNames("TrackView"));
     assertThat(fieldNames(root.path("tracks").get(0).path("fused")))
         .isEqualTo(schemaPropertyNames("FusedPositionView"));
+    assertThat(fieldNames(root.path("tracks").get(0).path("identity")))
+        .isEqualTo(schemaPropertyNames("TrackIdentityView"));
   }
 
   @Test
@@ -167,6 +174,8 @@ class OpenApiContractSyncTest {
     assertEnumSync("ClassificationConfidence", ClassificationConfidence.values());
     assertEnumSync("FeedHealthState", FeedHealthState.values());
     assertEnumSync("ApiErrorCode", ApiErrorCode.values());
+    assertEnumSync("Identity", Identity.values());
+    assertEnumSync("IdentitySetBy", TrackIdentity.SetBy.values());
   }
 
   @SuppressWarnings("unchecked")

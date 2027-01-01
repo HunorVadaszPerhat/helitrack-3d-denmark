@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.application.traffic.FakeIdentityLog;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
 import dk.helitrack.application.traffic.TrackQueryService;
 import dk.helitrack.domain.classification.AircraftClass;
@@ -61,7 +62,7 @@ class TracksControllerContractTest {
     store = new InMemoryTrackStore();
     meterRegistry = new SimpleMeterRegistry();
     Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
-    TrackQueryService queryService = new TrackQueryService(store, fixedClock);
+    TrackQueryService queryService = new TrackQueryService(store, FakeIdentityLog.serviceFor(store, fixedClock), fixedClock);
     TracksController controller = new TracksController(queryService, meterRegistry);
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
