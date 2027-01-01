@@ -116,7 +116,7 @@ class ReleasePolicyTest {
       boolean tracked,
       long age) {
     FusedEstimate estimate =
-        new FusedEstimate(55, 12, 50, 90, 20, Map.of(FlightPhase.values()[0], 1.0), NOW);
+        new FusedEstimate(55, 12, 50, 90, 0, 20, 2, 0, Map.of(FlightPhase.values()[0], 1.0), NOW);
     return new TrackSnapshot(
         number,
         address,

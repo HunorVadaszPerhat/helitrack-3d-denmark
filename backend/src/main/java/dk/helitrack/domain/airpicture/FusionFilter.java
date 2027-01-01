@@ -84,13 +84,24 @@ final class FusionFilter {
       double north,
       double eastSpeed,
       double northSpeed,
+      double turnRate,
+      double turnRateSigma,
       Covariance2 position,
       Covariance2 velocity,
       Map<FlightPhase, Double> phases) {
 
     private State withExtraError(Covariance2 extra) {
       return new State(
-          time, east, north, eastSpeed, northSpeed, position.plus(extra), velocity, phases);
+          time,
+          east,
+          north,
+          eastSpeed,
+          northSpeed,
+          turnRate,
+          turnRateSigma,
+          position.plus(extra),
+          velocity,
+          phases);
     }
   }
 
@@ -377,7 +388,17 @@ final class FusionFilter {
     }
     double[] x = mean(models, weights);
     double[][] p = spread(models, weights, x);
-    return new State(time, x[0], x[1], x[2], x[3], block(p, 0), block(p, 2), phases);
+    return new State(
+        time,
+        x[0],
+        x[1],
+        x[2],
+        x[3],
+        x[TURN_RATE],
+        Math.sqrt(p[TURN_RATE][TURN_RATE]),
+        block(p, 0),
+        block(p, 2),
+        phases);
   }
 
   private static double[] mean(Model[] models, double[] weights) {

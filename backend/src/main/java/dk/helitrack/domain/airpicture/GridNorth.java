@@ -6,14 +6,14 @@ package dk.helitrack.domain.airpicture;
  * <p>The grid lines are parallel, the meridians are not. They agree at 9° E only. Over Bornholm the
  * difference is almost 5°, which would turn a 120 kt track into a sideways error of 10 kt.
  */
-final class GridNorth {
+public final class GridNorth {
 
   private static final double CENTRAL_MERIDIAN_DEGREES = 9.0;
 
   private GridNorth() {}
 
   /** Add to a grid bearing to get the true bearing; subtract to go the other way. */
-  static double convergenceDegrees(double latitudeDegrees, double longitudeDegrees) {
+  public static double convergenceDegrees(double latitudeDegrees, double longitudeDegrees) {
     double east = Math.toRadians(longitudeDegrees - CENTRAL_MERIDIAN_DEGREES);
     return Math.toDegrees(
         Math.atan(Math.tan(east) * Math.sin(Math.toRadians(latitudeDegrees))));

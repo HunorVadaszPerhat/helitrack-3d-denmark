@@ -6,6 +6,7 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 
 - [Architecture Decision Records (ADRs)](adr/README.md) — Technology and architectural choices with rejected options (`HT-PLT-03`).
 - [Fusion Error Table](verification/fusion-error-table.md) — Fused position against each single sensor, per flight phase (`HT-RAP-02`).
+- [Look-Ahead Coverage Table](verification/look-ahead-coverage.md) — How often aircraft stay inside the terrain look-ahead volume.
 - [Local Infrastructure Start-Up Runbook](runbooks/local-startup.md) — Clean-clone setup, health verification, and troubleshooting (`HT-PLT-01`).
 - [Own 1090 MHz Receiver Runbook](runbooks/own-receiver.md) — Optional: show aircraft heard by your own antenna (`HT-SUR-03`).
 - [Track Identity Runbook](runbooks/track-identity.md) — Set friend, neutral, unknown or suspect, and read the record of changes.

@@ -3,10 +3,15 @@ package dk.helitrack.adapter.out.terrain;
 import dk.helitrack.domain.terrain.TerrainBlock;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.CRC32C;
 
 /**
@@ -23,6 +28,9 @@ public final class TerrainBlockFiles {
   private static final int HEADER_BYTES = 3 * Integer.BYTES;
   private static final int CELL_BYTES = TerrainBlock.CELLS * TerrainBlock.CELLS * Short.BYTES;
   private static final int FILE_BYTES = HEADER_BYTES + CELL_BYTES + Integer.BYTES;
+
+  private static final Pattern FILE_NAME =
+      Pattern.compile("terrain_10km_(-?\\d{1,6})_(-?\\d{1,6})\\.bin");
 
   private final Path directory;
 
@@ -49,6 +57,23 @@ public final class TerrainBlockFiles {
     short[] cells = new short[TerrainBlock.CELLS * TerrainBlock.CELLS];
     data.asShortBuffer().get(cells);
     return Optional.of(TerrainBlock.fromDecimetres(key, cells));
+  }
+
+  /** Loads all blocks. One damaged file stops it, so that a hill cannot go missing unnoticed. */
+  public List<TerrainBlock> loadAll() throws IOException {
+    List<TerrainBlock> blocks = new ArrayList<>();
+    try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "terrain_10km_*.bin")) {
+      for (Path file : files) {
+        Matcher name = FILE_NAME.matcher(file.getFileName().toString());
+        if (!name.matches()) {
+          throw new IOException("Not the name of a terrain file: " + file);
+        }
+        int north = Integer.parseInt(name.group(1));
+        int east = Integer.parseInt(name.group(2));
+        blocks.add(load(new TerrainBlock.Key(east, north)).orElseThrow());
+      }
+    }
+    return blocks;
   }
 
   /** Replaces the file of the block. Anyone who reads meanwhile sees the old or the new one. */

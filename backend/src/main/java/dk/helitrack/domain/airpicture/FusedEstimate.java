@@ -9,8 +9,11 @@ import java.util.Map;
  *
  * @param groundSpeedMps speed over the ground in m/s
  * @param trueTrackDegrees direction of movement, clockwise from true north
+ * @param turnRateDegreesPerSecond positive to the right, 0 in straight flight
  * @param uncertainty95Metres the aircraft is within this distance in about 95% of cases ({@code
  *     HT-RAP-02}). It follows the error ellipse in its longest direction, so it never flatters.
+ * @param velocityUncertainty95Mps the same for the velocity, in m/s
+ * @param turnRateUncertainty95 the same for the turn rate, in degrees per second
  * @param phaseProbabilities how likely each flight phase is; adds up to 1
  * @param time the moment at which all of this applies
  */
@@ -19,7 +22,10 @@ public record FusedEstimate(
     double longitudeDegrees,
     double groundSpeedMps,
     double trueTrackDegrees,
+    double turnRateDegreesPerSecond,
     double uncertainty95Metres,
+    double velocityUncertainty95Mps,
+    double turnRateUncertainty95,
     Map<FlightPhase, Double> phaseProbabilities,
     Instant time) {
 
@@ -36,7 +42,10 @@ public record FusedEstimate(
         point.longitudeDegrees(),
         Math.hypot(state.eastSpeed(), state.northSpeed()),
         ((trueTrack % 360) + 360) % 360,
+        Math.toDegrees(state.turnRate()),
         SIGMAS_95 * state.position().largestSigma(),
+        SIGMAS_95 * state.velocity().largestSigma(),
+        1.96 * Math.toDegrees(state.turnRateSigma()),
         state.phases(),
         state.time());
   }

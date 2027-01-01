@@ -23,6 +23,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0013](0013-interference-monitor.md) | Suspected jamming and spoofing per grid cell, when several aircraft agree | Accepted | 2027-01-01 | 3.3 | `HT-RAP-02` |
 | [ADR-0014](0014-tactical-exchange.md) | Cursor on Target for TAK clients; nothing leaves without a release rule | Accepted | 2027-01-01 | 3.3 | `HT-RAP-03` |
 | [ADR-0015](0015-elevation-grid.md) | 10 m elevation grid that keeps the highest ground, as files on disk | Accepted | 2027-01-01 | 3.4 | `HT-TWS-02` |
+| [ADR-0016](0016-look-ahead-volume.md) | Look-ahead volume that covers every likely path, searched from coarse to fine | Accepted | 2027-01-01 | 3.4 | `HT-TWS-01` |
 
 ## Standard Structure
 

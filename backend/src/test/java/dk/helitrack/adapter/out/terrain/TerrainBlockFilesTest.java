@@ -71,4 +71,26 @@ class TerrainBlockFilesTest {
     Files.copy(files.file(KEY), files.file(other));
     assertThatThrownBy(() -> files.load(other)).hasMessageContaining("its name says");
   }
+
+  @Test
+  @DisplayName("Loads all blocks, and stops if one of them is damaged")
+  void loadsAll() throws IOException {
+    TerrainBlock west = new TerrainBlock(new TerrainBlock.Key(-1, 617));
+    west.raise(0, 0, 12);
+    files.save(west);
+    Files.writeString(directory.resolve("notes.txt"), "not terrain");
+    assertThat(files.loadAll())
+        .extracting(TerrainBlock::key)
+        .containsExactlyInAnyOrder(KEY, west.key());
+
+    Files.write(files.file(KEY), new byte[10]);
+    assertThatThrownBy(() -> files.loadAll()).hasMessageContaining("Damaged");
+  }
+
+  @Test
+  @DisplayName("A terrain file with a strange name is reported, and not left out")
+  void strangeName() throws IOException {
+    Files.copy(files.file(KEY), directory.resolve("terrain_10km_617_72 (1).bin"));
+    assertThatThrownBy(() -> files.loadAll()).hasMessageContaining("Not the name");
+  }
 }

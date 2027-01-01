@@ -25,7 +25,7 @@ public final class TerrainBlock {
   public static final double MAX_HEIGHT = 1_000;
 
   /** No height is known. This is not the same as 0 m, which is the sea. */
-  private static final short UNKNOWN = Short.MIN_VALUE;
+  static final short UNKNOWN = Short.MIN_VALUE;
 
   /**
    * Name of a block.
@@ -110,6 +110,11 @@ public final class TerrainBlock {
   public OptionalDouble highestMetres(int column, int row) {
     short value = decimetres[index(column, row)];
     return value == UNKNOWN ? OptionalDouble.empty() : OptionalDouble.of(value / 10.0);
+  }
+
+  /** The stored height of a cell, or {@link #UNKNOWN}. */
+  short decimetres(int column, int row) {
+    return decimetres[row * CELLS + column];
   }
 
   public int knownCells() {

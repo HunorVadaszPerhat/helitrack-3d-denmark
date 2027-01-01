@@ -40,7 +40,7 @@ Any reduction loses detail. The usual one, the average, cuts off hilltops, and t
 - The terrain model is the bare ground. **Trees, buildings, masts and turbines are not in it.** Turbines are checked separately (Feature 2.6). The surface model of the same agency has the same format and could be added to the same grid.
 - The promise is about the source data. Ground that has changed since the survey is not covered.
 - Lower ground in a newer survey does not lower the grid. To replace a survey, build into a new directory.
-- Height above ground (2.4.4) still uses the coarse grid. Sub-task 3.4.2 is the first to read the new one.
+- Height above ground (2.4.4) still uses the coarse grid. The search of Sub-task 3.4.2 (ADR-0016) is the first to read the new one.
 
 ## Traceability
 - `HT-TWS-02`: `TerrainBlockTest`, `ElevationPipelineTest`, and `check` on the real data.
