@@ -89,6 +89,17 @@ helitrack:
     # ICAO addresses of your own aircraft, comma-separated; they are shown as FRIEND (Sub-Task 3.3.3).
     # Which aircraft are yours may be sensitive: set it in the environment, never commit it.
     friendly-addresses: "${HELITRACK_FRIENDLY_ADDRESSES:}"
+  tactical:
+    # Cursor on Target server for TAK clients on this computer (Sub-Task 3.3.5). See
+    # docs/runbooks/tactical-exchange.md.
+    enabled: "${HELITRACK_TACTICAL_ENABLED:false}"
+    port: "${HELITRACK_TACTICAL_PORT:8087}"
+    # Release rule (HT-RAP-03). A track leaves only if it is of this kind (SIMULATED or LIVE) ...
+    provenance: "${HELITRACK_TACTICAL_PROVENANCE:SIMULATED}"
+    # ... its identity is listed here (FRIEND, NEUTRAL, UNKNOWN, SUSPECT; empty releases nothing) ...
+    release-identities: "${HELITRACK_TACTICAL_RELEASE_IDENTITIES:}"
+    # ... and its ICAO address is not listed here. May be sensitive: never commit it.
+    withheld-addresses: "${HELITRACK_TACTICAL_WITHHELD_ADDRESSES:}"
   receiver:
     # Show tracks from your own 1090 MHz receiver next to the source above (Sub-Task 3.2.6). Needs
     # Kafka and the surveillance gateway running in receiver mode; uses no OpenSky credits.

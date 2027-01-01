@@ -27,6 +27,7 @@ import {
 } from './danishPresets';
 import { AirspaceVolumeLayer } from './AirspaceVolumeLayer';
 import type { AirspaceVolume3dDto } from './airspaceVolumeGeometry';
+import { ExternalContactLayer } from './ExternalContactLayer';
 import { FlightTrailLayer } from './FlightTrailLayer';
 import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
@@ -42,6 +43,7 @@ import { selectRenderMode } from './renderPerformance';
 import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
 import type { FeedConnectivityState } from '../live/frozenPictureWatchdog';
 import type { RegionalWeatherResponse } from '../weather/RegionalWeatherPanel';
+import { useTacticalExchange } from '../tactical/useTacticalExchange';
 import { WeatherLayerOverlay } from '../weather/WeatherLayerOverlay';
 import { LinkedAttitudeInspector } from '../attitude/LinkedAttitudeInspector';
 import {
@@ -89,6 +91,11 @@ export default function GlobePage() {
 
   // Null while the monitor cannot be reached: "unknown" must not look like "nothing found".
   const [interferenceAreas, setInterferenceAreas] = useState<InterferenceArea[] | null>([]);
+
+  const tactical = useTacticalExchange();
+  useEffect(() => {
+    viewerRef.current?.cesiumElement?.scene.requestRender();
+  }, [tactical]);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -489,6 +496,7 @@ export default function GlobePage() {
           {showWindFarmLayer && <WindFarmLayer geometries={obstacleData?.geometries ?? []} />}
           <InterferenceLayer areas={interferenceAreas ?? []} />
           <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
+          <ExternalContactLayer contacts={tactical?.contacts ?? []} />
           <HelicopterTrackLayer tracks={tracks} />
         </Viewer>
       </div>

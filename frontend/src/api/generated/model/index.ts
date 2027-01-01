@@ -9,8 +9,10 @@
 
 export * from './aircraftClass';
 export * from './apiErrorCode';
+export * from './claimedAffiliation';
 export * from './classificationConfidence';
 export * from './dataProvenance';
+export * from './externalContact';
 export * from './feedHealthSnapshot';
 export * from './feedHealthState';
 export * from './fusedPositionView';
@@ -22,8 +24,10 @@ export * from './interferenceResponse';
 export * from './interferenceSuspicion';
 export * from './listTracksParams';
 export * from './problemDetail';
+export * from './releasedTrack';
 export * from './releaseIdentityRequest';
 export * from './setIdentityRequest';
+export * from './tacticalExchangeStatus';
 export * from './trackFreshness';
 export * from './trackIdentityView';
 export * from './tracksResponse';

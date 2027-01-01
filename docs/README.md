@@ -10,3 +10,4 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 - [Own 1090 MHz Receiver Runbook](runbooks/own-receiver.md) — Optional: show aircraft heard by your own antenna (`HT-SUR-03`).
 - [Track Identity Runbook](runbooks/track-identity.md) — Set friend, neutral, unknown or suspect, and read the record of changes.
 - [Interference Runbook](runbooks/interference.md) — Read and test the marks for suspected jamming and spoofing.
+- [Tactical Exchange Runbook](runbooks/tactical-exchange.md) — Share released tracks with TAK clients (`HT-RAP-03`).

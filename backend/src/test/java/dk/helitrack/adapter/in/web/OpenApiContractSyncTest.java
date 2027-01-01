@@ -9,8 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.interference.InterferenceService;
+import dk.helitrack.application.tactical.ExternalContact;
+import dk.helitrack.application.tactical.ReleasePolicy;
+import dk.helitrack.application.tactical.TacticalExchangeService;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.FakeIdentityLog;
+import dk.helitrack.application.traffic.IdentityService;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
 import dk.helitrack.application.traffic.TrackQueryService;
 import dk.helitrack.domain.airpicture.Identity;
@@ -170,6 +174,62 @@ class OpenApiContractSyncTest {
   }
 
   @Test
+  void tacticalEndpointPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
+    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    InMemoryTrackStore store = new InMemoryTrackStore(clock);
+    store.upsert(
+        new PositionReport(
+            Icao24.of("458801"),
+            NOW,
+            NOW,
+            SurveillanceSource.simulated("helitrack-simulator"),
+            Wgs84Position.of(55.1, 14.8),
+            null,
+            null,
+            Callsign.of("SIMR44A"),
+            null,
+            null,
+            null,
+            ReportQuality.unknown(false)),
+        null);
+    IdentityService identities = FakeIdentityLog.serviceFor(store, clock);
+    identities.applyRules();
+    TacticalExchangeService exchange =
+        new TacticalExchangeService(
+            new TrackQueryService(store, identities, clock),
+            new ReleasePolicy(DataProvenance.SIMULATED, Set.of(Identity.NEUTRAL), Set.of()),
+            true,
+            clock);
+    exchange.receive(
+        new ExternalContact(
+            "ANDROID-1",
+            null,
+            ExternalContact.Affiliation.FRIEND,
+            DataProvenance.SIMULATED,
+            Wgs84Position.of(55.07, 14.75),
+            NOW.minusSeconds(4),
+            NOW.plusSeconds(60)));
+
+    String body =
+        MockMvcBuilders.standaloneSetup(new TacticalExchangeController(exchange, clock))
+            .build()
+            .perform(get("/api/v1/tactical"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    JsonNode root = JSON.readTree(body);
+    assertThat(fieldNames(root)).isEqualTo(schemaPropertyNames("TacticalExchangeStatus"));
+    assertThat(root.path("releasedTracks")).hasSize(1);
+    assertThat(fieldNames(root.path("releasedTracks").get(0)))
+        .isEqualTo(schemaPropertyNames("ReleasedTrack"));
+    JsonNode contact = root.path("contacts").get(0);
+    assertThat(fieldNames(contact)).isEqualTo(schemaPropertyNames("ExternalContact"));
+    assertThat(contact.path("ageSeconds").asInt()).isEqualTo(4);
+  }
+
+  @Test
   void tracksEndpointPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
     String body =
         mockMvc
@@ -228,6 +288,7 @@ class OpenApiContractSyncTest {
     assertEnumSync("ApiErrorCode", ApiErrorCode.values());
     assertEnumSync("Identity", Identity.values());
     assertEnumSync("IdentitySetBy", TrackIdentity.SetBy.values());
+    assertEnumSync("ClaimedAffiliation", ExternalContact.Affiliation.values());
     assertEnumSync("InterferenceSuspicion", InterferenceArea.Suspicion.values());
   }
 

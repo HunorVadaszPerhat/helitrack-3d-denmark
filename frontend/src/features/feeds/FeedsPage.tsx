@@ -6,6 +6,8 @@ import {
   PipelineHealthPanel,
   type PipelineMetricsSnapshot,
 } from './PipelineHealthPanel';
+import { TacticalExchangePanel } from '../tactical/TacticalExchangePanel';
+import { useTacticalExchange } from '../tactical/useTacticalExchange';
 import {
   RegionalWeatherPanel,
   type RegionalWeatherResponse,
@@ -23,6 +25,7 @@ export function FeedsPage() {
   const [pipelineError, setPipelineError] = useState<string | null>(null);
   const [weather, setWeather] = useState<RegionalWeatherResponse | null>(null);
   const [weatherError, setWeatherError] = useState<string | null>(null);
+  const tactical = useTacticalExchange();
 
   useEffect(() => {
     let active = true;
@@ -100,6 +103,8 @@ export function FeedsPage() {
           </ul>
         )}
       </section>
+
+      <TacticalExchangePanel status={tactical} />
 
       <RegionalWeatherPanel weather={weather} error={weatherError} />
 

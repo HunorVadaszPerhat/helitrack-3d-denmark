@@ -21,6 +21,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0011](0011-track-fusion-imm.md) | Plot-level IMM track fusion with estimated radar bias | Accepted | 2027-01-01 | 3.3 | `HT-RAP-02`, `HT-SUR-03` |
 | [ADR-0012](0012-track-identity-and-symbols.md) | Track identity by rule or by hand, recorded first; APP-6 symbols | Accepted | 2027-01-01 | 3.3 | `HT-HMI-02` |
 | [ADR-0013](0013-interference-monitor.md) | Suspected jamming and spoofing per grid cell, when several aircraft agree | Accepted | 2027-01-01 | 3.3 | `HT-RAP-02` |
+| [ADR-0014](0014-tactical-exchange.md) | Cursor on Target for TAK clients; nothing leaves without a release rule | Accepted | 2027-01-01 | 3.3 | `HT-RAP-03` |
 
 ## Standard Structure
 

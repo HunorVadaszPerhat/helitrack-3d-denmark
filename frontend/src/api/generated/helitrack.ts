@@ -14,6 +14,7 @@ import type {
   ProblemDetail,
   ReleaseIdentityRequest,
   SetIdentityRequest,
+  TacticalExchangeStatus,
   TrackIdentityView,
   TracksResponse
 } from './model';
@@ -372,6 +373,50 @@ export const interference = async ( options?: RequestInit): Promise<interference
 
   const data: interferenceResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as interferenceResponse
+}
+
+
+
+export type tacticalExchangeResponse200 = {
+  data: TacticalExchangeStatus
+  status: 200
+}
+
+export type tacticalExchangeResponseSuccess = (tacticalExchangeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type tacticalExchangeResponse = (tacticalExchangeResponseSuccess)
+
+export const getTacticalExchangeUrl = () => {
+
+
+
+
+  return `/api/v1/tactical`
+}
+
+/**
+ * Shows the release rule, the tracks that it lets out right now, the connected clients, and what those clients reported (HT-RAP-03). Reported contacts are not verified and are never tracks.
+ * @summary Query the exchange with other tactical systems
+ */
+export const tacticalExchange = async ( options?: RequestInit): Promise<tacticalExchangeResponse> => {
+
+  const res = await fetch(getTacticalExchangeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: tacticalExchangeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as tacticalExchangeResponse
 }
 
 

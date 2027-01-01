@@ -267,8 +267,113 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InterferenceResponse'
+  /api/v1/tactical:
+    get:
+      operationId: tacticalExchange
+      summary: Query the exchange with other tactical systems
+      description: >
+        Shows the release rule, the tracks that it lets out right now, the connected clients, and
+        what those clients reported (HT-RAP-03). Reported contacts are not verified and are never
+        tracks.
+      tags:
+        - Traffic
+      responses:
+        '200':
+          description: State of the exchange.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TacticalExchangeStatus'
 components:
   schemas:
+    TacticalExchangeStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - provenance
+        - releasedIdentities
+        - releasedTracks
+        - clients
+        - contacts
+      properties:
+        enabled:
+          type: boolean
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        releasedIdentities:
+          type: array
+          description: Only tracks with one of these identities are released; none if empty.
+          items:
+            $ref: '#/components/schemas/Identity'
+        releasedTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleasedTrack'
+        clients:
+          type: array
+          description: Network addresses of the connected clients.
+          items:
+            type: string
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalContact'
+    ReleasedTrack:
+      type: object
+      additionalProperties: false
+      required:
+        - systemTrackNumber
+        - icao24
+        - callsign
+      properties:
+        systemTrackNumber:
+          type: integer
+          format: int32
+        icao24:
+          type: string
+        callsign:
+          type: string
+          nullable: true
+    ClaimedAffiliation:
+      type: string
+      enum:
+        - FRIEND
+        - NEUTRAL
+        - UNKNOWN
+        - SUSPECT
+        - HOSTILE
+    ExternalContact:
+      type: object
+      additionalProperties: false
+      required:
+        - uid
+        - callsign
+        - claimedAffiliation
+        - provenance
+        - latitude
+        - longitude
+        - ageSeconds
+      properties:
+        uid:
+          type: string
+        callsign:
+          type: string
+          nullable: true
+        claimedAffiliation:
+          $ref: '#/components/schemas/ClaimedAffiliation'
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        ageSeconds:
+          type: integer
+          format: int64
+          description: Time since the contact was received.
     InterferenceResponse:
       type: object
       additionalProperties: false
