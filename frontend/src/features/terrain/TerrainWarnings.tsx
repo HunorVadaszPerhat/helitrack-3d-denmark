@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { acknowledgeAlert, clearAlert } from '../../api/generated/helitrack';
+import { acknowledgeAlert, clearAlert, terrainWarnings } from '../../api/generated/helitrack';
 import type {
   TerrainWarning,
   TerrainWarningGapReason,
   TerrainWarningKind,
+  TerrainWarningStatus,
 } from '../../api/generated/model';
-import { useTerrainWarnings, type TerrainWarningsView } from './useTerrainWarnings';
+import { useCurrentStatus, type StatusView } from '../alerting/useCurrentStatus';
+
+type TerrainWarningsView = StatusView<TerrainWarningStatus>;
 
 const KIND_TEXT: Record<TerrainWarningKind, string> = {
   TERRAIN: 'terrain',
@@ -25,7 +28,7 @@ const GAP_TEXT: Record<TerrainWarningGapReason, string> = {
 
 /** Terrain warnings for every page (Sub-Task 3.4.3). */
 export function TerrainWarnings() {
-  return <TerrainWarningsBar view={useTerrainWarnings()} />;
+  return <TerrainWarningsBar view={useCurrentStatus(terrainWarnings)} />;
 }
 
 /**

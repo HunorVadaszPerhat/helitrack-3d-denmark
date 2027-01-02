@@ -100,8 +100,10 @@ class FlightMonitorTest {
     flight = report(flight, Kind.LANDING, 20, 1, null);
     assertCall(flight, CallKind.TAKE_OFF, 2, 45);
     OffshoreFlight onDeck = flight;
-    assertThatThrownBy(() -> report(onDeck, Kind.OPERATIONS_NORMAL, 30, null, null))
+    assertThatThrownBy(() -> report(onDeck, Kind.RADAR_SERVICE_ON, 30, null, null))
         .hasMessage("SIMSHU1 is on D40. Report the take-off first");
+    // The crew may stay longer than planned, and can say so.
+    assertCall(report(onDeck, Kind.OPERATIONS_NORMAL, 30, null, 60), CallKind.TAKE_OFF, 2, 60);
     assertThatThrownBy(() -> report(onDeck, Kind.TAKE_OFF, 38, null, null))
         .hasMessage("Enter when the crew expects to be at D50");
     flight = report(flight, Kind.TAKE_OFF, 38, null, 44);

@@ -7,6 +7,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * CONFIRMED_SAFE if somebody else has seen or heard the aircraft, so that there is no doubt. NO_CONTACT if the operations room has called and nobody answered.
+ */
 export type FlightReportKind = typeof FlightReportKind[keyof typeof FlightReportKind];
 
 
@@ -17,4 +20,6 @@ export const FlightReportKind = {
   OPERATIONS_NORMAL: 'OPERATIONS_NORMAL',
   RADAR_SERVICE_ON: 'RADAR_SERVICE_ON',
   RADAR_SERVICE_OFF: 'RADAR_SERVICE_OFF',
+  CONFIRMED_SAFE: 'CONFIRMED_SAFE',
+  NO_CONTACT: 'NO_CONTACT',
 } as const;

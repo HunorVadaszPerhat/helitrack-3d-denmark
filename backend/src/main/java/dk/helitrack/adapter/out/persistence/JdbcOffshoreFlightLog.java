@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.out.persistence;
 
 import dk.helitrack.application.offshore.OffshoreFlightLog;
+import dk.helitrack.application.offshore.PhaseStart;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
@@ -36,7 +37,7 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
       f.flight_id, f.version, f.status, f.callsign, f.provenance, f.planned_departure,
       f.endurance_minutes, f.people_on_board, f.departed_at, f.closed_at, f.changed_by,
       f.changed_at, f.cruise_knots, f.report, f.last_report_at, f.took_off_at, f.on_deck,
-      f.radar_service, f.delay_seconds, s.stop, s.kind, s.name, s.latitude, s.longitude,
+      f.radar_service, f.delay_seconds, f.no_contact_since, s.stop, s.kind, s.name, s.latitude, s.longitude,
       s.minutes_from_departure, s.reached_at
       """;
 
@@ -58,8 +59,8 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
               flight_id, version, status, callsign, provenance, planned_departure,
               endurance_minutes, people_on_board, departed_at, closed_at, changed_by, changed_at,
               cruise_knots, report, last_report_at, took_off_at, on_deck, radar_service,
-              delay_seconds
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              delay_seconds, no_contact_since
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (flight_id, version) DO NOTHING
             """,
             flight.id(),
@@ -80,7 +81,8 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
             progress == null ? null : utc(progress.tookOffAt()),
             progress != null && progress.onDeck(),
             progress != null && progress.radarService(),
-            progress == null ? 0 : progress.delay().toSeconds());
+            progress == null ? 0 : progress.delay().toSeconds(),
+            progress == null ? null : utc(progress.noContactSince()));
     if (added == 0) {
       return false;
     }
@@ -111,6 +113,24 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
         """,
         rows);
     return true;
+  }
+
+  @Override
+  public void recordPhase(PhaseStart phase) {
+    jdbcTemplate.update(
+        """
+        INSERT INTO offshore_phase (
+          flight_id, phase, started_at, cause, expected_at, version, noticed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (flight_id, phase, started_at) DO NOTHING
+        """,
+        phase.flightId(),
+        phase.start().phase().name(),
+        utc(phase.start().since()),
+        phase.start().cause().name(),
+        utc(phase.expectedAt()),
+        phase.version(),
+        utc(phase.noticedAt()));
   }
 
   @Override
@@ -190,6 +210,7 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
       FlightReport.Kind report,
       Instant lastReportAt,
       Instant tookOffAt,
+      Instant noContactSince,
       boolean onDeck,
       boolean radarService,
       Duration delay) {
@@ -214,6 +235,7 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
               : FlightReport.Kind.valueOf(rs.getString("report")),
           instant(rs, "last_report_at"),
           instant(rs, "took_off_at"),
+          instant(rs, "no_contact_since"),
           rs.getBoolean("on_deck"),
           rs.getBoolean("radar_service"),
           Duration.ofSeconds(rs.getInt("delay_seconds")));
@@ -242,6 +264,7 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
                   reached,
                   tookOffAt == null ? departedAt : tookOffAt,
                   lastReportAt == null ? departedAt : lastReportAt,
+                  noContactSince,
                   onDeck,
                   radarService,
                   delay),

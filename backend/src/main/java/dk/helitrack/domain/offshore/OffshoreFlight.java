@@ -137,26 +137,28 @@ public record OffshoreFlight(
         !report.at().isBefore(progress.lastReportAt()),
         "The report is older than the last one. Check the time");
     boolean takeOff = report.kind() == FlightReport.Kind.TAKE_OFF;
-    if (progress.onDeck() != takeOff) {
+    if (takeOff && !progress.onDeck()) {
+      throw new IllegalStateException(name() + " is in the air already");
+    }
+    if (progress.onDeck() && !report.kind().fitsOnDeck()) {
       throw new IllegalStateException(
-          takeOff
-              ? name() + " is in the air already"
-              : name() + " is on " + place(progress.reached()).name() + ". Report the take-off first");
+          name() + " is on " + place(progress.reached()).name() + ". Report the take-off first");
     }
     Progress heard =
         switch (report.kind()) {
           case POSITION, LANDING -> reach(report);
           case TAKE_OFF -> progress.tookOff(report.at());
-          case OPERATIONS_NORMAL -> progress.heardAt(report.at());
+          case OPERATIONS_NORMAL, CONFIRMED_SAFE -> progress.heardAt(report.at());
           case RADAR_SERVICE_ON -> progress.heardAt(report.at()).withRadarService(true);
           case RADAR_SERVICE_OFF -> progress.heardAt(report.at()).withRadarService(false);
+          case NO_CONTACT -> progress.notReached(report.at());
         };
     return next(
         status,
         plan,
         departedAt,
         null,
-        withEstimate(heard, report),
+        report.kind() == FlightReport.Kind.NO_CONTACT ? heard : withEstimate(heard, report),
         report.kind(),
         operator,
         now);

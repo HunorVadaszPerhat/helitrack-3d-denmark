@@ -14,6 +14,7 @@ import java.util.UUID;
 public final class FakeOffshoreFlightLog implements OffshoreFlightLog {
 
   public final List<OffshoreFlight> versions = new ArrayList<>();
+  public final List<PhaseStart> phases = new ArrayList<>();
   public boolean down;
 
   @Override
@@ -24,6 +25,19 @@ public final class FakeOffshoreFlightLog implements OffshoreFlightLog {
       return false;
     }
     return versions.add(flight);
+  }
+
+  @Override
+  public void recordPhase(PhaseStart phase) {
+    failIfDown();
+    if (phases.stream()
+        .noneMatch(
+            old ->
+                old.flightId().equals(phase.flightId())
+                    && old.start().phase() == phase.start().phase()
+                    && old.start().since().equals(phase.start().since()))) {
+      phases.add(phase);
+    }
   }
 
   @Override

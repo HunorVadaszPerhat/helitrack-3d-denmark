@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dk.helitrack.application.offshore.OffshoreFlightLog;
+import dk.helitrack.application.offshore.PhaseStart;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.AlertingPhase;
+import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.FlightReport.Kind;
@@ -100,6 +103,8 @@ class JdbcOffshoreFlightLogTest {
             new FlightReport(
                 Kind.OPERATIONS_NORMAL, NOW.plusSeconds(1_500), null, NOW.plusSeconds(1_700)),
             new FlightReport(Kind.POSITION, NOW.plusSeconds(1_860), 1, null),
+            new FlightReport(Kind.NO_CONTACT, NOW.plusSeconds(1_900), null, null),
+            new FlightReport(Kind.CONFIRMED_SAFE, NOW.plusSeconds(1_950), null, null),
             new FlightReport(Kind.LANDING, NOW.plusSeconds(3_900), 2, null),
             new FlightReport(
                 Kind.TAKE_OFF, NOW.plusSeconds(4_800), null, NOW.plusSeconds(8_700)))) {
@@ -107,6 +112,29 @@ class JdbcOffshoreFlightLogTest {
       flights.append(flight);
       assertThat(flights.findNewest(flight.id())).as("%s", report).contains(flight);
     }
+  }
+
+  @Test
+  @DisplayName("HT-OFF-02: a phase that is found again after a restart is recorded only once")
+  void phases() {
+    OffshoreFlight flight = OffshoreFlight.file(plan(200, 12), "op-7", NOW);
+    flights.append(flight);
+    for (Instant noticed : List.of(NOW.plusSeconds(600), NOW.plusSeconds(900))) {
+      for (AlertingPhase phase : AlertingPhase.values()) {
+        for (AlertingRules.Cause cause : AlertingRules.Cause.values()) {
+          AlertingRules.Start start =
+              new AlertingRules.Start(phase, cause, NOW.plusSeconds(cause.ordinal()));
+          flights.recordPhase(new PhaseStart(flight.id(), 1, start, NOW, noticed));
+        }
+      }
+    }
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT DISTINCT noticed_at - expected_at = INTERVAL '600 s' FROM offshore_phase"
+                    + " WHERE flight_id = ? GROUP BY noticed_at, expected_at HAVING count(*) = 9",
+                Boolean.class,
+                flight.id()))
+        .containsExactly(true);
   }
 
   @Test
@@ -160,9 +188,11 @@ class JdbcOffshoreFlightLogTest {
         List.of(
             "UPDATE offshore_flight SET people_on_board = 1",
             "DELETE FROM offshore_flight",
-            "TRUNCATE offshore_flight, offshore_flight_stop",
+            "TRUNCATE offshore_flight, offshore_flight_stop, offshore_phase",
             "UPDATE offshore_flight_stop SET name = 'changed'",
-            "DELETE FROM offshore_flight_stop")) {
+            "DELETE FROM offshore_flight_stop",
+            "UPDATE offshore_phase SET started_at = now()",
+            "TRUNCATE offshore_phase")) {
       assertThatThrownBy(() -> jdbcTemplate.execute(edit))
           .as(edit)
           .hasMessageContaining("append-only");
@@ -194,7 +224,18 @@ class JdbcOffshoreFlightLogTest {
             "took_off_at",
             "on_deck",
             "radar_service",
-            "delay_seconds");
+            "delay_seconds",
+            "no_contact_since");
+    assertThat(columns("offshore_phase"))
+        .containsExactlyInAnyOrder(
+            "flight_id",
+            "phase",
+            "started_at",
+            "cause",
+            "expected_at",
+            "version",
+            "noticed_at",
+            "recorded_at");
     assertThat(columns("offshore_flight_stop"))
         .containsExactlyInAnyOrder(
             "flight_id",

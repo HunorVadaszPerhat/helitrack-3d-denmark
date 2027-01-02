@@ -1,4 +1,4 @@
-import type { OffshoreFlightView, TrackCheck } from '../../api/generated/model';
+import type { AlertingPhaseView, OffshoreFlightView, TrackCheck } from '../../api/generated/model';
 import { formatUtcMinute } from './flightPlanModel';
 import { NextCall } from './NextCall';
 
@@ -19,6 +19,12 @@ export function FlightProgress({ flight }: { flight: OffshoreFlightView }) {
       <dd>
         <NextCall flight={flight} />
       </dd>
+      <dt>{progress.phase ? 'Alerting phase' : 'If nothing is heard'}</dt>
+      <dd>
+        {progress.phase && <strong>[!] {phaseText(progress.phase, 'since')}</strong>}
+        {progress.phase && progress.nextPhase && ', then '}
+        {progress.nextPhase && phaseText(progress.nextPhase, 'at')}
+      </dd>
       <dt>Last report</dt>
       <dd>
         {formatUtcMinute(progress.lastReportAt)}, {drift(progress.delaySeconds, 'the plan')}
@@ -34,6 +40,9 @@ export function FlightProgress({ flight }: { flight: OffshoreFlightView }) {
     </dl>
   );
 }
+
+const phaseText = (phase: AlertingPhaseView, when: 'since' | 'at'): string =>
+  `${phase.phase} (${phase.code}) ${when} ${formatUtcMinute(phase.startsAt)}`;
 
 /** Until when the aircraft can turn round (Sub-Task 3.5.2). */
 export function PointOfNoReturn({ flight }: { flight: OffshoreFlightView }) {

@@ -6,7 +6,7 @@ import type {
 } from '../../api/generated/model';
 import { formatUtcMinute } from './flightPlanModel';
 
-const CALL_TEXT: Record<ExpectedCallKind, (place: string) => string> = {
+export const CALL_TEXT: Record<ExpectedCallKind, (place: string) => string> = {
   POSITION: (place) => `Position at ${place}`,
   ARRIVAL: (place) => `Landing at ${place}`,
   TAKE_OFF: (place) => `Take-off to ${place}`,
@@ -53,5 +53,5 @@ export function NextCall({ flight }: { flight: OffshoreFlightView }) {
 }
 
 /** "12:05", minutes and seconds. */
-const minutes = (seconds: number): string =>
+export const minutes = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

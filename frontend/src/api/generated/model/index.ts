@@ -9,6 +9,9 @@
 
 export * from './acknowledgeAlertRequest';
 export * from './aircraftClass';
+export * from './alertingCause';
+export * from './alertingPhase';
+export * from './alertingPhaseView';
 export * from './apiErrorCode';
 export * from './cancelFlightRequest';
 export * from './claimedAffiliation';
@@ -20,6 +23,7 @@ export * from './externalContact';
 export * from './feedHealthSnapshot';
 export * from './feedHealthState';
 export * from './fileFlightRequest';
+export * from './flightInPhaseView';
 export * from './flightPlace';
 export * from './flightPlanRequest';
 export * from './flightProgressView';
@@ -37,6 +41,7 @@ export * from './interferenceArea';
 export * from './interferenceResponse';
 export * from './interferenceSuspicion';
 export * from './listTracksParams';
+export * from './offshoreAlertingStatus';
 export * from './offshoreFlightStatus';
 export * from './offshoreFlightView';
 export * from './placeKind';

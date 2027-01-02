@@ -6,11 +6,16 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+import type { AlertingPhaseView } from './alertingPhaseView';
 import type { ExpectedCallView } from './expectedCallView';
 import type { TrackCheck } from './trackCheck';
 
 export interface FlightProgressView {
   nextCall: ExpectedCallView;
+  /** The present alerting phase. Null if all is well. */
+  phase: AlertingPhaseView | null;
+  /** The phase that starts next if nothing is heard. Null in distress. */
+  nextPhase: AlertingPhaseView | null;
   lastReportAt: string;
   /** Number of the last stop that was reached, 0 before the first one. */
   reachedStops: number;

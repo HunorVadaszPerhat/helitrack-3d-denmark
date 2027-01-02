@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.offshore.OffshoreProgressService;
@@ -9,6 +10,8 @@ import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.obstacle.Utm32Projection;
+import dk.helitrack.domain.offshore.AlertingPhase;
+import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
@@ -17,6 +20,7 @@ import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.Progress;
 import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.terrain.Helideck;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -33,7 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Plans, departures, reports and arrivals of offshore flights (Sub-Tasks 3.5.1 and 3.5.2).
+ * Plans, departures, reports and arrivals of offshore flights (Feature 3.5).
  *
  * <p>The number of people on board is a count. Names are not part of the contract, so the backend
  * drops them if somebody sends them ({@code HT-OFF-03}).
@@ -44,14 +48,17 @@ public class OffshoreFlightController {
 
   private final OffshoreFlightService service;
   private final OffshoreProgressService progress;
+  private final OffshoreAlertingService alerting;
   private final List<FlightPlace> knownPlaces;
 
   public OffshoreFlightController(
       OffshoreFlightService service,
       OffshoreProgressService progress,
+      OffshoreAlertingService alerting,
       @Value("${helitrack.terrain.helidecks}") String helidecks) {
     this.service = Objects.requireNonNull(service, "service must not be null");
     this.progress = Objects.requireNonNull(progress, "progress must not be null");
+    this.alerting = Objects.requireNonNull(alerting, "alerting must not be null");
     this.knownPlaces =
         Stream.concat(
                 Aerodrome.DANISH.stream()
@@ -108,8 +115,69 @@ public class OffshoreFlightController {
   public record ExpectedCallView(
       FlightMonitor.CallKind kind, int stop, Instant expectedAt, long secondsLeft) {}
 
+  /**
+   * @param code the international code, such as ALERFA
+   * @param secondsLeft until it starts; negative if it has started
+   */
+  public record AlertingPhaseView(
+      AlertingPhase phase,
+      String code,
+      AlertingRules.Cause cause,
+      Instant startsAt,
+      long secondsLeft) {
+
+    static AlertingPhaseView of(AlertingRules.Start start, Instant now) {
+      return start == null
+          ? null
+          : new AlertingPhaseView(
+              start.phase(),
+              start.phase().code(),
+              start.cause(),
+              start.since(),
+              Duration.between(now, start.since()).toSeconds());
+    }
+  }
+
+  /** A flight in an alerting phase, with what a rescue service asks first. */
+  public record FlightInPhaseView(
+      String alertId,
+      boolean acknowledged,
+      UUID flightId,
+      String callsign,
+      DataProvenance provenance,
+      int peopleOnBoard,
+      AlertingPhaseView phase,
+      AlertingPhaseView nextPhase,
+      FlightMonitor.CallKind expectedCall,
+      String expectedPlace,
+      Instant expectedAt) {
+
+    static FlightInPhaseView of(OffshoreAlertingService.FlightInPhase each, Instant now) {
+      return new FlightInPhaseView(
+          each.alertId(),
+          each.acknowledged(),
+          each.flight().id(),
+          each.flight().plan().callsign().value(),
+          each.flight().plan().provenance(),
+          each.flight().plan().peopleOnBoard(),
+          AlertingPhaseView.of(each.assessment().current(), now),
+          AlertingPhaseView.of(each.assessment().next(), now),
+          each.call().kind(),
+          each.flight().place(each.call().stop()).name(),
+          each.call().at());
+    }
+  }
+
+  public record OffshoreAlertingStatus(
+      Instant evaluatedAt,
+      boolean flightsCurrent,
+      int activeFlights,
+      List<FlightInPhaseView> inPhase) {}
+
   public record FlightProgressView(
       ExpectedCallView nextCall,
+      AlertingPhaseView phase,
+      AlertingPhaseView nextPhase,
       Instant lastReportAt,
       int reachedStops,
       boolean onDeck,
@@ -126,12 +194,15 @@ public class OffshoreFlightController {
       }
       Progress progress = flight.progress();
       FlightMonitor.TrackEstimate track = view.trackEstimate();
+      Instant now = view.nextCall().at().minus(view.untilCall());
       return new FlightProgressView(
           new ExpectedCallView(
               view.nextCall().kind(),
               view.nextCall().stop(),
               view.nextCall().at(),
               view.untilCall().toSeconds()),
+          AlertingPhaseView.of(view.alerting().current(), now),
+          AlertingPhaseView.of(view.alerting().next(), now),
           progress.lastReportAt(),
           progress.reached(),
           progress.onDeck(),
@@ -217,6 +288,19 @@ public class OffshoreFlightController {
   @GetMapping
   public List<OffshoreFlightView> list() {
     return service.list().stream().map(this::view).toList();
+  }
+
+  /** Flights that are in an alerting phase, for every page (Sub-Task 3.5.3). */
+  @GetMapping("/alerting")
+  public OffshoreAlertingStatus alerting() {
+    OffshoreAlertingService.AlertingStatus status = alerting.status();
+    return new OffshoreAlertingStatus(
+        status.evaluatedAt(),
+        status.flightsCurrent(),
+        status.activeFlights(),
+        status.inPhase().stream()
+            .map(each -> FlightInPhaseView.of(each, status.evaluatedAt()))
+            .toList());
   }
 
   /** Aerodromes, and the helidecks from the settings, so that nobody has to type positions. */

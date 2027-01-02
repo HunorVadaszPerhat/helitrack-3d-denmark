@@ -45,7 +45,7 @@ export function OffshorePage() {
         <div>
           <h1>Offshore Flights</h1>
           <p className="ht-muted">
-            Training only. This list alerts nobody yet. All times are UTC.
+            Training only. It does not call a rescue service. All times are UTC.
           </p>
         </div>
         <div className="ht-filters">

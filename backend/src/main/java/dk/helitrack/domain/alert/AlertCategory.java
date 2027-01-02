@@ -6,5 +6,7 @@ public enum AlertCategory {
   OBSTACLE,
   CONFLICT,
   TERRAIN,
-  TRACK_LOST
+  TRACK_LOST,
+  /** An offshore flight in an alerting phase (Sub-Task 3.5.3). */
+  OFFSHORE
 }

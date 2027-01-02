@@ -1,27 +1,31 @@
 import { useEffect, useState } from 'react';
-import { terrainWarnings } from '../../api/generated/helitrack';
-import type { TerrainWarningStatus } from '../../api/generated/model';
 
 const POLL_MS = 1000;
 
-/** The backend judges all aircraft every second. Without a new result for this long, it has stopped. */
+/** The backend judges everything every second. Without a new result for this long, it has stopped. */
 const STOPPED_AFTER_MS = 5000;
 
-export interface TerrainWarningsView {
+export interface StatusView<Status> {
   /** The last result; null before the first one. */
-  status: TerrainWarningStatus | null;
+  status: Status | null;
   /** False if there is no current result. What `status` says may then be wrong. */
   current: boolean;
 }
 
-/** Asks for the terrain warnings every second. Undefined before the first answer. */
-export function useTerrainWarnings(): TerrainWarningsView | undefined {
-  const [view, setView] = useState<TerrainWarningsView>();
+/**
+ * Asks for the result of the last round every second. Undefined before the first answer.
+ *
+ * @param ask a generated API function, not a new one with every render
+ */
+export function useCurrentStatus<Status extends { evaluatedAt: string | null }>(
+  ask: () => Promise<{ status: number; data: Status }>
+): StatusView<Status> | undefined {
+  const [view, setView] = useState<StatusView<Status>>();
   useEffect(() => {
     let active = true;
     let evaluatedAt: string | null = null;
     let changedAt = performance.now();
-    const show = (status: TerrainWarningStatus | null) => {
+    const show = (status: Status | null) => {
       if (!active) return;
       if (status && status.evaluatedAt !== evaluatedAt) {
         evaluatedAt = status.evaluatedAt;
@@ -34,7 +38,7 @@ export function useTerrainWarnings(): TerrainWarningsView | undefined {
       setView((before) => ({ status: status ?? before?.status ?? null, current }));
     };
     const poll = () => {
-      terrainWarnings()
+      ask()
         .then((res) => show(res.status === 200 ? res.data : null))
         .catch(() => show(null));
     };
@@ -44,6 +48,6 @@ export function useTerrainWarnings(): TerrainWarningsView | undefined {
       active = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [ask]);
   return view;
 }

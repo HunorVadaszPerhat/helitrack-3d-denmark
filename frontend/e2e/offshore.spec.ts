@@ -49,16 +49,31 @@ test('a flight departs only with endurance and a number on board, then arrives',
   // 3.5.2: 30 minutes to the deck, so a call is expected 15 minutes after the take-off.
   const progress = flight.getByLabel('Progress');
   await expect(progress).toContainText(/in 1[45]:\d\d Operations normal/);
-  await flight.getByLabel(/Report from the crew/).selectOption('RADAR_SERVICE_ON');
+  await flight.getByLabel('What was heard').selectOption('RADAR_SERVICE_ON');
   await flight.getByRole('button', { name: 'Now' }).click();
   await flight.getByRole('button', { name: 'Record report' }).click();
   await expect(progress).toContainText(/in (29|30):\d\d Landing at SIM-DECK/);
 
-  await page.reload();
+  // 3.5.3: nobody answers, so the uncertainty phase starts, on every page and also after a reload.
+  await flight.getByLabel('What was heard').selectOption('NO_CONTACT');
+  await flight.getByRole('button', { name: 'Now' }).click();
+  await flight.getByRole('button', { name: 'Record report' }).click();
+  await page.goto('/feeds');
+  const alarm = page
+    .getByRole('region', { name: 'Offshore alerting' })
+    .getByRole('listitem')
+    .filter({ hasText: callsign });
+  await expect(alarm).toContainText(`UNCERTAINTY (INCERFA) ${callsign} [SIMULATED] · 12 on board`);
+  await page.getByLabel(/to acknowledge/).first().fill('e2e');
+  await alarm.getByRole('button', { name: /Acknowledge/ }).click();
+  await expect(alarm).toContainText('· Acknowledged');
+  await page.goto('/offshore');
+
   await page.getByLabel(/Operator/).fill('e2e');
-  await page.getByRole('button', { name: callsign }).click();
-  await flight.getByLabel(/Report from the crew/).selectOption('ARRIVAL');
+  await page.getByRole('button', { name: callsign, exact: true }).click();
+  await flight.getByLabel('What was heard').selectOption('ARRIVAL');
   await flight.getByRole('button', { name: 'Now' }).click();
   await flight.getByRole('button', { name: 'Record arrival' }).click();
   await expect(flight).toContainText('ARRIVED');
+  await expect(alarm).toHaveCount(0);
 });

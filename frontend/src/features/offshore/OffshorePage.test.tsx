@@ -57,6 +57,14 @@ const ACTIVE: OffshoreFlightView = {
       expectedAt: '2027-01-02T10:55:30Z',
       secondsLeft: 725,
     },
+    phase: null,
+    nextPhase: {
+      phase: 'UNCERTAINTY',
+      code: 'INCERFA',
+      cause: 'MISSED_CALL',
+      startsAt: '2027-01-02T10:58:30Z',
+      secondsLeft: 905,
+    },
     lastReportAt: '2027-01-02T10:40:30Z',
     reachedStops: 0,
     onDeck: false,
@@ -232,19 +240,40 @@ describe('Progress (3.5.2)', () => {
     });
   });
 
-  it('offers landings by name, and on deck only the take-off or the end of the flight', async () => {
+  it('sends an unanswered call without an estimate, also if one was typed before', async () => {
+    vi.mocked(api.reportOffshoreFlight).mockResolvedValue({ status: 200, data: ACTIVE, headers });
+    await select(ACTIVE);
+    type(/Time of the report/, '2027-01-02 10:55');
+    type(/New estimate/, '2027-01-02 11:55');
+    type(/What was heard/, 'NO_CONTACT');
+    expect(screen.queryByLabelText(/New estimate/)).toBeNull();
+    fireEvent.click(button('Record report'));
+    await waitFor(() => expect(api.reportOffshoreFlight).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.reportOffshoreFlight).mock.lastCall?.[1]).toMatchObject({
+      kind: 'NO_CONTACT',
+      nextEstimate: null,
+    });
+  });
+
+  it('offers landings by name, and on deck only what fits there', async () => {
     await select(ACTIVE);
     const choices = () =>
-      within(screen.getByLabelText(/Report from the crew/))
+      within(screen.getByLabelText('What was heard'))
         .getAllByRole('option')
         .map((option) => option.textContent);
     expect(choices()).toContain('Landed at Deck-A');
-    type(/Report from the crew/, 'ARRIVAL');
+    type(/What was heard/, 'ARRIVAL');
     expect(button('Record arrival')).toBeDefined();
     cleanup();
 
     await select(withProgress({ onDeck: true, reachedStops: 1, trackCheck: 'ON_DECK' }));
-    expect(choices()).toEqual(['Took off from Deck-A', 'Arrived at EKEB (ends the flight)']);
+    expect(choices()).toEqual([
+      'Took off from Deck-A',
+      'Operations normal, still on Deck-A',
+      'Called, but no answer',
+      'Safe without doubt, seen or heard by others',
+      'Arrived at EKEB (ends the flight)',
+    ]);
     expect((screen.getByLabelText(/New estimate for EKEB/) as HTMLInputElement).required).toBe(
       true
     );

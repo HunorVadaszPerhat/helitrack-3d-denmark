@@ -125,6 +125,16 @@ helitrack:
     final-reserve: "${HELITRACK_OFFSHORE_FINAL_RESERVE:PT30M}"
     # If the air picture differs from the estimate by more than this, ask the crew for a new one.
     estimate-tolerance: "${HELITRACK_OFFSHORE_ESTIMATE_TOLERANCE:PT2M}"
+    # Alerting phases (Sub-Task 3.5.3): time from a missed call to the start of each phase, from AIP
+    # Denmark ENR 1.1, 8.4. Check them with every amendment.
+    en-route:
+      uncertainty-after: "${HELITRACK_OFFSHORE_EN_ROUTE_UNCERTAINTY_AFTER:PT3M}"
+      alert-after: "${HELITRACK_OFFSHORE_EN_ROUTE_ALERT_AFTER:PT3M}"
+      distress-after: "${HELITRACK_OFFSHORE_EN_ROUTE_DISTRESS_AFTER:PT10M}"
+    landing:
+      uncertainty-after: "${HELITRACK_OFFSHORE_LANDING_UNCERTAINTY_AFTER:PT5M}"
+      alert-after: "${HELITRACK_OFFSHORE_LANDING_ALERT_AFTER:PT5M}"
+      distress-after: "${HELITRACK_OFFSHORE_LANDING_DISTRESS_AFTER:PT10M}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
     scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"

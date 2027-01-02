@@ -28,9 +28,21 @@ function optionsFor(flight: OffshoreFlightView): { options: Option[]; expected: 
     kind: null,
     stop: null,
   };
+  const withoutCrew = [
+    option('NO_CONTACT', 'Called, but no answer'),
+    option('CONFIRMED_SAFE', 'Safe without doubt, seen or heard by others'),
+  ];
   if (onDeck) {
     const deck = flight.stops[reachedStops - 1]!.place.name;
-    return { options: [option('TAKE_OFF', `Took off from ${deck}`), arrival], expected: 'TAKE_OFF' };
+    return {
+      options: [
+        option('TAKE_OFF', `Took off from ${deck}`),
+        option('OPERATIONS_NORMAL', `Operations normal, still on ${deck}`),
+        ...withoutCrew,
+        arrival,
+      ],
+      expected: 'TAKE_OFF',
+    };
   }
   const ahead = flight.stops
     .map(({ place }, index) => ({ place, stop: index + 1 }))
@@ -46,6 +58,7 @@ function optionsFor(flight: OffshoreFlightView): { options: Option[]; expected: 
     radarService
       ? option('RADAR_SERVICE_OFF', 'Radar service ended')
       : option('RADAR_SERVICE_ON', 'Radar contact (service begins)'),
+    ...withoutCrew,
     arrival,
   ];
   const expected =
@@ -55,7 +68,7 @@ function optionsFor(flight: OffshoreFlightView): { options: Option[]; expected: 
   return { options, expected };
 }
 
-/** Records what the crew of an active flight says (Sub-Task 3.5.2). */
+/** Records what was heard of an active flight, or that nobody answered (Feature 3.5). */
 export function ReportForm({
   flight,
   operatorId,
@@ -74,6 +87,8 @@ export function ReportForm({
   const chosen = options.find((option) => option.value === value) ?? options[0]!;
   const next = flight.stops[chosen.stop ?? flight.progress!.reachedStops];
 
+  const canEstimate = chosen.kind !== null && chosen.kind !== 'NO_CONTACT';
+
   const record = () => {
     const common = { version: flight.version, at: fromUtcInput(time), operatorId };
     send(
@@ -83,7 +98,7 @@ export function ReportForm({
             ...common,
             kind: chosen.kind,
             stop: chosen.stop,
-            nextEstimate: estimate.trim() === '' ? null : fromUtcInput(estimate),
+            nextEstimate: !canEstimate || estimate.trim() === '' ? null : fromUtcInput(estimate),
           })
     );
   };
@@ -97,7 +112,7 @@ export function ReportForm({
         record();
       }}
     >
-      <Field label="Report from the crew">
+      <Field label="What was heard">
         <select value={chosen.value} onChange={(e) => setValue(e.target.value)}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -112,7 +127,7 @@ export function ReportForm({
       <button type="button" className="ht-button" onClick={() => setTime(toUtcInput(new Date()))}>
         Now
       </button>
-      {chosen.kind !== null && next && (
+      {canEstimate && next && (
         <Field
           label={`New estimate for ${next.place.name} (UTC${chosen.kind === 'TAKE_OFF' ? '' : ', if given'})`}
         >

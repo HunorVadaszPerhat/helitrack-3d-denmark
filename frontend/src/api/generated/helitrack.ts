@@ -17,6 +17,7 @@ import type {
   IdentityChangeView,
   InterferenceResponse,
   ListTracksParams,
+  OffshoreAlertingStatus,
   OffshoreFlightView,
   ProblemDetail,
   ReleaseIdentityRequest,
@@ -679,6 +680,50 @@ export const fileOffshoreFlight = async (fileFlightRequest: FileFlightRequest, o
 
   const data: fileOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as fileOffshoreFlightResponse
+}
+
+
+
+export type offshoreAlertingResponse200 = {
+  data: OffshoreAlertingStatus
+  status: 200
+}
+
+export type offshoreAlertingResponseSuccess = (offshoreAlertingResponse200) & {
+  headers: Headers;
+};
+;
+
+export type offshoreAlertingResponse = (offshoreAlertingResponseSuccess)
+
+export const getOffshoreAlertingUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-flights/alerting`
+}
+
+/**
+ * Uncertainty, alert and distress start by themselves, at the times in the settings (HT-OFF-02).
+ * @summary Flights in an alerting phase, as of the last round
+ */
+export const offshoreAlerting = async ( options?: RequestInit): Promise<offshoreAlertingResponse> => {
+
+  const res = await fetch(getOffshoreAlertingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: offshoreAlertingResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as offshoreAlertingResponse
 }
 
 

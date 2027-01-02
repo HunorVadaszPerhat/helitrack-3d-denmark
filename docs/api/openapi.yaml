@@ -389,6 +389,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/alerting:
+    get:
+      operationId: offshoreAlerting
+      summary: Flights in an alerting phase, as of the last round
+      description: >
+        Uncertainty, alert and distress start by themselves, at the times in the settings (HT-OFF-02).
+      tags:
+        - Offshore
+      responses:
+        '200':
+          description: Also says whether the flights are watched at all.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreAlertingStatus'
   /api/v1/offshore-flights/places:
     get:
       operationId: offshoreFlightPlaces
@@ -823,6 +838,9 @@ components:
           description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     FlightReportKind:
       type: string
+      description: >
+        CONFIRMED_SAFE if somebody else has seen or heard the aircraft, so that there is no doubt.
+        NO_CONTACT if the operations room has called and nobody answered.
       enum:
         - POSITION
         - LANDING
@@ -830,6 +848,8 @@ components:
         - OPERATIONS_NORMAL
         - RADAR_SERVICE_ON
         - RADAR_SERVICE_OFF
+        - CONFIRMED_SAFE
+        - NO_CONTACT
     ExpectedCallKind:
       type: string
       enum:
@@ -913,11 +933,123 @@ components:
           type: integer
           format: int64
           description: By the clock of the server. Negative if the call is overdue.
+    AlertingPhase:
+      type: string
+      enum:
+        - UNCERTAINTY
+        - ALERT
+        - DISTRESS
+    AlertingCause:
+      type: string
+      description: FUEL if the endurance has ended and no landing is known.
+      enum:
+        - MISSED_CALL
+        - NO_CONTACT
+        - FUEL
+    AlertingPhaseView:
+      type: object
+      additionalProperties: false
+      required:
+        - phase
+        - code
+        - cause
+        - startsAt
+        - secondsLeft
+      properties:
+        phase:
+          $ref: '#/components/schemas/AlertingPhase'
+        code:
+          type: string
+          description: The international code, INCERFA, ALERFA or DETRESFA.
+        cause:
+          $ref: '#/components/schemas/AlertingCause'
+        startsAt:
+          type: string
+          format: date-time
+        secondsLeft:
+          type: integer
+          format: int64
+          description: By the clock of the server. Negative if the phase has started.
+    FlightInPhaseView:
+      type: object
+      description: A flight in an alerting phase, with what a rescue service asks first.
+      additionalProperties: false
+      required:
+        - alertId
+        - acknowledged
+        - flightId
+        - callsign
+        - provenance
+        - peopleOnBoard
+        - phase
+        - nextPhase
+        - expectedCall
+        - expectedPlace
+        - expectedAt
+      properties:
+        alertId:
+          type: string
+          description: For acknowledging it. Every phase has a new one.
+        acknowledged:
+          type: boolean
+        flightId:
+          type: string
+          format: uuid
+        callsign:
+          type: string
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        peopleOnBoard:
+          type: integer
+          format: int32
+        phase:
+          $ref: '#/components/schemas/AlertingPhaseView'
+        nextPhase:
+          nullable: true
+          description: Null in distress.
+          allOf:
+            - $ref: '#/components/schemas/AlertingPhaseView'
+        expectedCall:
+          $ref: '#/components/schemas/ExpectedCallKind'
+        expectedPlace:
+          type: string
+        expectedAt:
+          type: string
+          format: date-time
+    OffshoreAlertingStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - evaluatedAt
+        - flightsCurrent
+        - activeFlights
+        - inPhase
+      properties:
+        evaluatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The last round. If it is old or null, nobody is watching the flights.
+        flightsCurrent:
+          type: boolean
+          description: >
+            False if the flights could not be read from the database lately. The phases still start
+            for the flights that are known.
+        activeFlights:
+          type: integer
+          format: int32
+        inPhase:
+          type: array
+          description: The most serious first.
+          items:
+            $ref: '#/components/schemas/FlightInPhaseView'
     FlightProgressView:
       type: object
       additionalProperties: false
       required:
         - nextCall
+        - phase
+        - nextPhase
         - lastReportAt
         - reachedStops
         - onDeck
@@ -930,6 +1062,16 @@ components:
       properties:
         nextCall:
           $ref: '#/components/schemas/ExpectedCallView'
+        phase:
+          nullable: true
+          description: The present alerting phase. Null if all is well.
+          allOf:
+            - $ref: '#/components/schemas/AlertingPhaseView'
+        nextPhase:
+          nullable: true
+          description: The phase that starts next if nothing is heard. Null in distress.
+          allOf:
+            - $ref: '#/components/schemas/AlertingPhaseView'
         lastReportAt:
           type: string
           format: date-time

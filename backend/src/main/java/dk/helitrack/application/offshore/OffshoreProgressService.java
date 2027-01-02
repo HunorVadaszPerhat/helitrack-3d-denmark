@@ -5,6 +5,8 @@ import dk.helitrack.application.traffic.TrackedAircraft;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrackState;
+import dk.helitrack.domain.offshore.AlertingRules;
+import dk.helitrack.domain.offshore.AlertingRules.Assessment;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightMonitor.ExpectedCall;
 import dk.helitrack.domain.offshore.FlightMonitor.Fix;
@@ -37,23 +39,28 @@ public final class OffshoreProgressService {
   /**
    * @param nextCall null unless the flight is active, like everything else but the point of no return
    * @param untilCall time left until the next call; negative if it is overdue
+   * @param alerting phases that have started, and the next one (Sub-Task 3.5.3)
    * @param trackEstimate null unless {@link TrackCheck#ESTIMATED}
    * @param pointOfNoReturn null if it cannot be calculated
    */
   public record View(
       ExpectedCall nextCall,
       Duration untilCall,
+      Assessment alerting,
       TrackCheck trackCheck,
       TrackEstimate trackEstimate,
       PointOfNoReturn pointOfNoReturn) {}
 
   private final TrackStore tracks;
   private final FlightMonitor monitor;
+  private final AlertingRules alerting;
   private final Clock clock;
 
-  public OffshoreProgressService(TrackStore tracks, FlightMonitor monitor, Clock clock) {
+  public OffshoreProgressService(
+      TrackStore tracks, FlightMonitor monitor, AlertingRules alerting, Clock clock) {
     this.tracks = Objects.requireNonNull(tracks, "tracks must not be null");
     this.monitor = Objects.requireNonNull(monitor, "monitor must not be null");
+    this.alerting = Objects.requireNonNull(alerting, "alerting must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
 
@@ -61,12 +68,13 @@ public final class OffshoreProgressService {
     Instant now = clock.instant();
     PointOfNoReturn noReturn = monitor.pointOfNoReturn(flight, now).orElse(null);
     if (flight.status() != Status.ACTIVE) {
-      return new View(null, null, null, null, noReturn);
+      return new View(null, null, null, null, null, noReturn);
     }
     ExpectedCall call = monitor.nextCall(flight).orElseThrow();
     Duration left = Duration.between(now, call.at());
+    Assessment phases = alerting.assess(flight, call, now);
     if (flight.progress().onDeck()) {
-      return new View(call, left, TrackCheck.ON_DECK, null, noReturn);
+      return new View(call, left, phases, TrackCheck.ON_DECK, null, noReturn);
     }
     Optional<PositionReport> seen = lastSeen(flight, now);
     TrackEstimate estimate =
@@ -85,7 +93,7 @@ public final class OffshoreProgressService {
         estimate != null
             ? TrackCheck.ESTIMATED
             : seen.isPresent() ? TrackCheck.NOT_APPROACHING : TrackCheck.NO_TRACK;
-    return new View(call, left, check, estimate, noReturn);
+    return new View(call, left, phases, check, estimate, noReturn);
   }
 
   /**

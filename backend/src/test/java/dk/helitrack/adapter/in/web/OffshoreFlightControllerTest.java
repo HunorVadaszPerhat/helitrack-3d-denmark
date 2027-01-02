@@ -8,10 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import dk.helitrack.application.alert.AlertLifecycleService;
 import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
+import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.traffic.InMemoryTrackStore;
+import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.MonitoringRules;
 import java.time.Clock;
@@ -41,14 +44,17 @@ class OffshoreFlightControllerTest {
 
   private final FakeOffshoreFlightLog log = new FakeOffshoreFlightLog();
   private final Clock clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC);
+  private final FlightMonitor monitor = new FlightMonitor(MonitoringRules.DENMARK);
+  private final OffshoreAlertingService alerting =
+      new OffshoreAlertingService(
+          log, monitor, AlertingRules.DENMARK, new AlertLifecycleService(), clock);
   private final MockMvc mockMvc =
       MockMvcBuilders.standaloneSetup(
               new OffshoreFlightController(
-                  new OffshoreFlightService(log, clock),
+                  new OffshoreFlightService(log, monitor, clock),
                   new OffshoreProgressService(
-                      new InMemoryTrackStore(clock),
-                      new FlightMonitor(MonitoringRules.DENMARK),
-                      clock),
+                      new InMemoryTrackStore(clock), monitor, AlertingRules.DENMARK, clock),
+                  alerting,
                   "SIM-DECK 56.00 7.70"))
           .setControllerAdvice(new ApiProblemExceptionHandler())
           .build();
@@ -116,6 +122,36 @@ class OffshoreFlightControllerTest {
         "HT_INVALID_FLIGHT_PLAN");
     expectProblem(
         send(flight + "/report", report + "\"TAKE_OFF\"}"), 409, "HT_FLIGHT_STEP_REFUSED");
+  }
+
+  @Test
+  @DisplayName("3.5.3: the alerting status says who is missing, how many, and since when")
+  void alerting() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/offshore-flights/alerting"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.evaluatedAt").isEmpty())
+        .andExpect(jsonPath("$.flightsCurrent").value(false));
+    send("", file(COMPLETE));
+    String flight = "/" + log.versions.getFirst().id();
+    // Expected at 09:45, so 15 minutes overdue
+    send(flight + "/depart", TIME.formatted(1).replace("10:00", "09:30"))
+        .andExpect(jsonPath("$.progress.phase.phase").value("DISTRESS"))
+        .andExpect(jsonPath("$.progress.nextPhase").isEmpty());
+    alerting.synchronize();
+    alerting.evaluate();
+    mockMvc
+        .perform(get("/api/v1/offshore-flights/alerting"))
+        .andExpect(jsonPath("$.flightsCurrent").value(true))
+        .andExpect(jsonPath("$.activeFlights").value(1))
+        .andExpect(jsonPath("$.inPhase[0].callsign").value("SIMSHU1"))
+        .andExpect(jsonPath("$.inPhase[0].provenance").value("SIMULATED"))
+        .andExpect(jsonPath("$.inPhase[0].peopleOnBoard").value(12))
+        .andExpect(jsonPath("$.inPhase[0].phase.code").value("DETRESFA"))
+        .andExpect(jsonPath("$.inPhase[0].phase.startsAt").value("2027-01-02T09:55:00Z"))
+        .andExpect(jsonPath("$.inPhase[0].phase.secondsLeft").value(-300))
+        .andExpect(jsonPath("$.inPhase[0].expectedPlace").value("Deck-A"))
+        .andExpect(jsonPath("$.inPhase[0].acknowledged").value(false));
   }
 
   @Test

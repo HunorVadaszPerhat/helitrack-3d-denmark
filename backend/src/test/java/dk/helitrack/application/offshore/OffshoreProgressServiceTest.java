@@ -14,6 +14,7 @@ import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
@@ -37,7 +38,8 @@ class OffshoreProgressServiceTest {
 
   private final InMemoryTrackStore tracks = new InMemoryTrackStore(CLOCK);
   private final OffshoreProgressService service =
-      new OffshoreProgressService(tracks, new FlightMonitor(MonitoringRules.DENMARK), CLOCK);
+      new OffshoreProgressService(
+          tracks, new FlightMonitor(MonitoringRules.DENMARK), AlertingRules.DENMARK, CLOCK);
   private final OffshoreFlight planned =
       OffshoreFlight.file(
           new FlightPlan(

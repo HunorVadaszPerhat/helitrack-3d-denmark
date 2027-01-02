@@ -9,7 +9,10 @@ import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
+import dk.helitrack.domain.offshore.MonitoringRules;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.OffshoreFlight.Status;
 import dk.helitrack.domain.offshore.Place;
@@ -27,10 +30,12 @@ class OffshoreFlightServiceTest {
 
   private static final Instant START = Instant.parse("2027-01-02T10:00:00Z");
 
+  private static final FlightMonitor MONITOR = new FlightMonitor(MonitoringRules.DENMARK);
+
   private Instant now = START;
   private final Clock clock = mock(Clock.class);
   private final FakeOffshoreFlightLog log = new FakeOffshoreFlightLog();
-  private final OffshoreFlightService service = new OffshoreFlightService(log, clock);
+  private final OffshoreFlightService service = new OffshoreFlightService(log, MONITOR, clock);
 
   OffshoreFlightServiceTest() {
     when(clock.instant()).thenAnswer(call -> now);
@@ -77,7 +82,7 @@ class OffshoreFlightServiceTest {
     assertRefused(
         ApiErrorCode.HT_FLIGHT_CHANGED,
         "changed by somebody else",
-        () -> new OffshoreFlightService(slow, clock).cancel(planned.id(), 1, "op-7"));
+        () -> new OffshoreFlightService(slow, MONITOR, clock).cancel(planned.id(), 1, "op-7"));
   }
 
   @Test
@@ -126,6 +131,51 @@ class OffshoreFlightServiceTest {
   }
 
   @Test
+  @DisplayName("3.5.3: a later ETA or more fuel must not put off the alarm for a missing aircraft")
+  void planCannotHideMissingAircraft() {
+    OffshoreFlight flight = depart("SIMSHU1", DataProvenance.SIMULATED);
+    FlightPlan moreFuel = plan("SIMSHU1", DataProvenance.SIMULATED, 12, 64, 300);
+    FlightPlan laterEta = plan("SIMSHU1", DataProvenance.SIMULATED, 12, 90, 200);
+
+    // Heard in time: both are ordinary changes.
+    flight = service.revise(flight.id(), flight.version(), moreFuel, "op-7");
+    flight = service.revise(flight.id(), flight.version(), laterEta, "op-7");
+
+    // Nobody answers, although no call is overdue yet.
+    now = START.plus(Duration.ofMinutes(5));
+    flight = report(flight, FlightReport.Kind.NO_CONTACT, null);
+    assertHides(flight, moreFuel);
+    flight = report(flight, FlightReport.Kind.CONFIRMED_SAFE, null);
+    flight = service.revise(flight.id(), flight.version(), moreFuel, "op-7");
+
+    // The call at minute 20 is missing. People and less fuel can still be corrected.
+    now = START.plus(Duration.ofMinutes(21));
+    assertHides(flight, plan("SIMSHU1", DataProvenance.SIMULATED, 12, 64, 301));
+    FlightPlan corrected = plan("SIMSHU1", DataProvenance.SIMULATED, 11, 64, 200);
+    flight = service.revise(flight.id(), flight.version(), corrected, "op-7");
+
+    // The fuel has ended. After a report since then, the endurance was simply wrong.
+    flight = report(flight, FlightReport.Kind.OPERATIONS_NORMAL, 80);
+    now = START.plus(Duration.ofMinutes(201));
+    assertHides(flight, moreFuel);
+    flight = report(flight, FlightReport.Kind.CONFIRMED_SAFE, 230);
+    service.revise(flight.id(), flight.version(), moreFuel, "op-7");
+  }
+
+  private OffshoreFlight report(OffshoreFlight flight, FlightReport.Kind kind, Integer estimate) {
+    Instant next = estimate == null ? null : START.plus(Duration.ofMinutes(estimate));
+    return service.report(
+        flight.id(), flight.version(), new FlightReport(kind, now, null, next), "op-7");
+  }
+
+  private void assertHides(OffshoreFlight flight, FlightPlan plan) {
+    assertRefused(
+        ApiErrorCode.HT_FLIGHT_STEP_REFUSED,
+        "would put off the alarm",
+        () -> service.revise(flight.id(), flight.version(), plan, "op-7"));
+  }
+
+  @Test
   void unknownFlightAndWrongInput() {
     assertRefused(
         ApiErrorCode.HT_FLIGHT_NOT_FOUND,
@@ -154,6 +204,11 @@ class OffshoreFlightServiceTest {
   }
 
   private static FlightPlan plan(String callsign, DataProvenance provenance, Integer people) {
+    return plan(callsign, provenance, people, 64, 200);
+  }
+
+  private static FlightPlan plan(
+      String callsign, DataProvenance provenance, Integer people, int minutes, int endurance) {
     return new FlightPlan(
         Callsign.of(callsign),
         provenance,
@@ -161,8 +216,8 @@ class OffshoreFlightServiceTest {
         new Place(Place.Kind.AERODROME, "EKEB", Wgs84Position.of(55.5259, 8.5534)),
         List.of(
             new RouteStop(
-                new Place(Place.Kind.HELIDECK, "Deck-A", Wgs84Position.of(55.7, 4.8)), 64)),
-        200,
+                new Place(Place.Kind.HELIDECK, "Deck-A", Wgs84Position.of(55.7, 4.8)), minutes)),
+        endurance,
         people,
         null);
   }

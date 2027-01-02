@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.interference.InterferenceService;
+import dk.helitrack.application.alert.AlertLifecycleService;
 import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
+import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.tactical.ExternalContact;
@@ -44,6 +46,8 @@ import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.AlertingPhase;
+import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
@@ -343,9 +347,12 @@ class OpenApiContractSyncTest {
 
   @Test
   void offshoreFlightPayloadsMatchPublishedOpenApiSchemasExactly() throws Exception {
-    OffshoreFlightService service =
-        new OffshoreFlightService(
-            new FakeOffshoreFlightLog(), Clock.fixed(NOW, ZoneOffset.UTC));
+    Instant[] now = {NOW};
+    Clock clock = mock(Clock.class);
+    when(clock.instant()).thenAnswer(call -> now[0]);
+    FakeOffshoreFlightLog log = new FakeOffshoreFlightLog();
+    FlightMonitor monitor = new FlightMonitor(MonitoringRules.DENMARK);
+    OffshoreFlightService service = new OffshoreFlightService(log, monitor, clock);
     service.file(
         new FlightPlan(
             Callsign.of("SIMSHU1"),
@@ -362,12 +369,34 @@ class OpenApiContractSyncTest {
     service.depart(service.list().getFirst().id(), 1, NOW, "op-7");
     OffshoreProgressService progress =
         new OffshoreProgressService(
-            new InMemoryTrackStore(Clock.fixed(NOW, ZoneOffset.UTC)),
-            new FlightMonitor(MonitoringRules.DENMARK),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            new InMemoryTrackStore(clock), monitor, AlertingRules.DENMARK, clock);
+    OffshoreAlertingService alerting =
+        new OffshoreAlertingService(
+            log, monitor, AlertingRules.DENMARK, new AlertLifecycleService(), clock);
+    now[0] = NOW.plusSeconds(19 * 60); // Alert phase, and distress still to come
+    alerting.synchronize();
+    alerting.evaluate();
+    MockMvc offshore =
+        MockMvcBuilders.standaloneSetup(
+                new OffshoreFlightController(service, progress, alerting, ""))
+            .build();
+    JsonNode alertingStatus =
+        JSON.readTree(
+            offshore
+                .perform(get("/api/v1/offshore-flights/alerting"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(fieldNames(alertingStatus))
+        .isEqualTo(schemaPropertyNames("OffshoreAlertingStatus"));
+    JsonNode inPhase = alertingStatus.path("inPhase").get(0);
+    assertThat(fieldNames(inPhase)).isEqualTo(schemaPropertyNames("FlightInPhaseView"));
+    assertThat(fieldNames(inPhase.path("phase")))
+        .isEqualTo(schemaPropertyNames("AlertingPhaseView"));
+    assertThat(fieldNames(inPhase.path("nextPhase")))
+        .isEqualTo(schemaPropertyNames("AlertingPhaseView"));
     String body =
-        MockMvcBuilders.standaloneSetup(new OffshoreFlightController(service, progress, ""))
-            .build()
+        offshore
             .perform(get("/api/v1/offshore-flights"))
             .andExpect(status().isOk())
             .andReturn()
@@ -423,6 +452,8 @@ class OpenApiContractSyncTest {
     assertEnumSync("FlightRequirement", FlightPlan.Required.values());
     assertEnumSync("FlightReportKind", FlightReport.Kind.values());
     assertEnumSync("ExpectedCallKind", FlightMonitor.CallKind.values());
+    assertEnumSync("AlertingPhase", AlertingPhase.values());
+    assertEnumSync("AlertingCause", AlertingRules.Cause.values());
     assertEnumSync("TrackCheck", OffshoreProgressService.TrackCheck.values());
     assertEnumSync("ReturnState", FlightMonitor.ReturnState.values());
     assertEnumSync("TerrainWarningState", TerrainWarningService.WarningState.values());

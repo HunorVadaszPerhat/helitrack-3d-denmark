@@ -45,8 +45,7 @@ Worked example: 120 min, 140 kt out, 100 kt home: 120 × 100 / 240 = 50 min, or 
 - Crosswind also slows an aircraft down, and the formula does not know it. At 40 kt of crosswind and 140 kt airspeed, the way home is about 4% slower than assumed.
 - The point of no return is about the place of the last take-off only. After a landing offshore that is a helideck, not the coast. Alternates are not considered.
 - It trusts the endurance that was typed in.
-- Overdue calls are shown, but start nothing yet. Whoever does not look at the page is not told. That is 3.5.3.
-- The AIP page must be checked again for 3.5.3, as the roadmap asks.
+- What an overdue call starts is in [ADR-0022](0022-offshore-alerting-phases.md).
 
 ## Traceability
 - Feature 3.5, Sub-task 3.5.2

@@ -16,6 +16,9 @@ public interface OffshoreFlightLog {
    */
   boolean append(OffshoreFlight flight);
 
+  /** Stores the start of an alerting phase, unless it is there already (Sub-Task 3.5.3). */
+  void recordPhase(PhaseStart phase);
+
   Optional<OffshoreFlight> findNewest(UUID id);
 
   /** The newest version of every open flight, and of those that were closed after this time. */

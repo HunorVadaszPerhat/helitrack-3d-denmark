@@ -1,10 +1,12 @@
 package dk.helitrack.application.offshore;
 
 import dk.helitrack.application.traffic.ApiErrorCode;
+import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.OffshoreFlight.Status;
+import dk.helitrack.domain.offshore.Progress;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,13 +35,16 @@ public final class OffshoreFlightService {
   static final Duration SHOW_CLOSED = Duration.ofHours(24);
 
   private final OffshoreFlightLog flights;
+  private final FlightMonitor monitor;
   private final Clock clock;
 
   /** Without it, two flights with one callsign could go active at the same moment. */
   private final ReentrantLock changing = new ReentrantLock();
 
-  public OffshoreFlightService(OffshoreFlightLog flights, Clock clock) {
+  public OffshoreFlightService(
+      OffshoreFlightLog flights, FlightMonitor monitor, Clock clock) {
     this.flights = Objects.requireNonNull(flights, "flights must not be null");
+    this.monitor = Objects.requireNonNull(monitor, "monitor must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
 
@@ -62,7 +67,42 @@ public final class OffshoreFlightService {
    *     has entered. The same holds for every step below.
    */
   public OffshoreFlight revise(UUID id, int version, FlightPlan plan, String operator) {
-    return change(id, version, flight -> flight.revise(plan, operator, now()));
+    return change(
+        id,
+        version,
+        flight -> {
+          OffshoreFlight revised = flight.revise(plan, operator, now());
+          refuseToHideOverdue(flight, revised);
+          return revised;
+        });
+  }
+
+  /**
+   * A new plan is not a sign of life. So while an aircraft is missing, a later ETA or more fuel must
+   * not end an alerting phase or put it off (Sub-Task 3.5.3).
+   */
+  private void refuseToHideOverdue(OffshoreFlight before, OffshoreFlight revised) {
+    if (before.status() != Status.ACTIVE) {
+      return;
+    }
+    Instant now = now();
+    Instant expected = monitor.nextCall(before).orElseThrow().at();
+    Progress progress = before.progress();
+    // Heard after the fuel should have ended: then the endurance was wrong, and can be corrected.
+    boolean fuelEnded =
+        !progress.onDeck()
+            && before.fuelUntil().isBefore(now)
+            && progress.lastReportAt().isBefore(before.fuelUntil());
+    boolean missing =
+        expected.isBefore(now) || progress.noContactSince() != null || fuelEnded;
+    boolean putsOff =
+        monitor.nextCall(revised).orElseThrow().at().isAfter(expected)
+            || revised.fuelUntil().isAfter(before.fuelUntil());
+    if (missing && putsOff) {
+      throw new IllegalStateException(
+          before.plan().callsign().value()
+              + " is missing, and this change would put off the alarm. Record a report first");
+    }
   }
 
   /** Refuses a flight without endurance or number on board. */
