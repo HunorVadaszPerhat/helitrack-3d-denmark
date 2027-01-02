@@ -127,7 +127,8 @@ class StompTokenGuard
     Instant end = Objects.requireNonNull(user.getToken().getExpiresAt());
     closer.schedule(
         () -> close(sessionId),
-        Duration.between(clock.instant(), end).toMillis(),
+        // One more, because toMillis rounds down, and the token would still be valid.
+        Duration.between(clock.instant(), end).toMillis() + 1,
         TimeUnit.MILLISECONDS);
   }
 
