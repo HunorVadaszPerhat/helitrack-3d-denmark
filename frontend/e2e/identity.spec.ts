@@ -53,8 +53,11 @@ for (const zoom of [1, 2]) {
       await page.goto('/globe');
       const canvas = page.locator('.ht-globe-frame canvas').first();
       await expect(canvas).toBeVisible({ timeout: 10_000 });
+      // Without a graphics card, each picture at 200% takes seconds, and the page is busy meanwhile.
       await expect
-        .poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth))
+        .poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth), {
+          timeout: 15_000,
+        })
         .toBeCloseTo(zoom, 1);
     });
   });
