@@ -4,6 +4,7 @@ import * as api from '../../api/generated/helitrack';
 import type { TrackIdentityView } from '../../api/generated/model';
 import { ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE as TRACK } from '../globe/helicopterGlobe';
 import { IdentityPanel } from './IdentityPanel';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 vi.mock('../../api/generated/helitrack');
 
@@ -39,7 +40,7 @@ describe('Identity panel (3.3.3)', () => {
   it('sends a change only with a reason, then shows it', async () => {
     vi.mocked(api.setTrackIdentity).mockResolvedValue({ status: 200, data: SUSPECT, headers });
     const onChanged = vi.fn();
-    render(<IdentityPanel track={TRACK} onChanged={onChanged} />);
+    render(<IdentityPanel track={TRACK} onChanged={onChanged} />, allow(AS_OPERATOR));
     expect(screen.queryByRole('button', { name: 'Let rules decide' })).toBeNull();
 
     type(/New identity/, 'SUSPECT');
@@ -72,7 +73,7 @@ describe('Identity panel (3.3.3)', () => {
       headers,
     });
     const onChanged = vi.fn();
-    render(<IdentityPanel track={TRACK} onChanged={onChanged} />);
+    render(<IdentityPanel track={TRACK} onChanged={onChanged} />, allow(AS_OPERATOR));
     type(/Reason/, 'Ignores radio');
     fireEvent.click(button('Set identity'));
 
@@ -82,10 +83,17 @@ describe('Identity panel (3.3.3)', () => {
   });
 
   it('lists the recorded changes, newest first', async () => {
-    render(<IdentityPanel track={TRACK} onChanged={() => {}} />);
+    render(<IdentityPanel track={TRACK} onChanged={() => {}} />, allow(AS_OPERATOR));
     await screen.findByText('Recorded changes (2)');
     const items = screen.getAllByRole('listitem', { hidden: true });
     expect(items[0]!.textContent).toContain('NEUTRAL → SUSPECT, Set by op-7: Ignores radio');
     expect(items[1]!.textContent).toContain('UNKNOWN → NEUTRAL, Set by rule');
+  });
+
+  it('shows an observer the identity, and neither the form nor who has changed it', () => {
+    render(<IdentityPanel track={TRACK} onChanged={() => {}} />, allow(['SEE_PICTURE']));
+    expect(screen.getByText(/Set by rule/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(api.trackIdentityHistory).not.toHaveBeenCalled();
   });
 });

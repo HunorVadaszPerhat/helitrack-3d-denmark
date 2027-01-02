@@ -2,7 +2,7 @@
 
 Create users, sign in, and use the API from the terminal (Sub-Task 3.6.1). Why it works this way: [ADR-0026](../adr/0026-single-sign-on.md).
 
-> Everything is still for this computer only. Roles do not exist yet: whoever can sign in may do everything.
+> Everything is still for this computer only. What somebody may do after signing in: [Roles Runbook](roles.md).
 
 ## After pulling this version
 ```bash
@@ -15,10 +15,10 @@ Your data stays. The sign-in service gets its own database in the PostgreSQL tha
 
 ## Create a user
 ```bash
-./infra/scripts/create-user.sh op-7
+./infra/scripts/create-user.sh op-7 operator
 ```
 
-It prints a password that works once. The name appears in the log with everything this user does. **Use a number or a function, not the name of a real person.**
+The last word is the role, see [The six roles](roles.md#the-six-roles). The script prints a password that works once. The name appears in the log with everything this user does. **Use a number or a function, not the name of a real person.**
 
 ## Sign in for the first time
 1. Open <http://127.0.0.1:5173>. The browser goes to the sign-in page.
@@ -55,7 +55,7 @@ The console is at <http://127.0.0.1:8081/admin/>. User `admin`, password in `inf
 - **Lock somebody out at once:** realm `helitrack` → Users → the user → switch off **Enabled**, then **Sessions** → **Logout all sessions**. An access token that is out already works for up to 6 more minutes.
 - **Who signed in, and who failed:** realm `helitrack` → Events.
 
-Keycloak reads `infra/keycloak/helitrack-realm.json` only if the realm does not exist. To apply a later change of the file, make the same change in the console. Or start again with an empty user database. **This deletes all users:**
+Keycloak reads `infra/keycloak/helitrack-realm.json` only if the realm does not exist. To apply a later change of the file, make the same change in the console. Or start again with an empty user database. **This deletes all users and their roles:**
 
 ```bash
 docker compose stop keycloak

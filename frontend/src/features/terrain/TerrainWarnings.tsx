@@ -6,6 +6,7 @@ import type {
   TerrainWarningKind,
   TerrainWarningStatus,
 } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { useCurrentStatus, type StatusView } from '../alerting/useCurrentStatus';
 
 type TerrainWarningsView = StatusView<TerrainWarningStatus>;
@@ -37,6 +38,7 @@ export function TerrainWarnings() {
  */
 export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undefined }) {
   const [error, setError] = useState<string | null>(null);
+  const handles = useMay('HANDLE_TRAFFIC');
   const warnings = view?.status?.warnings ?? [];
 
   const send = async (action: Promise<{ status: number }>) => {
@@ -75,6 +77,8 @@ export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undef
                 <Situation warning={warning} />
                 {warning.acknowledged ? (
                   <span> · Acknowledged</span>
+                ) : !handles ? (
+                  <span> · Not acknowledged yet</span>
                 ) : (
                   <button
                     type="button"
@@ -85,7 +89,7 @@ export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undef
                     Acknowledge
                   </button>
                 )}
-                {warning.state !== 'ACTIVE' && (
+                {handles && warning.state !== 'ACTIVE' && (
                   <button
                     type="button"
                     className="ht-button"

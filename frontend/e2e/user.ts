@@ -10,17 +10,29 @@ export class User {
   password: string;
   private secret = '';
 
-  constructor(readonly name: string) {
-    const run = (...options: string[]) =>
-      execFileSync(CREATE_USER, [name, ...options], { encoding: 'utf8', stdio: 'pipe' });
+  constructor(
+    readonly name: string,
+    role: string
+  ) {
     let output: string;
     try {
-      output = run();
+      output = this.manage(role);
     } catch {
-      output = run('--reset'); // Left over from an earlier run
+      // Left over from an earlier run
+      output = this.manage('--reset');
+      this.changeRole(role);
     }
     // The last word it prints
     this.password = output.trim().split(/\s+/).at(-1)!;
+  }
+
+  /** As the administrator does it. Ends the sign-in of this user. */
+  changeRole(role: string): void {
+    this.manage('--role', role);
+  }
+
+  private manage(...options: string[]): string {
+    return execFileSync(CREATE_USER, [this.name, ...options], { encoding: 'utf8', stdio: 'pipe' });
   }
 
   /** The password, the one-time code of a new phone, and a new password. */

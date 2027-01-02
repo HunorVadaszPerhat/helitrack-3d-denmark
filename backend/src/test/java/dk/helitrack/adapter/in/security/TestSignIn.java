@@ -18,6 +18,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.function.UnaryOperator;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -44,6 +45,11 @@ public final class TestSignIn {
 
   public static String token() {
     return token(claims -> claims);
+  }
+
+  /** With exactly these roles. */
+  static String tokenFor(String... roles) {
+    return token(claims -> claims.claim("roles", List.of(roles)));
   }
 
   public static StompHeaders stompHeaders() {
@@ -76,6 +82,7 @@ public final class TestSignIn {
         .audience(AUDIENCE)
         .subject("7d9c6a52-0000-4000-8000-000000000001")
         .claim("preferred_username", "op-7")
+        .claim("roles", List.of("operator"))
         .expirationTime(Date.from(Instant.now().plusSeconds(300)));
   }
 

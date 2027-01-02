@@ -116,14 +116,14 @@ If a flight has "No position from the air picture in the log", look at the globe
 To get a report without the page:
 
 ```bash
-TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, as operator. See sign-in.md
 curl -o handover.pdf -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/offshore-log/handovers/1/report.pdf
 ```
 
 ## Metrics
 
 ```bash
-TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, as administrator. See sign-in.md
 curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/actuator/metrics/helitrack.offshore.flights.active
 curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.offshore.flights.phase?tag=phase:DISTRESS'
 ```

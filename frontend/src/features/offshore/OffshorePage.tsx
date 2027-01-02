@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { offshoreFlightPlaces } from '../../api/generated/helitrack';
+import { useMay } from '../../auth/access';
 import type { FlightPlace, OffshoreFlightView } from '../../api/generated/model';
 import { FlightPanel } from './FlightPanel';
 import { FlightPlanForm } from './FlightPlanForm';
@@ -10,6 +11,20 @@ import { useOffshoreFlights } from './useOffshoreFlights';
 
 /** Offshore flights from the plan to the arrival (Sub-Tasks 3.5.1 and 3.5.2). */
 export function OffshorePage() {
+  const seesFlights = useMay('SEE_PICTURE');
+  if (seesFlights) return <Flights />;
+  return (
+    <section className="ht-panel">
+      <h1>Offshore Flights</h1>
+      <p className="ht-muted">Your role sees the records, not the flights. All times are UTC.</p>
+      <ShiftLogPanel flights={[]} />
+    </section>
+  );
+}
+
+function Flights() {
+  const handles = useMay('HANDLE_TRAFFIC');
+  const seesLog = useMay('SEE_RECORDS');
   const { flights, error, reload } = useOffshoreFlights();
   const [places, setPlaces] = useState<FlightPlace[]>([]);
   // The newest version this page knows; the list follows with its next answer.
@@ -49,9 +64,11 @@ export function OffshorePage() {
           </p>
         </div>
         <div className="ht-filters">
-          <button type="button" className="ht-button" onClick={() => setForm({ flight: null })}>
-            New plan
-          </button>
+          {handles && (
+            <button type="button" className="ht-button" onClick={() => setForm({ flight: null })}>
+              New plan
+            </button>
+          )}
         </div>
       </div>
 
@@ -80,11 +97,13 @@ export function OffshorePage() {
             onEdit={() => setForm({ flight: shown })}
           />
         ) : (
-          <p className="ht-detail-panel ht-muted">Select a flight, or file a new plan.</p>
+          <p className="ht-detail-panel ht-muted">
+            Select a flight{handles && ', or file a new plan'}.
+          </p>
         )}
       </div>
 
-      <ShiftLogPanel flights={flights ?? []} />
+      {seesLog && <ShiftLogPanel flights={flights ?? []} />}
     </section>
   );
 }

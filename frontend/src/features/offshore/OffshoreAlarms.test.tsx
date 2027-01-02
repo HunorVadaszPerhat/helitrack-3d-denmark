@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api/generated/helitrack';
 import type { FlightInPhaseView, OffshoreAlertingStatus } from '../../api/generated/model';
 import { OffshoreAlarms, OffshoreAlarmsBar } from './OffshoreAlarms';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 vi.mock('../../api/generated/helitrack');
 
@@ -78,7 +79,7 @@ afterEach(() => {
 
 describe('Offshore alarms (3.5.3)', () => {
   it('says who is missing, how many are on board, why, and what comes next', () => {
-    const { rerender } = render(withFlights(ALERT));
+    const { rerender } = render(withFlights(ALERT), allow(AS_OPERATOR));
     expect(text()).toContain('▲▲ ALERT (ALERFA) SIMSHU1 [SIMULATED] · 12 on board');
     expect(text()).toContain('Nothing heard. Missing: Position at Alpha, expected');
     expect(text()).toContain('1:05 in this phase, DISTRESS in 5:55');
@@ -93,7 +94,7 @@ describe('Offshore alarms (3.5.3)', () => {
   });
 
   it('does not confuse "none missing" with "nobody watches"', () => {
-    const { rerender } = render(bar({ status: STATUS, current: true }));
+    const { rerender } = render(bar({ status: STATUS, current: true }), allow(AS_OPERATOR));
     expect(text()).toContain('[ON] 2 active, 0 missing');
     expect(screen.getByRole('alert').textContent).toBe('');
 
@@ -109,7 +110,7 @@ describe('Offshore alarms (3.5.3)', () => {
 
   it('sounds until every alarm is acknowledged', () => {
     vi.useFakeTimers();
-    const { rerender } = render(withFlights(ALERT, { ...ALERT, alertId: 'ALT-2' }));
+    const { rerender } = render(withFlights(ALERT, { ...ALERT, alertId: 'ALT-2' }), allow(AS_OPERATOR));
     expect(tones).toHaveBeenCalledTimes(2);
     act(() => void vi.advanceTimersByTime(3000));
     expect(tones).toHaveBeenCalledTimes(4);
@@ -124,9 +125,17 @@ describe('Offshore alarms (3.5.3)', () => {
     expect(text()).toContain('· Acknowledged');
   });
 
+  it('shows the alarm to an observer, but without a sound that only others can stop', () => {
+    render(withFlights(ALERT), allow(['SEE_PICTURE']));
+    expect(text()).toContain('ALERT (ALERFA) SIMSHU1');
+    expect(text()).toContain('· Not acknowledged yet');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(tones).not.toHaveBeenCalled();
+  });
+
   it('says so when the browser blocks the sound, and sounds after the first click', async () => {
     FakeAudio.state = 'suspended';
-    render(withFlights(ALERT));
+    render(withFlights(ALERT), allow(AS_OPERATOR));
     expect(text()).toContain('The browser blocks the alarm sound');
     expect(tones).not.toHaveBeenCalled();
     await act(async () => void fireEvent.pointerDown(window));
@@ -144,7 +153,8 @@ describe('Offshore alarms (3.5.3)', () => {
     render(
       <MemoryRouter>
         <OffshoreAlarms />
-      </MemoryRouter>
+      </MemoryRouter>,
+      allow(AS_OPERATOR)
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge alert of SIMSHU1' }));
     await waitFor(() => expect(text()).toContain('may not have been acknowledged'));

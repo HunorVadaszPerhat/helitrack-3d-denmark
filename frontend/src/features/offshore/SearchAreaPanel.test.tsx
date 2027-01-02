@@ -9,6 +9,7 @@ import type {
 } from '../../api/generated/model';
 import { circlePoints, describeSearchArea } from '../globe/searchCircles';
 import { SearchAreaPanel } from './SearchAreaPanel';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 vi.mock('../../api/generated/helitrack');
 
@@ -71,7 +72,8 @@ const show = async () => {
   render(
     <MemoryRouter>
       <SearchAreaPanel flightId="flight-1" />
-    </MemoryRouter>
+    </MemoryRouter>,
+    allow(AS_OPERATOR)
   );
   await act(async () => {});
 };

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { acknowledgeAlert, offshoreAlerting } from '../../api/generated/helitrack';
 import type { FlightInPhaseView, OffshoreAlertingStatus } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { useCurrentStatus, type StatusView } from '../alerting/useCurrentStatus';
 import { formatUtcMinute } from './flightPlanModel';
 import { CALL_TEXT, minutes } from './NextCall';
@@ -21,7 +22,9 @@ export function OffshoreAlarmsBar({
   const status = view?.status;
   const missing = status?.inPhase ?? [];
   const unseen = missing.some((flight) => !flight.acknowledged);
-  const silent = useAlarmSound(unseen);
+  const handles = useMay('HANDLE_TRAFFIC');
+  // Only for somebody who can do something about it, and can stop it
+  const silent = useAlarmSound(handles && unseen);
 
   const acknowledge = async (alertId: string) => {
     try {
@@ -79,6 +82,8 @@ export function OffshoreAlarmsBar({
                 </span>{' '}
                 {flight.acknowledged ? (
                   <span>· Acknowledged</span>
+                ) : !handles ? (
+                  <span>· Not acknowledged yet</span>
                 ) : (
                   <button
                     type="button"
@@ -100,7 +105,7 @@ export function OffshoreAlarmsBar({
         )}
         {error && <p className="ht-terrain-warning">[!] {error}</p>}
       </div>
-      {missing.length > 0 && (
+      {handles && missing.length > 0 && (
         <p>
           Acknowledging stops the sound, not the alarm. It ends with a report under{' '}
           <Link to="/offshore">Offshore</Link>. If the flight is real, call the rescue service.

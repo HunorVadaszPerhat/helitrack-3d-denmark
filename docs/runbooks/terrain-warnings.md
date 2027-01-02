@@ -74,7 +74,7 @@ The [published table](../verification/terrain-nuisance-rate.md) has the rate for
 The running backend counts as well, from its start on:
 
 ```bash
-TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, as administrator. See sign-in.md
 curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.terrain.alerts?tag=provenance:LIVE'
 curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.terrain.hours.watched?tag=provenance:LIVE'
 ```

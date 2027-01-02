@@ -9,6 +9,7 @@ import type {
 } from '../../api/generated/model';
 import { beyondFuel, formatUtcMinute, planOf, toRequest } from './flightPlanModel';
 import { OffshorePage } from './OffshorePage';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 vi.mock('../../api/generated/helitrack');
 
@@ -98,7 +99,7 @@ const listIs = (...data: OffshoreFlightView[]) =>
 
 async function select(flight: OffshoreFlightView) {
   listIs(flight);
-  render(<OffshorePage />);
+  render(<OffshorePage />, allow(AS_OPERATOR));
   fireEvent.click(await screen.findByRole('button', { name: flight.callsign }));
 }
 
@@ -144,7 +145,7 @@ describe('Offshore flights (3.5.1)', () => {
   it('files a plan with unknown values as null, never as 0', async () => {
     vi.mocked(api.fileOffshoreFlight).mockResolvedValue({ status: 200, data: PLANNED, headers });
     listIs();
-    render(<OffshorePage />);
+    render(<OffshorePage />, allow(AS_OPERATOR));
     await screen.findByText('There are no offshore flights.');
     fireEvent.click(button('New plan'));
     type(/Callsign/, 'SIMSHU1');
@@ -188,7 +189,7 @@ describe('Offshore flights (3.5.1)', () => {
 
   it('shows the last known flights when the server stops answering', async () => {
     vi.mocked(api.listOffshoreFlights).mockRejectedValue(new Error('down'));
-    render(<OffshorePage />);
+    render(<OffshorePage />, allow(AS_OPERATOR));
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain('does not answer')
     );
@@ -208,7 +209,7 @@ describe('Progress (3.5.2)', () => {
   it('counts down by the clock of the server, and goes on without it', async () => {
     vi.useFakeTimers({ now: new Date('2001-01-01T00:00:00Z') }); // A very wrong clock
     listIs(structuredClone(ACTIVE));
-    render(<OffshorePage />);
+    render(<OffshorePage />, allow(AS_OPERATOR));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(overview()).toContain('in 12:05 Operations normal');
     vi.mocked(api.listOffshoreFlights).mockRejectedValue(new Error('down'));

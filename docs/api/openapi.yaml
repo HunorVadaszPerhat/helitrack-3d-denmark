@@ -10,12 +10,30 @@ info:
     Every request needs an access token of the sign-in service (HT-SEC-01). Without a valid one the
     answer is 401 with HT_NOT_SIGNED_IN, and 503 with HT_SIGN_IN_UNAVAILABLE if tokens cannot be
     checked now. Who did something is taken from the token, never from the request.
+    What a user may do depends on the role. If it does not allow a request, the answer is 403 with
+    HT_NOT_ALLOWED, also for addresses that do not exist.
 security:
   - signIn: []
 servers:
   - url: http://127.0.0.1:8080
     description: Localhost development server
 paths:
+  /api/v1/access:
+    get:
+      operationId: access
+      summary: Who is signed in, and what this user may do
+      description: >
+        For a page, to show only what its user can use. Every request is checked again. Answers also
+        if the user has no role.
+      tags:
+        - Access
+      responses:
+        '200':
+          description: The user of the access token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessView'
   /api/v1/tracks:
     get:
       operationId: listTracks
@@ -2459,7 +2477,45 @@ components:
         - HT_HANDOVER_NOT_FOUND
         - HT_HANDOVER_CHANGED
         - HT_NOT_SIGNED_IN
+        - HT_NOT_ALLOWED
         - HT_SIGN_IN_UNAVAILABLE
+    AccessView:
+      type: object
+      additionalProperties: false
+      required:
+        - userName
+        - role
+        - permissions
+      properties:
+        userName:
+          type: string
+        role:
+          description: Null if the user has none, or more than one.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Role'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+    Role:
+      type: string
+      enum:
+        - OBSERVER
+        - OPERATOR
+        - SUPERVISOR
+        - INVESTIGATOR
+        - ADMINISTRATOR
+        - AUDITOR
+    Permission:
+      type: string
+      enum:
+        - SEE_PICTURE
+        - SEE_RECORDS
+        - SEE_FEEDS
+        - HANDLE_TRAFFIC
+        - APPROVE_EXCEPTIONS
+        - RUN_SYSTEM
     TracksResponse:
       type: object
       additionalProperties: false

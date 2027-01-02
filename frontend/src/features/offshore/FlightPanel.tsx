@@ -5,6 +5,7 @@ import type {
   OffshoreFlightView,
   ProblemDetail,
 } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { Field, UtcInput } from './FlightPlanForm';
 import { FlightProgress, PointOfNoReturn } from './FlightProgress';
 import { ReportForm } from './ReportForm';
@@ -29,6 +30,7 @@ export type Answer = { status: 200; data: OffshoreFlightView } | { status: numbe
  * that a time typed for one step is never used for the next.
  */
 export function FlightPanel({ flight, onChanged, onEdit }: FlightPanelProps) {
+  const handles = useMay('HANDLE_TRAFFIC');
   // Empty at first: take-off and arrival cannot be undone, so one click must not be enough.
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
@@ -131,14 +133,14 @@ export function FlightPanel({ flight, onChanged, onEdit }: FlightPanelProps) {
       {flight.progress?.phase && (
         <SearchAreaPanel flightId={flight.id} />
       )}
-      {flight.status === 'ACTIVE' && (
+      {handles && flight.status === 'ACTIVE' && (
         <ReportForm
           flight={flight}
           disabled={busy}
           send={(action) => void send(action)}
         />
       )}
-      {planned && (
+      {handles && planned && (
         <form
           className="ht-identity-form"
           onSubmit={(event) => {
@@ -161,12 +163,12 @@ export function FlightPanel({ flight, onChanged, onEdit }: FlightPanelProps) {
           </button>
         </form>
       )}
-      {open && (
+      {handles && open && (
         <button type="button" className="ht-button" onClick={onEdit}>
           Change plan
         </button>
       )}{' '}
-      {planned && (
+      {handles && planned && (
         <button
           type="button"
           className="ht-button"

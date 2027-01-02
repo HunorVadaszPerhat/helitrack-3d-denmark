@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackView } from '../../api/generated/model';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 import { TrafficPage } from './TrafficPage';
 
 const track = (icao24: string, callsign: string, pressureAltitudeFeet: number): TrackView => ({
@@ -64,7 +65,7 @@ describe('Traffic page keeps itself up to date (HT-HMI-01)', () => {
   const detail = () => screen.getByRole('complementary', { name: 'Aircraft detail' });
 
   it('shows new values without a click', async () => {
-    render(<TrafficPage />);
+    render(<TrafficPage />, allow(AS_OPERATOR));
     await pass(0);
     expect(row('SIMA').textContent).toContain('1,500 ft');
     tracks = [track('458801', 'SIMA', 491)];
@@ -73,7 +74,7 @@ describe('Traffic page keeps itself up to date (HT-HMI-01)', () => {
   });
 
   it('lets the data grow old when the server stops, and recovers by itself', async () => {
-    render(<TrafficPage />);
+    render(<TrafficPage />, allow(AS_OPERATOR));
     await pass(0);
     expect(row('SIMA').textContent).toContain('FRESH1 s');
     answer = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -92,7 +93,7 @@ describe('Traffic page keeps itself up to date (HT-HMI-01)', () => {
   });
 
   it('never moves a half-written reason to another aircraft', async () => {
-    render(<TrafficPage />);
+    render(<TrafficPage />, allow(AS_OPERATOR));
     await pass(0);
     fireEvent.click(screen.getByRole('button', { name: /Altitude/ }));
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'No answer' } });
@@ -114,7 +115,7 @@ describe('Traffic page keeps itself up to date (HT-HMI-01)', () => {
       tracks = url.includes('LIVE') ? [] : [track('458801', 'SIMA', 1500)];
       return respond();
     };
-    render(<TrafficPage />);
+    render(<TrafficPage />, allow(AS_OPERATOR));
     await pass(0);
     fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'LIVE' } });
     await pass(0);

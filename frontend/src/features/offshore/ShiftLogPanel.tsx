@@ -10,6 +10,7 @@ import type {
   ProblemDetail,
   ShiftLogView,
 } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { saveFile } from '../../shared/saveFile';
 import { Field } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
@@ -20,6 +21,7 @@ const NO_NAMES = 'Never enter names of people on board. An entry cannot be chang
 /** What has happened since the last handover, and the handover to the next shift (Sub-Task 3.5.6). */
 export function ShiftLogPanel({ flights }: { flights: OffshoreFlightView[] }) {
   const { log, error, reload } = useShiftLog();
+  const handles = useMay('HANDLE_TRAFFIC');
   return (
     <section className="ht-shift-log" aria-labelledby="ht-shift-log-title">
       <h2 id="ht-shift-log-title">Log and handover</h2>
@@ -28,8 +30,12 @@ export function ShiftLogPanel({ flights }: { flights: OffshoreFlightView[] }) {
         <div className="ht-traffic-layout">
           <Entries log={log} />
           <div className="ht-detail-panel">
-            <NoteForm flights={flights} onDone={reload} />
-            <HandoverForm last={log.handovers[0]?.number ?? 0} onDone={reload} />
+            {handles && (
+              <>
+                <NoteForm flights={flights} onDone={reload} />
+                <HandoverForm last={log.handovers[0]?.number ?? 0} onDone={reload} />
+              </>
+            )}
             <Handovers handovers={log.handovers} />
           </div>
         </div>
@@ -143,7 +149,7 @@ function HandoverForm({ last, onDone }: { last: number; onDone: () => void }) {
   const save = async () => {
     const response = await handOverOffshoreShift({
       lastHandover: seen ?? last,
-          takenOverBy,
+      takenOverBy,
       remarks,
     });
     if (response.status === 200 || response.status === 409) setSeen(null);

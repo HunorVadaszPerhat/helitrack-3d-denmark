@@ -11,6 +11,7 @@ import dk.helitrack.domain.obstacle.RejectedTurbineRow;
 import dk.helitrack.domain.obstacle.TurbineImportReport;
 import dk.helitrack.domain.obstacle.TurbineObstacleGeometry;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -149,10 +150,13 @@ public class ObstacleController {
     }
   }
 
-  /** Approves a time-limited hoist exception for ONE aircraft at ONE turbine ({@code HT-OBS-03}). */
+  /**
+   * Approves a time-limited hoist exception for ONE aircraft at ONE turbine ({@code HT-OBS-03}). Who
+   * approves it is taken from the token (Sub-Task 3.6.2).
+   */
   @PostMapping("/hoist-exceptions")
   public ResponseEntity<HoistException> approveHoistException(
-      @RequestBody HoistExceptionRequest request) {
+      @RequestBody HoistExceptionRequest request, Principal supervisor) {
     if (request == null
         || request.icao24() == null
         || request.turbineGsrnId() == null
@@ -167,7 +171,7 @@ public class ObstacleController {
               request.turbineGsrnId(),
               Instant.parse(request.validFrom().trim()),
               Instant.parse(request.expiresAt().trim()),
-              request.approvedBy(),
+              supervisor.getName(),
               request.reason());
       return ResponseEntity.ok(created);
     } catch (DateTimeParseException | IllegalArgumentException ex) {
@@ -234,7 +238,6 @@ public class ObstacleController {
       String turbineGsrnId,
       String validFrom,
       String expiresAt,
-      String approvedBy,
       String reason) {}
 
   public record TurbineCatalogResponse(

@@ -100,6 +100,58 @@
       ]
     }
   ],
+  "roles": {
+    "realm": [
+      {
+        "name": "observer",
+        "description": "Sees the present picture, changes nothing"
+      },
+      {
+        "name": "operator",
+        "description": "Works on alarms, flights and searches"
+      },
+      {
+        "name": "supervisor",
+        "description": "Like an operator, and approves exceptions"
+      },
+      {
+        "name": "investigator",
+        "description": "Sees the picture and the records, changes nothing"
+      },
+      {
+        "name": "administrator",
+        "description": "Runs the system, does not see the air picture"
+      },
+      {
+        "name": "auditor",
+        "description": "Sees the records only, changes nothing"
+      }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "client": "helitrack-web",
+      "roles": [
+        "observer",
+        "operator",
+        "supervisor",
+        "investigator",
+        "administrator",
+        "auditor"
+      ]
+    },
+    {
+      "client": "helitrack-terminal",
+      "roles": [
+        "observer",
+        "operator",
+        "supervisor",
+        "investigator",
+        "administrator",
+        "auditor"
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "helitrack-web",
@@ -149,6 +201,18 @@
             "id.token.claim": "true",
             "userinfo.token.claim": "true"
           }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
         }
       ]
     },
@@ -191,6 +255,18 @@
             "access.token.claim": "true",
             "id.token.claim": "true",
             "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
           }
         }
       ]

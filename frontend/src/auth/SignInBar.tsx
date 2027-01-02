@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { AccessContext } from './access';
 import { signInAgain, signOut, useSignIn } from './signIn';
 
 /** Says who is signed in. This name is in the log for everything that is done here. */
 export function SignedInAs() {
   const { name, state } = useSignIn();
+  const role = useContext(AccessContext).view?.role;
   const [failed, setFailed] = useState(false);
   if (state === 'ENDED') return null;
   return (
     <div className="ht-signed-in">
       <span>
         Signed in as <strong>{name}</strong>
+        {role && ` (${role.toLowerCase()})`}
       </span>
       <button
         type="button"

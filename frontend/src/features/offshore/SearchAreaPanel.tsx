@@ -7,6 +7,7 @@ import {
   type SearchCircleView,
   type SearchWindView,
 } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { formatWgs84Position } from '../../shared/aviationFormat';
 import { useCurrentStatus } from '../alerting/useCurrentStatus';
 import { Field, UtcInput } from './FlightPlanForm';
@@ -24,6 +25,7 @@ import { SearchPatternPanel } from './SearchPatternPanel';
 
 /** Where to search for a flight that is in an alerting phase (Sub-Task 3.5.4). */
 export function SearchAreaPanel({ flightId }: { flightId: string }) {
+  const handles = useMay('HANDLE_TRAFFIC');
   const view = useCurrentStatus(offshoreSearchAreas);
   const area = view?.status?.areas.find((each) => each.flightId === flightId);
   return (
@@ -38,7 +40,7 @@ export function SearchAreaPanel({ flightId }: { flightId: string }) {
         <>
           <SearchAreaFacts area={area} />
           {/* A new form for each entry, so that it never shows what a colleague has replaced. */}
-          <ConditionsForm key={area.conditions?.entry ?? 0} area={area} />
+          {handles && <ConditionsForm key={area.conditions?.entry ?? 0} area={area} />}
           {area.circles.length > 0 && <SearchPatternPanel area={area} />}
         </>
       ) : (

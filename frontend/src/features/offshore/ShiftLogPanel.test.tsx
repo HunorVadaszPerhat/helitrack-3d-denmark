@@ -4,6 +4,7 @@ import * as api from '../../api/generated/helitrack';
 import type { OffshoreFlightView, ProblemDetail, ShiftLogView } from '../../api/generated/model';
 import { saveFile } from '../../shared/saveFile';
 import { ShiftLogPanel } from './ShiftLogPanel';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 vi.mock('../../api/generated/helitrack');
 vi.mock('../../shared/saveFile');
@@ -54,7 +55,7 @@ describe('ShiftLogPanel', () => {
   afterEach(cleanup);
 
   it('shows the log since the last handover, and the reports', async () => {
-    render(<ShiftLogPanel flights={[FLIGHT]} />);
+    render(<ShiftLogPanel flights={[FLIGHT]} />, allow(AS_OPERATOR));
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
     expect(rows[1]!.textContent).toContain('SIMSHU1 SIMULATED');
     expect(rows[1]!.textContent).toContain('ALERT (ALERFA) since 10:18Z');
@@ -76,14 +77,14 @@ describe('ShiftLogPanel', () => {
 
   it('says when not all entries are shown, and when there was no handover', async () => {
     answer({ ...LOG, entryCount: 300, handovers: [] });
-    render(<ShiftLogPanel flights={[]} />);
+    render(<ShiftLogPanel flights={[]} />, allow(AS_OPERATOR));
     const summary = await screen.findByText(/300 entries since/);
     expect(summary.textContent).toContain('no handover yet');
     expect(summary.textContent).toContain('Only the newest 2 are shown');
   });
 
   it('writes a note about a flight, and keeps the text if it was refused', async () => {
-    render(<ShiftLogPanel flights={[FLIGHT]} />);
+    render(<ShiftLogPanel flights={[FLIGHT]} />, allow(AS_OPERATOR));
     const form = await screen.findByRole('form', { name: 'Note' });
     expect(form.textContent).toContain('Never enter names of people on board');
     type('Text of the note', 'Called the deck');
@@ -115,7 +116,7 @@ describe('ShiftLogPanel', () => {
   });
 
   it('hands over the shift that the operator saw, not one that began meanwhile', async () => {
-    const { rerender } = render(<ShiftLogPanel flights={[]} />);
+    const { rerender } = render(<ShiftLogPanel flights={[]} />, allow(AS_OPERATOR));
     const form = await screen.findByRole('form', { name: 'Handover' });
     type('Taken over by', 'op-8');
     type('Remarks for the next shift', 'Boat on its way');
@@ -154,7 +155,7 @@ describe('ShiftLogPanel', () => {
   });
 
   it('says when the server does not answer', async () => {
-    render(<ShiftLogPanel flights={[]} />);
+    render(<ShiftLogPanel flights={[]} />, allow(AS_OPERATOR));
     await screen.findByRole('form', { name: 'Handover' });
     vi.mocked(api.offshoreLog).mockRejectedValue(new Error('down'));
     vi.mocked(api.handOverOffshoreShift).mockRejectedValue(new Error('down'));

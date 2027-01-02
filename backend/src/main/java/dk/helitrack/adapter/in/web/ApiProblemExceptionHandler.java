@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -93,6 +94,17 @@ public class ApiProblemExceptionHandler {
             ApiErrorCode.HT_NOT_SIGNED_IN,
             "A valid access token is required",
             request);
+  }
+
+  /** From the security filters as well (Sub-Task 3.6.2). Says nothing about what is there. */
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ProblemDetail> handleNotAllowed(
+      AccessDeniedException ex, HttpServletRequest request) {
+    return buildProblem(
+        HttpStatus.FORBIDDEN,
+        ApiErrorCode.HT_NOT_ALLOWED,
+        "Your role does not allow this",
+        request);
   }
 
   private static ResponseEntity<ProblemDetail> buildProblem(

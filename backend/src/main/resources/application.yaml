@@ -82,8 +82,9 @@ management:
     health:
       probes:
         enabled: true
-      # Names and states of the parts only with a token (HT-SEC-01).
+      # Names and states of the parts only for administrators (HT-SEC-01).
       show-details: when-authorized
+      roles: RUN_SYSTEM
       group:
         liveness:
           # Liveness checks only internal JVM/application state; a DB outage must NOT trigger restarts.

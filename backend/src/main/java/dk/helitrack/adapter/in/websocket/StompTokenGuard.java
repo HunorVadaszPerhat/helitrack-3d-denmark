@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.websocket;
 
+import dk.helitrack.adapter.in.security.Permission;
 import dk.helitrack.application.live.AirspaceRegion;
 import java.io.IOException;
 import java.time.Clock;
@@ -88,6 +89,7 @@ class StompTokenGuard
             || !DESTINATIONS.matcher(frame.getDestination()).matches()) {
           throw new MessageDeliveryException(message, "There is no such destination");
         }
+        requirePicture(message, frame);
       }
       case UNSUBSCRIBE -> requireToken(message, frame);
       // The server sends one itself when a connection is lost.
@@ -139,6 +141,17 @@ class StompTokenGuard
   private static void requireToken(Message<?> message, StompHeaderAccessor frame) {
     if (!(frame.getUser() instanceof JwtAuthenticationToken)) {
       throw new MessageDeliveryException(message, "An access token is required");
+    }
+  }
+
+  /** All destinations have live aircraft (Sub-Task 3.6.2). */
+  private static void requirePicture(Message<?> message, StompHeaderAccessor frame) {
+    boolean allowed =
+        ((JwtAuthenticationToken) Objects.requireNonNull(frame.getUser()))
+            .getAuthorities().stream()
+                .anyMatch(each -> Permission.SEE_PICTURE.name().equals(each.getAuthority()));
+    if (!allowed) {
+      throw new MessageDeliveryException(message, "Your role does not allow this");
     }
   }
 

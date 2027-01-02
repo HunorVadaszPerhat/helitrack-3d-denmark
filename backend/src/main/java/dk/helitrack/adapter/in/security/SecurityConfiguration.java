@@ -2,9 +2,13 @@ package dk.helitrack.adapter.in.security;
 
 import dk.helitrack.adapter.in.websocket.StompWebSocketConfiguration;
 import dk.helitrack.domain.offshore.OffshoreFlight;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,8 +18,11 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,6 +48,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 class SecurityConfiguration {
 
   private static final String NAME = "preferred_username";
+  private static final String ROLES = "roles";
 
   /** They say only "up" or "down". Container platforms ask them, and cannot sign in. */
   static final String[] WITHOUT_TOKEN = {
@@ -61,14 +69,23 @@ class SecurityConfiguration {
                     // there before the first frame with a token, see StompTokenGuard.
                     .requestMatchers(HttpMethod.GET, StompWebSocketConfiguration.WS_ENDPOINT)
                     .permitAll()
-                    .anyRequest()
+                    // The page has to learn that its user has no role.
+                    .requestMatchers(HttpMethod.GET, AccessController.PATH)
+                    .authenticated()
+                    // The server itself goes on to /error, to describe what went wrong.
+                    .dispatcherTypeMatchers(DispatcherType.ERROR)
                     .authenticated())
+        .authorizeHttpRequests(SecurityConfiguration::onlyWithPermission)
         // Not with oauth2ResourceServer(): that adds an address which answers without a token.
         .addFilterAt(tokenFilter(accessTokens, problems), BasicAuthenticationFilter.class)
         .exceptionHandling(
             refused ->
-                refused.authenticationEntryPoint(
-                    (request, response, ex) -> refuse(problems, request, response, ex)))
+                refused
+                    .authenticationEntryPoint(
+                        (request, response, ex) -> refuse(problems, request, response, ex))
+                    .accessDeniedHandler(
+                        (request, response, ex) ->
+                            problems.resolveException(request, response, null, ex)))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         // Another site can make a browser send a cookie, but not this header. There are no cookies.
@@ -78,11 +95,22 @@ class SecurityConfiguration {
         .build();
   }
 
+  private static void onlyWithPermission(
+      AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry
+          requests) {
+    for (AccessRules.Rule rule : AccessRules.ALL) {
+      requests
+          .requestMatchers(rule.method(), rule.path())
+          .hasAuthority(rule.permission().name());
+    }
+    requests.anyRequest().denyAll();
+  }
+
   /** For requests, and for the first frame of a WebSocket. */
   @Bean
-  AuthenticationManager accessTokens(JwtDecoder decoder, JwtAuthenticationConverter names) {
+  AuthenticationManager accessTokens(JwtDecoder decoder, JwtAuthenticationConverter users) {
     JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
-    provider.setJwtAuthenticationConverter(names);
+    provider.setJwtAuthenticationConverter(users);
     return new ProviderManager(provider);
   }
 
@@ -100,10 +128,22 @@ class SecurityConfiguration {
   }
 
   @Bean
-  JwtAuthenticationConverter namesInTokens() {
+  JwtAuthenticationConverter usersInTokens() {
     JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
     converter.setPrincipalClaimName(NAME);
+    converter.setJwtGrantedAuthoritiesConverter(SecurityConfiguration::authorities);
     return converter;
+  }
+
+  /** The role and its permissions. */
+  private static Collection<GrantedAuthority> authorities(Jwt token) {
+    return Role.only(Objects.requireNonNullElse(token.getClaimAsStringList(ROLES), List.of()))
+        .map(
+            role ->
+                Stream.concat(Stream.of(role), role.permissions().stream())
+                    .<GrantedAuthority>map(each -> new SimpleGrantedAuthority(each.name()))
+                    .toList())
+        .orElse(List.of());
   }
 
   private static BearerTokenAuthenticationFilter tokenFilter(

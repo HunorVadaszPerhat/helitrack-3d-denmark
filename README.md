@@ -13,10 +13,10 @@ git config core.hooksPath .githooks
 ./infra/scripts/init-local-secrets.sh
 docker compose up --wait
 docker wait helitrack-kafka-init
-./infra/scripts/create-user.sh your-user-name
+./infra/scripts/create-user.sh your-user-name operator
 ```
 
-Nothing answers without [signing in](docs/runbooks/sign-in.md).
+Nothing answers without [signing in](docs/runbooks/sign-in.md), and then only what the [role](docs/runbooks/roles.md) allows.
 
 ## Repository Structure
 

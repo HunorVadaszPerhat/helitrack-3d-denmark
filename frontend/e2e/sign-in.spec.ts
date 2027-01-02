@@ -4,6 +4,7 @@ import { User } from './user';
 /** Sign-in with the real sign-in service, and deny by default (Sub-Task 3.6.1, HT-SEC-01). */
 
 test('a sign-in from the first password to the sign-out, with several pages', async ({ browser, baseURL }) => {
+  test.setTimeout(60_000); // Creates a real user
   const context = await browser.newContext({ baseURL, storageState: undefined });
   const page = await context.newPage();
   const asked: string[] = [];
@@ -14,7 +15,7 @@ test('a sign-in from the first password to the sign-out, with several pages', as
   await expect(page.getByRole('heading', { name: /Sign in/ })).toBeVisible();
   expect(asked).toEqual([]);
 
-  const user = new User('e2e-sign-in');
+  const user = new User('e2e-sign-in', 'operator');
   await user.signInForTheFirstTime(page);
   await expect(page).toHaveURL(/\/globe\?x=1$/); // Where the user wanted to go
 

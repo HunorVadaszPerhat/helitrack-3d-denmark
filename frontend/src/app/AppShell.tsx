@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { OnlyWithRole, useMay } from '../auth/access';
 import { SignedInAs, SignInEnded } from '../auth/SignInBar';
 import { OffshoreAlarms } from '../features/offshore/OffshoreAlarms';
 import { TerrainWarnings } from '../features/terrain/TerrainWarnings';
+import { useViews } from './views';
 
 interface AppShellProps {
   children: ReactNode;
@@ -13,6 +15,8 @@ interface AppShellProps {
  * (Sub-Task 1.5.3).
  */
 export function AppShell({ children }: AppShellProps) {
+  const seesPicture = useMay('SEE_PICTURE');
+  const views = useViews();
   return (
     <div className="ht-shell">
       <a className="ht-skip-link" href="#main-content">
@@ -26,41 +30,32 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
         <nav className="ht-nav" aria-label="Primary views">
-          <NavLink
-            to="/traffic"
-            className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
-          >
-            Traffic
-          </NavLink>
-          <NavLink
-            to="/globe"
-            className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
-          >
-            3D Globe
-          </NavLink>
-          <NavLink
-            to="/offshore"
-            className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
-          >
-            Offshore
-          </NavLink>
-          <NavLink
-            to="/feeds"
-            className={({ isActive }) => (isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link')}
-          >
-            Feed Status
-          </NavLink>
+          {views.map(({ path, name }) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                isActive ? 'ht-nav-link ht-nav-link-active' : 'ht-nav-link'
+              }
+            >
+              {name}
+            </NavLink>
+          ))}
         </nav>
 
         <SignedInAs />
       </header>
 
       <SignInEnded />
-      <OffshoreAlarms />
-      <TerrainWarnings />
+      {seesPicture && (
+        <>
+          <OffshoreAlarms />
+          <TerrainWarnings />
+        </>
+      )}
 
       <main id="main-content" className="ht-main" tabIndex={-1}>
-        {children}
+        <OnlyWithRole>{children}</OnlyWithRole>
       </main>
     </div>
   );

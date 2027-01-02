@@ -23,6 +23,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -71,7 +72,7 @@ class HeliTrackApplicationTests {
 
   @Test
   void readinessTurnsDownWhenDatabaseStopsAndRecoversWithoutRestart() throws Exception {
-    MockMvc mockMvc = signedIn();
+    MockMvc mockMvc = administrator();
 
     // 1. Both probes start UP with a reachable database.
     mockMvc
@@ -111,7 +112,7 @@ class HeliTrackApplicationTests {
 
   @Test
   void feedStaleStatusIsVisibleToOperatorsWhileServiceProbesStayUp() throws Exception {
-    MockMvc mockMvc = signedIn();
+    MockMvc mockMvc = administrator();
     java.time.Instant now = java.time.Instant.now();
 
     // Record 3 consecutive failed polls (HT-ING-02) -> feed becomes STALE.
@@ -151,10 +152,11 @@ class HeliTrackApplicationTests {
         .andExpect(jsonPath("$.components.openskyFeed.status").value("UP"));
   }
 
-  /** Only somebody who is signed in sees the parts (Sub-Task 3.6.1). */
-  private MockMvc signedIn() {
+  /** Only an administrator sees the parts (Sub-Task 3.6.2). */
+  private MockMvc administrator() {
     return MockMvcBuilders.webAppContextSetup(webApplicationContext)
-        .defaultRequest(get("/").principal(() -> "op-7"))
+        .defaultRequest(
+            get("/").principal(new TestingAuthenticationToken("op-7", null, "RUN_SYSTEM")))
         .build();
   }
 

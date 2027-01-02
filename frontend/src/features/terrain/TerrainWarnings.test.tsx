@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TerrainWarning, TerrainWarningStatus } from '../../api/generated/model';
 import { TerrainWarnings, TerrainWarningsBar } from './TerrainWarnings';
+import { allow, AS_OPERATOR } from '../../auth/testAccess';
 
 const warning: TerrainWarning = {
   alertId: 'ALT-1',
@@ -84,8 +85,18 @@ describe('Terrain warnings (3.4.3)', () => {
     expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull();
   });
 
+  it('shows an observer everything, and no buttons', () => {
+    const over = { ...warning, state: 'ENDED' as const, secondsLeft: null };
+    render(
+      <TerrainWarningsBar view={{ status: { ...status, warnings: [over] }, current: true }} />,
+      allow(['SEE_PICTURE'])
+    );
+    expect(text()).toContain('Not acknowledged yet');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('lets an operator clear only what is no longer dangerous', () => {
-    const { rerender } = render(<TerrainWarningsBar view={undefined} />);
+    const { rerender } = render(<TerrainWarningsBar view={undefined} />, allow(AS_OPERATOR));
     for (const state of ['ENDED', 'NO_DATA'] as const) {
       const over = { ...warning, state, secondsLeft: null };
       rerender(
@@ -119,7 +130,7 @@ describe('Terrain warnings with a server', () => {
 
   it('notices that the monitor has stopped, and that it runs again', async () => {
     answer = say(status);
-    render(<TerrainWarnings />);
+    render(<TerrainWarnings />, allow(AS_OPERATOR));
     await pass(1000);
     expect(text()).toContain('[ON]');
     await pass(6000); // Answers, but always with the same old result.
@@ -134,7 +145,7 @@ describe('Terrain warnings with a server', () => {
 
   it('acknowledges, and says so if it did not work', async () => {
     answer = say({ ...status, warnings: [warning] });
-    render(<TerrainWarnings />);
+    render(<TerrainWarnings />, allow(AS_OPERATOR));
     await pass(1000);
     fireEvent.click(
       screen.getByRole('button', { name: 'Acknowledge terrain warning for SIMTWS1' })

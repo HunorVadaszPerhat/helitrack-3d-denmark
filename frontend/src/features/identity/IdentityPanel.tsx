@@ -10,6 +10,7 @@ import {
   type TrackIdentityView,
   type TrackView,
 } from '../../api/generated/model';
+import { useMay } from '../../auth/access';
 import { formatUtcIso } from '../../shared/aviationFormat';
 import { IdentityBadge } from './IdentityBadge';
 
@@ -25,6 +26,8 @@ interface IdentityPanelProps {
  * aircraft.
  */
 export function IdentityPanel({ track, onChanged }: IdentityPanelProps) {
+  const handles = useMay('HANDLE_TRAFFIC');
+  const seesHistory = useMay('SEE_RECORDS');
   // Newer than the track until the page has loaded again.
   const [changed, setChanged] = useState<TrackIdentityView | null>(null);
   const [choice, setChoice] = useState<Identity>(track.identity.identity);
@@ -39,6 +42,7 @@ export function IdentityPanel({ track, onChanged }: IdentityPanelProps) {
   const complete = reason.trim() !== '';
 
   useEffect(() => {
+    if (!seesHistory) return;
     let active = true;
     trackIdentityHistory(track.systemTrackNumber)
       .then((response) => {
@@ -52,7 +56,7 @@ export function IdentityPanel({ track, onChanged }: IdentityPanelProps) {
     return () => {
       active = false;
     };
-  }, [track.systemTrackNumber, current.since]);
+  }, [seesHistory, track.systemTrackNumber, current.since]);
 
   const send = async (release: boolean) => {
     setBusy(true);
@@ -85,39 +89,41 @@ export function IdentityPanel({ track, onChanged }: IdentityPanelProps) {
         {describeAuthor(current)}: {current.reason}
       </p>
 
-      <form
-        className="ht-identity-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(false);
-        }}
-      >
-        <label className="ht-filter-field">
-          <span>New identity</span>
-          <select value={choice} onChange={(e) => setChoice(e.target.value as Identity)}>
-            {Object.values(Identity).map((identity) => (
-              <option key={identity}>{identity}</option>
-            ))}
-          </select>
-        </label>
-        <label className="ht-filter-field">
-          <span>Reason (required)</span>
-          <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-        </label>
-        <button type="submit" className="ht-button" disabled={busy || !complete}>
-          Set identity
-        </button>
-        {canRelease && (
-          <button
-            type="button"
-            className="ht-button"
-            disabled={busy || !complete}
-            onClick={() => void send(true)}
-          >
-            Let rules decide
+      {handles && (
+        <form
+          className="ht-identity-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(false);
+          }}
+        >
+          <label className="ht-filter-field">
+            <span>New identity</span>
+            <select value={choice} onChange={(e) => setChoice(e.target.value as Identity)}>
+              {Object.values(Identity).map((identity) => (
+                <option key={identity}>{identity}</option>
+              ))}
+            </select>
+          </label>
+          <label className="ht-filter-field">
+            <span>Reason (required)</span>
+            <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button type="submit" className="ht-button" disabled={busy || !complete}>
+            Set identity
           </button>
-        )}
-      </form>
+          {canRelease && (
+            <button
+              type="button"
+              className="ht-button"
+              disabled={busy || !complete}
+              onClick={() => void send(true)}
+            >
+              Let rules decide
+            </button>
+          )}
+        </form>
+      )}
 
       {error && (
         <p role="alert" className="ht-error-detail">

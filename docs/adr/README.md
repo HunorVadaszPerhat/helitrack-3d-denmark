@@ -34,6 +34,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0024](0024-search-patterns.md) | Search patterns: textbook geometry, one answer for the screen and the file | Accepted | 2027-01-02 | 3.5 | `HT-OFF-02` |
 | [ADR-0025](0025-log-and-handover.md) | Log and handover: the report is made from the log each time, never stored | Accepted | 2027-01-02 | 3.5 | `HT-OFF-03` |
 | [ADR-0026](0026-single-sign-on.md) | Single sign-on: Keycloak, PKCE, 5-minute tokens, a second factor, and no answer without a token | Accepted | 2027-01-02 | 3.6 | `HT-SEC-01` |
+| [ADR-0027](0027-role-model.md) | Role model: one role per user, one rule per endpoint, and a measured matrix | Accepted | 2027-01-02 | 3.6 | `HT-SEC-01` |
 
 ## Standard Structure
 
