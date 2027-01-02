@@ -99,25 +99,19 @@ class ConflatingClientFanOutTest {
           stalledReceived.add(delta);
         });
 
+    // Until both flushes are over. A client that has the message, but whose flush still has to
+    // return, would be skipped like a stalled one.
     CountDownLatch healthyInitialDone = new CountDownLatch(2);
     AtomicInteger healthy1Count = new AtomicInteger(0);
     AtomicInteger healthy2Count = new AtomicInteger(0);
     fanOut.registerClient(
         "client-healthy-1",
         "north-sea",
-        d -> {
-          if (healthy1Count.incrementAndGet() == 1) {
-            healthyInitialDone.countDown();
-          }
-        });
+        d -> healthy1Count.incrementAndGet());
     fanOut.registerClient(
         "client-healthy-2",
         "north-sea",
-        d -> {
-          if (healthy2Count.incrementAndGet() == 1) {
-            healthyInitialDone.countDown();
-          }
-        });
+        d -> healthy2Count.incrementAndGet());
 
     ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     Instant start = Instant.parse("2026-12-30T16:00:00Z");
@@ -127,7 +121,14 @@ class ConflatingClientFanOutTest {
     try {
       // Trigger first flush so client-stalled enters its blocked socket write, and wait for healthy clients to complete their initial async flush.
       fanOut.enqueue(delta("north-sea", ++seq, "458800", 1000.0, start));
-      fanOut.flushAllAsync(start, executor);
+      fanOut.flushAllAsync(
+          start,
+          flush ->
+              executor.execute(
+                  () -> {
+                    flush.run();
+                    healthyInitialDone.countDown();
+                  }));
       assertThat(stalledEntered.await(5, TimeUnit.SECONDS)).isTrue();
       assertThat(healthyInitialDone.await(5, TimeUnit.SECONDS)).isTrue();
 
