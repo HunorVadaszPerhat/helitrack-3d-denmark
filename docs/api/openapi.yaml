@@ -404,6 +404,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OffshoreAlertingStatus'
+  /api/v1/offshore-flights/search-areas:
+    get:
+      operationId: offshoreSearchAreas
+      summary: Where to search for flights in an alerting phase
+      description: >
+        Last known position, drift, the area now and later, and helicopters in range. For training
+        and planning only.
+      tags:
+        - Offshore
+      responses:
+        '200':
+          description: One area for each missing flight, in the order of the alarms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreSearchAreas'
   /api/v1/offshore-flights/places:
     get:
       operationId: offshoreFlightPlaces
@@ -597,6 +613,53 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '409':
           description: Somebody else changed the flight first, or it is not active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/search:
+    post:
+      operationId: enterOffshoreSearch
+      summary: Enter what is known about the drift, or a better last position
+      description: >
+        Replaces the last entry as a whole. Every entry is kept.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchConditionsRequest'
+      responses:
+        '200':
+          description: The new entry. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchConditionsView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else made an entry first, or it is not active.
           content:
             application/problem+json:
               schema:
@@ -1043,6 +1106,383 @@ components:
           description: The most serious first.
           items:
             $ref: '#/components/schemas/FlightInPhaseView'
+    SearchObject:
+      type: string
+      enum:
+        - LIFE_RAFT
+        - PERSON_IN_WATER
+    LastPositionSource:
+      type: string
+      description: Seen in the air picture, a place the crew has reported, or entered by an operator.
+      enum:
+        - TRACK
+        - REPORT
+        - ENTERED
+    LastPositionView:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - latitude
+        - longitude
+        - at
+        - ageSeconds
+        - place
+        - errorNm
+      properties:
+        source:
+          $ref: '#/components/schemas/LastPositionSource'
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        at:
+          type: string
+          format: date-time
+        ageSeconds:
+          type: integer
+          format: int64
+        place:
+          type: string
+          nullable: true
+          description: For a reported place.
+        errorNm:
+          type: number
+          format: double
+          description: How far off it may be, the way down to the water included.
+    FlownOnView:
+      type: object
+      description: How far the aircraft could fly after its last position, until the call that it has missed. The circles do not cover this.
+      additionalProperties: false
+      required:
+        - nauticalMiles
+        - towards
+        - until
+      properties:
+        nauticalMiles:
+          type: number
+          format: double
+        towards:
+          type: string
+          description: The next place on the route.
+        until:
+          type: string
+          format: date-time
+    SearchWindView:
+      type: object
+      additionalProperties: false
+      required:
+        - fromDegrees
+        - knots
+        - station
+        - observedAt
+        - simulated
+      properties:
+        fromDegrees:
+          type: number
+          format: double
+        knots:
+          type: number
+          format: double
+        station:
+          type: string
+          nullable: true
+          description: Null if an operator has entered the wind.
+        observedAt:
+          type: string
+          format: date-time
+          nullable: true
+        simulated:
+          type: boolean
+          nullable: true
+    SearchWind:
+      type: object
+      description: Where the wind comes from.
+      additionalProperties: false
+      required:
+        - fromDegrees
+        - knots
+      properties:
+        fromDegrees:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 360
+        knots:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+    SearchCurrent:
+      type: object
+      description: Where the water goes, all its movement together.
+      additionalProperties: false
+      required:
+        - towardsDegrees
+        - knots
+      properties:
+        towardsDegrees:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 360
+        knots:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 10
+    SearchPosition:
+      type: object
+      description: A last position from outside, such as the one of a distress beacon.
+      additionalProperties: false
+      required:
+        - latitude
+        - longitude
+        - at
+        - errorNm
+      properties:
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        at:
+          type: string
+          format: date-time
+        errorNm:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+    SearchConditionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - entry
+        - object
+        - wind
+        - current
+        - position
+        - operatorId
+      properties:
+        entry:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The entry on the screen, 0 if there is none. If there is a newer one, this is refused.
+        object:
+          $ref: '#/components/schemas/SearchObject'
+        wind:
+          nullable: true
+          description: Null to take it from the weather station.
+          allOf:
+            - $ref: '#/components/schemas/SearchWind'
+        current:
+          nullable: true
+          description: Null if nobody knows it. The area is then larger.
+          allOf:
+            - $ref: '#/components/schemas/SearchCurrent'
+        position:
+          nullable: true
+          description: Null if nobody has a better one.
+          allOf:
+            - $ref: '#/components/schemas/SearchPosition'
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    SearchConditionsView:
+      type: object
+      additionalProperties: false
+      required:
+        - entry
+        - object
+        - wind
+        - current
+        - position
+        - enteredBy
+        - enteredAt
+      properties:
+        entry:
+          type: integer
+          format: int32
+        object:
+          $ref: '#/components/schemas/SearchObject'
+        wind:
+          nullable: true
+          description: Null to take it from the weather station.
+          allOf:
+            - $ref: '#/components/schemas/SearchWind'
+        current:
+          nullable: true
+          description: Null if nobody knows it. The area is then larger.
+          allOf:
+            - $ref: '#/components/schemas/SearchCurrent'
+        position:
+          nullable: true
+          description: Null if nobody has a better one.
+          allOf:
+            - $ref: '#/components/schemas/SearchPosition'
+        enteredBy:
+          type: string
+        enteredAt:
+          type: string
+          format: date-time
+    SearchDriftView:
+      type: object
+      additionalProperties: false
+      required:
+        - towardsDegrees
+        - knots
+      properties:
+        towardsDegrees:
+          type: number
+          format: double
+        knots:
+          type: number
+          format: double
+    SearchCircleView:
+      type: object
+      description: The first search area at one moment.
+      additionalProperties: false
+      required:
+        - minutesAhead
+        - at
+        - latitude
+        - longitude
+        - radiusNm
+        - driftNm
+      properties:
+        minutesAhead:
+          type: integer
+          format: int32
+          description: From now.
+        at:
+          type: string
+          format: date-time
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        radiusNm:
+          type: number
+          format: double
+          description: Rounded up.
+        driftNm:
+          type: number
+          format: double
+          description: From the last position.
+    HelicopterInRangeView:
+      type: object
+      description: Seen in the air picture. Nobody knows its fuel, or whether it can help.
+      additionalProperties: false
+      required:
+        - callsign
+        - icao24
+        - nauticalMiles
+        - minutes
+        - onGround
+      properties:
+        callsign:
+          type: string
+          nullable: true
+        icao24:
+          type: string
+        nauticalMiles:
+          type: number
+          format: double
+          description: To the centre of the area now.
+        minutes:
+          type: integer
+          format: int32
+          description: At the assumed speed in the settings.
+        onGround:
+          type: boolean
+    SearchAreaView:
+      type: object
+      additionalProperties: false
+      required:
+        - flightId
+        - callsign
+        - provenance
+        - peopleOnBoard
+        - lastPosition
+        - flownOn
+        - object
+        - conditions
+        - wind
+        - drift
+        - circles
+        - helicopters
+      properties:
+        flightId:
+          type: string
+          format: uuid
+        callsign:
+          type: string
+        provenance:
+          $ref: '#/components/schemas/DataProvenance'
+        peopleOnBoard:
+          type: integer
+          format: int32
+        lastPosition:
+          $ref: '#/components/schemas/LastPositionView'
+        flownOn:
+          nullable: true
+          description: Null if it was seen after the missed call, or if an operator has entered the position.
+          allOf:
+            - $ref: '#/components/schemas/FlownOnView'
+        object:
+          $ref: '#/components/schemas/SearchObject'
+        conditions:
+          nullable: true
+          description: The last entry of an operator. Null if there is none.
+          allOf:
+            - $ref: '#/components/schemas/SearchConditionsView'
+        wind:
+          nullable: true
+          description: Null if it is unknown. Then there is no drift and no circle.
+          allOf:
+            - $ref: '#/components/schemas/SearchWindView'
+        drift:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SearchDriftView'
+        circles:
+          type: array
+          description: For now, and 10, 30 and 60 minutes later. Empty without wind.
+          items:
+            $ref: '#/components/schemas/SearchCircleView'
+        helicopters:
+          type: array
+          description: The nearest first.
+          items:
+            $ref: '#/components/schemas/HelicopterInRangeView'
+    OffshoreSearchAreas:
+      type: object
+      additionalProperties: false
+      required:
+        - evaluatedAt
+        - areas
+      properties:
+        evaluatedAt:
+          type: string
+          format: date-time
+        areas:
+          type: array
+          description: Empty if nobody is missing.
+          items:
+            $ref: '#/components/schemas/SearchAreaView'
     FlightProgressView:
       type: object
       additionalProperties: false

@@ -1,6 +1,6 @@
 # Offshore Flights Runbook
 
-File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), and react when it is missing (Sub-Task 3.5.3). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md) and [ADR-0022](../adr/0022-offshore-alerting-phases.md).
+File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), react when it is missing (Sub-Task 3.5.3), and see where to search (Sub-Task 3.5.4). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md), [ADR-0022](../adr/0022-offshore-alerting-phases.md) and [ADR-0023](../adr/0023-search-area.md).
 
 > **Training only. It does not call a rescue service.** If a real flight is missing, follow the real procedures.
 
@@ -54,7 +54,31 @@ Every page shows **Offshore alerting**. `[ON]` means that the flights are watche
 | `[ERROR] Nobody watches the offshore flights` | The backend does not answer, or has stopped judging. Follow the flights on paper, and look at its log. |
 | `[ERROR] The record of the flights does not answer` | Alarms still start, but reports cannot be entered. Check the database: [local start-up](local-startup.md). |
 
-The numbers as metrics:
+## Where to search
+With the alarm, the flight shows a **Search area**, and **3D Globe** draws it. **Show** moves the camera there.
+
+| On the globe | Meaning |
+|---|---|
+| White dot | The last known position |
+| Filled circle, solid edge | The first search area now |
+| Dashed circles | The same in 10, 30 and 60 minutes, for a helicopter that is still on its way |
+
+1. Read the **last position** and how old it is. **It may have flown on** means that the aircraft could be far outside the circles. Search the planned route too.
+2. Open **Enter wind, current or a better position**:
+   - **Wind:** the one of a platform is better than the one of the weather station on land. Enter where it comes **from**.
+   - **Current:** all the movement of the water together, from a tidal atlas or a forecast. Enter where it goes **towards**. Without it the area is larger.
+   - **Position:** from a distress beacon, a ship or a helideck. It counts only if it is newer than the last known one. The error is how far it may be wrong.
+   - **Looking for:** the wind pushes a raft more than three times as fast as a person.
+3. **Record conditions** replaces the last entry. An empty field is unknown again. Every entry is kept.
+4. **Helicopters in range** are sorted by distance. The minutes are for 140 kt. Ask each one for its fuel and equipment.
+
+`[!] Unknown. Enter it, or no area can be calculated` means that no weather station has sent a wind within the last hour.
+
+By design, the first search finds them in about half of the cases. If it does not, search again with a larger area.
+
+With `HELITRACK_SIM_SPEED_MULTIPLIER` above 1, simulated aircraft are ahead of the clock, and so is their last position. Use 1 to practise a search.
+
+## Metrics
 
 ```bash
 curl -s http://localhost:8080/actuator/metrics/helitrack.offshore.flights.active
@@ -68,13 +92,22 @@ curl -s 'http://localhost:8080/actuator/metrics/helitrack.offshore.flights.phase
 | `HELITRACK_OFFSHORE_OPERATIONS_NORMAL_AFTER` | `PT15M` | Time from the last report to such a call |
 | `HELITRACK_OFFSHORE_FINAL_RESERVE` | `PT30M` | Fuel left after the return |
 | `HELITRACK_OFFSHORE_ESTIMATE_TOLERANCE` | `PT2M` | Difference that needs a new estimate |
-
 | `HELITRACK_OFFSHORE_EN_ROUTE_UNCERTAINTY_AFTER` | `PT3M` | From a missed call to the phase |
 | `HELITRACK_OFFSHORE_EN_ROUTE_ALERT_AFTER` | `PT3M` | |
 | `HELITRACK_OFFSHORE_EN_ROUTE_DISTRESS_AFTER` | `PT10M` | |
 | `HELITRACK_OFFSHORE_LANDING_UNCERTAINTY_AFTER` | `PT5M` | From the ETA to the phase, without an arrival message |
 | `HELITRACK_OFFSHORE_LANDING_ALERT_AFTER` | `PT5M` | |
 | `HELITRACK_OFFSHORE_LANDING_DISTRESS_AFTER` | `PT10M` | |
+| `HELITRACK_SEARCH_RAFT_DOWNWIND`, `…_CROSSWIND` | `3.39`, `1.49` | Drift of a raft with the wind and to its side, in percent of the wind speed |
+| `HELITRACK_SEARCH_PERSON_DOWNWIND`, `…_CROSSWIND` | `0.96`, `0.54` | The same for a person |
+| `HELITRACK_SEARCH_WIND_CURRENT`, `…_DEGREES` | `2.0`, `46` | Water moved by the wind: percent of it, and degrees to the right |
+| `HELITRACK_SEARCH_UNKNOWN_CURRENT_KT` | `1.0` | Error while the current is unknown |
+| `HELITRACK_SEARCH_DRIFT_ERROR` | `30` | Error of the drift, in percent |
+| `HELITRACK_SEARCH_SEARCHER_ERROR_NM` | `0.1` | Error of the searching aircraft |
+| `HELITRACK_SEARCH_FIRST_FACTOR` | `1.1` | Size of the first search, in total probable errors |
+| `HELITRACK_SEARCH_TRACKED_ERROR_NM` | `1.5` | Error of a last position from the air picture |
+| `HELITRACK_SEARCH_REPORTED_ERROR_NM` | `2.5` | Error of one that the crew has reported |
+| `HELITRACK_SEARCH_HELICOPTER_KT`, `…_RANGE` | `140`, `PT60M` | Speed of a helicopter that helps, and its longest flight |
 
 The first two and the phases come from AIP Denmark ENR 1.1, 8.3.1 and 8.4. Compare them with each new amendment: the list of pages in GEN 0.4 has the date of page ENR 1.1 - 2. It was `25 JAN 24` in AIRAC AMDT 12/26. If the date is another one, read the page again.
 
@@ -107,7 +140,15 @@ docker compose exec postgres psql -U postgres -d helitrack -c \
    ORDER BY p.started_at, p.phase;"
 ```
 
+The last position of each flight, and what was entered for a search:
+
+```bash
+docker compose exec postgres psql -U postgres -d helitrack \
+  -c "SELECT * FROM helitrack.offshore_seen_position ORDER BY seen_at;" \
+  -c "SELECT * FROM helitrack.offshore_search ORDER BY flight_id, entry;"
+```
+
 ## Check the rule
 ```bash
-cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,JdbcOffshoreFlightLogTest' -Djacoco.skip=true
+cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,SearchRulesTest,JdbcOffshoreFlightLogTest' -Djacoco.skip=true
 ```

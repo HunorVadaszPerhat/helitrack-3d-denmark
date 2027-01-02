@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreAlertingService.AlertingStatus;
+import dk.helitrack.application.offshore.OffshoreSearchService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -40,10 +41,21 @@ class OffshoreAlertingTimerTest {
         .when(service)
         .evaluate();
 
+    OffshoreSearchService search = mock(OffshoreSearchService.class);
+    CountDownLatch observed = new CountDownLatch(3);
+    doAnswer(
+            call -> {
+              observed.countDown();
+              return null;
+            })
+        .when(search)
+        .observe();
+
     SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-    OffshoreAlertingTimer timer = new OffshoreAlertingTimer(service, metrics);
+    OffshoreAlertingTimer timer = new OffshoreAlertingTimer(service, search, metrics);
     try {
       assertThat(rounds.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(observed.await(10, TimeUnit.SECONDS)).as("last positions").isTrue();
       assertThat(metrics.get(OffshoreAlertingTimer.ACTIVE).gauge().value()).isEqualTo(3);
       assertThat(metrics.get(OffshoreAlertingTimer.IN_PHASE).tag("phase", "ALERT").gauge().value())
           .isZero();

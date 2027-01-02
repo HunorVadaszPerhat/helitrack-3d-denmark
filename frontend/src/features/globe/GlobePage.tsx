@@ -1,4 +1,5 @@
 import {
+  Cartesian3,
   Ion,
   type ImageryProvider,
   type TerrainProvider,
@@ -7,8 +8,8 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
-import { interference, listTracks } from '../../api/generated/helitrack';
-import type { InterferenceArea, TrackView } from '../../api/generated/model';
+import { interference, listTracks, offshoreSearchAreas } from '../../api/generated/helitrack';
+import type { InterferenceArea, SearchAreaView, TrackView } from '../../api/generated/model';
 import {
   formatAltitudeFeet,
   formatDataAge,
@@ -33,6 +34,8 @@ import type { AircraftTrailData } from './flightTrailGeometry';
 import { HelicopterTrackLayer } from './HelicopterTrackLayer';
 import { describeInterference, interferenceKey } from './interferenceAreas';
 import { InterferenceLayer } from './InterferenceLayer';
+import { SearchAreaLayer } from './SearchAreaLayer';
+import { describeSearchArea } from './searchCircles';
 import { WindFarmLayer } from './WindFarmLayer';
 import {
   formatObstacleAttribution,
@@ -43,6 +46,7 @@ import { selectRenderMode } from './renderPerformance';
 import { FrozenPictureOverlay } from '../live/FrozenPictureOverlay';
 import type { FeedConnectivityState } from '../live/frozenPictureWatchdog';
 import type { RegionalWeatherResponse } from '../weather/RegionalWeatherPanel';
+import { useCurrentStatus } from '../alerting/useCurrentStatus';
 import { useTacticalExchange } from '../tactical/useTacticalExchange';
 import { WeatherLayerOverlay } from '../weather/WeatherLayerOverlay';
 import { LinkedAttitudeInspector } from '../attitude/LinkedAttitudeInspector';
@@ -93,9 +97,11 @@ export default function GlobePage() {
   const [interferenceAreas, setInterferenceAreas] = useState<InterferenceArea[] | null>([]);
 
   const tactical = useTacticalExchange();
+  const search = useCurrentStatus(offshoreSearchAreas);
+  const searchAreas = search?.status?.areas ?? [];
   useEffect(() => {
     viewerRef.current?.cesiumElement?.scene.requestRender();
-  }, [tactical]);
+  }, [tactical, search]);
 
   const activePreset = useMemo(() => findPresetById(activePresetId), [activePresetId]);
 
@@ -308,6 +314,22 @@ export default function GlobePage() {
     viewer.scene.requestRender();
   }, []);
 
+  const flyToSearchArea = ({ circles, lastPosition }: SearchAreaView) => {
+    const viewer = viewerRef.current?.cesiumElement;
+    if (!viewer) return;
+    // From straight above, so that the circles are round and none of them is cut off.
+    const { latitude, longitude } = circles.at(-1) ?? lastPosition;
+    viewer.camera.flyTo({
+      destination: Cartesian3.fromDegrees(
+        longitude,
+        latitude,
+        Math.max(40_000, (circles.at(-1)?.radiusNm ?? 0) * 1852 * 5)
+      ),
+      duration: 1,
+    });
+    viewer.scene.requestRender();
+  };
+
   // Position camera over Denmark immediately once the Viewer mounts.
   useEffect(() => {
     const viewer = viewerRef.current?.cesiumElement;
@@ -409,6 +431,26 @@ export default function GlobePage() {
         </div>
       )}
 
+      {search && !search.current && searchAreas.length > 0 && (
+        <p role="alert" className="ht-error-detail">
+          [!] The server does not answer. The search areas are the last known ones
+        </p>
+      )}
+      {searchAreas.length > 0 && (
+        <div className="ht-interference">
+          <ul aria-label="Search areas">
+            {searchAreas.map((area) => (
+              <li key={area.flightId}>
+                {describeSearchArea(area)}{' '}
+                <button type="button" className="ht-button" onClick={() => flyToSearchArea(area)}>
+                  Show {area.callsign}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {showWeatherLayer && (
         <WeatherLayerOverlay
           weather={weather}
@@ -495,6 +537,7 @@ export default function GlobePage() {
           {showAirspaceLayer && <AirspaceVolumeLayer volumes={airspaceVolumes} />}
           {showWindFarmLayer && <WindFarmLayer geometries={obstacleData?.geometries ?? []} />}
           <InterferenceLayer areas={interferenceAreas ?? []} />
+          <SearchAreaLayer areas={searchAreas} />
           <FlightTrailLayer trails={trails} selectedIcao24={selectedIcao24} />
           <ExternalContactLayer contacts={tactical?.contacts ?? []} />
           <HelicopterTrackLayer tracks={tracks} />

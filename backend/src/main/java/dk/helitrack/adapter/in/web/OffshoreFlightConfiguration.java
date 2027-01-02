@@ -1,17 +1,24 @@
 package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.alert.AlertLifecycleService;
+import dk.helitrack.application.altimetry.RegionalAltimetryService;
 import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightLog;
 import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.offshore.OffshoreProgressService;
+import dk.helitrack.application.offshore.OffshoreSearchService;
+import dk.helitrack.application.offshore.SearchLog;
 import dk.helitrack.application.traffic.TrackStore;
 import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.AlertingRules.PhaseTimes;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.MonitoringRules;
+import dk.helitrack.domain.offshore.SearchObject;
+import dk.helitrack.domain.offshore.SearchRules;
+import dk.helitrack.domain.offshore.SearchRules.Leeway;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -63,5 +70,54 @@ public class OffshoreFlightConfiguration {
       AlertLifecycleService alerts,
       Clock clock) {
     return new OffshoreAlertingService(flights, monitor, rules, alerts, clock);
+  }
+
+  @Bean
+  SearchRules offshoreSearchRules(
+      @Value("${helitrack.offshore.search.life-raft.downwind-percent}") double raftDownwind,
+      @Value("${helitrack.offshore.search.life-raft.crosswind-percent}") double raftCrosswind,
+      @Value("${helitrack.offshore.search.person.downwind-percent}") double personDownwind,
+      @Value("${helitrack.offshore.search.person.crosswind-percent}") double personCrosswind,
+      @Value("${helitrack.offshore.search.wind-current-percent}") double windCurrentPercent,
+      @Value("${helitrack.offshore.search.wind-current-degrees}") double windCurrentDegrees,
+      @Value("${helitrack.offshore.search.unknown-current-kt}") double unknownCurrent,
+      @Value("${helitrack.offshore.search.drift-error-percent}") double driftError,
+      @Value("${helitrack.offshore.search.searcher-error-nm}") double searcherError,
+      @Value("${helitrack.offshore.search.first-search-factor}") double firstSearchFactor) {
+    return new SearchRules(
+        Map.of(
+            SearchObject.LIFE_RAFT, new Leeway(raftDownwind, raftCrosswind),
+            SearchObject.PERSON_IN_WATER, new Leeway(personDownwind, personCrosswind)),
+        windCurrentPercent,
+        windCurrentDegrees,
+        unknownCurrent,
+        driftError,
+        searcherError,
+        firstSearchFactor);
+  }
+
+  @Bean
+  OffshoreSearchService offshoreSearchService(
+      OffshoreAlertingService alerting,
+      OffshoreFlightLog flights,
+      SearchLog searches,
+      TrackStore tracks,
+      RegionalAltimetryService weather,
+      SearchRules rules,
+      @Value("${helitrack.offshore.search.tracked-error-nm}") double trackedError,
+      @Value("${helitrack.offshore.search.reported-error-nm}") double reportedError,
+      @Value("${helitrack.offshore.search.helicopter-kt}") double helicopterKnots,
+      @Value("${helitrack.offshore.search.helicopter-range}") Duration helicopterRange,
+      Clock clock) {
+    return new OffshoreSearchService(
+        alerting,
+        flights,
+        searches,
+        tracks,
+        weather,
+        rules,
+        new OffshoreSearchService.Settings(
+            trackedError, reportedError, helicopterKnots, helicopterRange),
+        clock);
   }
 }

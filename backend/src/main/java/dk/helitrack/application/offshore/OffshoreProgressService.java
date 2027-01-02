@@ -1,10 +1,7 @@
 package dk.helitrack.application.offshore;
 
 import dk.helitrack.application.traffic.TrackStore;
-import dk.helitrack.application.traffic.TrackedAircraft;
 import dk.helitrack.domain.model.PositionReport;
-import dk.helitrack.domain.model.TrackFreshness;
-import dk.helitrack.domain.model.TrackState;
 import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.AlertingRules.Assessment;
 import dk.helitrack.domain.offshore.FlightMonitor;
@@ -17,8 +14,6 @@ import dk.helitrack.domain.offshore.OffshoreFlight.Status;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -76,7 +71,7 @@ public final class OffshoreProgressService {
     if (flight.progress().onDeck()) {
       return new View(call, left, phases, TrackCheck.ON_DECK, null, noReturn);
     }
-    Optional<PositionReport> seen = lastSeen(flight, now);
+    Optional<PositionReport> seen = FlightTracks.lastSeen(tracks, flight, now);
     TrackEstimate estimate =
         seen.filter(report -> report.groundSpeed() != null && report.trueTrack() != null)
             .flatMap(
@@ -94,25 +89,5 @@ public final class OffshoreProgressService {
             ? TrackCheck.ESTIMATED
             : seen.isPresent() ? TrackCheck.NOT_APPROACHING : TrackCheck.NO_TRACK;
     return new View(call, left, phases, check, estimate, noReturn);
-  }
-
-  /**
-   * The newest position of the one aircraft with this callsign. A simulated aircraft never answers
-   * for a real flight, nor the other way round (Design Rule 6).
-   */
-  private Optional<PositionReport> lastSeen(OffshoreFlight flight, Instant now) {
-    List<TrackState> matching =
-        tracks.findAll().stream()
-            .map(TrackedAircraft::trackState)
-            .filter(track -> flight.plan().callsign().equals(track.lastKnownCallsign()))
-            .filter(track -> track.source().provenance() == flight.plan().provenance())
-            .filter(track -> track.freshnessAt(now) == TrackFreshness.FRESH)
-            .toList();
-    if (matching.stream().map(TrackState::icao24).distinct().count() != 1) {
-      return Optional.empty();
-    }
-    return matching.stream()
-        .max(Comparator.comparing(TrackState::lastPositionTime))
-        .map(TrackState::latestReport);
   }
 }

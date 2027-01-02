@@ -109,6 +109,11 @@ public final class OffshoreAlertingService {
     return status;
   }
 
+  /** The flights that are followed, as of the last time that the database has answered. */
+  List<OffshoreFlight> activeFlights() {
+    return known.active();
+  }
+
   /**
    * Reads the active flights, and records the phases that have started since the last time.
    *

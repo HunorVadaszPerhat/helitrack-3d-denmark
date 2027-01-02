@@ -19,9 +19,12 @@ import type {
   ListTracksParams,
   OffshoreAlertingStatus,
   OffshoreFlightView,
+  OffshoreSearchAreas,
   ProblemDetail,
   ReleaseIdentityRequest,
   ReviseFlightRequest,
+  SearchConditionsRequest,
+  SearchConditionsView,
   SetIdentityRequest,
   TacticalExchangeStatus,
   TerrainWarningStatus,
@@ -728,6 +731,50 @@ export const offshoreAlerting = async ( options?: RequestInit): Promise<offshore
 
 
 
+export type offshoreSearchAreasResponse200 = {
+  data: OffshoreSearchAreas
+  status: 200
+}
+
+export type offshoreSearchAreasResponseSuccess = (offshoreSearchAreasResponse200) & {
+  headers: Headers;
+};
+;
+
+export type offshoreSearchAreasResponse = (offshoreSearchAreasResponseSuccess)
+
+export const getOffshoreSearchAreasUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-flights/search-areas`
+}
+
+/**
+ * Last known position, drift, the area now and later, and helicopters in range. For training and planning only.
+ * @summary Where to search for flights in an alerting phase
+ */
+export const offshoreSearchAreas = async ( options?: RequestInit): Promise<offshoreSearchAreasResponse> => {
+
+  const res = await fetch(getOffshoreSearchAreasUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: offshoreSearchAreasResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as offshoreSearchAreasResponse
+}
+
+
+
 export type offshoreFlightPlacesResponse200 = {
   data: FlightPlace[]
   status: 200
@@ -1027,6 +1074,71 @@ export const arriveOffshoreFlight = async (flightId: string,
 
   const data: arriveOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as arriveOffshoreFlightResponse
+}
+
+
+
+export type enterOffshoreSearchResponse200 = {
+  data: SearchConditionsView
+  status: 200
+}
+
+export type enterOffshoreSearchResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type enterOffshoreSearchResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type enterOffshoreSearchResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type enterOffshoreSearchResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type enterOffshoreSearchResponseSuccess = (enterOffshoreSearchResponse200) & {
+  headers: Headers;
+};
+export type enterOffshoreSearchResponseError = (enterOffshoreSearchResponse400 | enterOffshoreSearchResponse404 | enterOffshoreSearchResponse409 | enterOffshoreSearchResponse503) & {
+  headers: Headers;
+};
+
+export type enterOffshoreSearchResponse = (enterOffshoreSearchResponseSuccess | enterOffshoreSearchResponseError)
+
+export const getEnterOffshoreSearchUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/search`
+}
+
+/**
+ * Replaces the last entry as a whole. Every entry is kept.
+ * @summary Enter what is known about the drift, or a better last position
+ */
+export const enterOffshoreSearch = async (flightId: string,
+    searchConditionsRequest: SearchConditionsRequest, options?: RequestInit): Promise<enterOffshoreSearchResponse> => {
+
+  const res = await fetch(getEnterOffshoreSearchUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', searchConditionsRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: enterOffshoreSearchResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as enterOffshoreSearchResponse
 }
 
 

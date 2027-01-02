@@ -58,7 +58,7 @@ public record FlightPlan(
   /** Faster than any helicopter with a strong wind behind it, so a mistake. */
   static final double MAX_KNOTS = 250;
 
-  private static final double METRES_PER_NAUTICAL_MILE = 1_852;
+  static final double METRES_PER_NAUTICAL_MILE = 1_852;
 
   public FlightPlan {
     check(callsign != null, "The callsign is missing");
@@ -132,7 +132,7 @@ public record FlightPlan(
     }
   }
 
-  static double nauticalMiles(Wgs84Position from, Wgs84Position to) {
+  public static double nauticalMiles(Wgs84Position from, Wgs84Position to) {
     return metres(from, to) / METRES_PER_NAUTICAL_MILE;
   }
 

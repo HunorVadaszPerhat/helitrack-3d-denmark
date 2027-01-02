@@ -30,6 +30,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0020](0020-offshore-flight-record.md) | Offshore flight record: append-only versions, no departure without endurance and number on board | Accepted | 2027-01-02 | 3.5 | `HT-OFF-03` |
 | [ADR-0021](0021-offshore-progress-monitoring.md) | Offshore progress monitoring: the next expected call follows from the record | Accepted | 2027-01-02 | 3.5 | `HT-OFF-01` |
 | [ADR-0022](0022-offshore-alerting-phases.md) | Offshore alerting phases: calculated from the record, started without the database | Accepted | 2027-01-02 | 3.5 | `HT-OFF-02` |
+| [ADR-0023](0023-search-area.md) | Search area: one growing circle, with every assumption visible | Accepted | 2027-01-02 | 3.5 | `HT-OFF-02` |
 
 ## Standard Structure
 

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dk.helitrack.application.offshore.OffshoreFlightLog;
 import dk.helitrack.application.offshore.PhaseStart;
+import dk.helitrack.application.offshore.SearchLog;
+import dk.helitrack.application.offshore.SeenPosition;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
@@ -16,6 +18,8 @@ import dk.helitrack.domain.offshore.FlightReport.Kind;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
+import dk.helitrack.domain.offshore.SearchConditions;
+import dk.helitrack.domain.offshore.SearchObject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -62,6 +66,7 @@ class JdbcOffshoreFlightLogTest {
   }
 
   @Autowired private OffshoreFlightLog flights;
+  @Autowired private SearchLog searches;
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
@@ -138,6 +143,43 @@ class JdbcOffshoreFlightLogTest {
   }
 
   @Test
+  @DisplayName("3.5.4: the last position is the newest one, also if an older one comes later")
+  void seenPosition() {
+    UUID id = UUID.randomUUID();
+    assertThat(searches.findSeen(id)).isEmpty();
+    SeenPosition first = new SeenPosition(Wgs84Position.of(56, 7), NOW, "458801", null);
+    SeenPosition newer =
+        new SeenPosition(Wgs84Position.of(56.1, 7.1), NOW.plusSeconds(1), "458801", 130.5);
+    for (SeenPosition each : List.of(first, newer, first)) {
+      searches.saveSeen(id, each);
+    }
+    assertThat(searches.findSeen(id)).contains(newer);
+  }
+
+  @Test
+  @DisplayName("3.5.4: what was entered for a search comes back as stored, the newest entry only")
+  void searchConditions() {
+    UUID id = UUID.randomUUID();
+    assertThat(searches.findNewestConditions(id)).isEmpty();
+    SearchConditions empty =
+        new SearchConditions(1, SearchObject.LIFE_RAFT, null, null, null, "op-æøå", NOW);
+    SearchConditions full =
+        new SearchConditions(
+            2,
+            SearchObject.PERSON_IN_WATER,
+            new SearchConditions.Wind(0, 0),
+            new SearchConditions.Current(0, 0),
+            new SearchConditions.Position(Wgs84Position.of(56, 7), NOW, 0),
+            "op-7",
+            NOW);
+    for (SearchConditions each : List.of(empty, full)) {
+      assertThat(searches.append(id, each)).isTrue();
+      assertThat(searches.append(id, each)).isFalse();
+      assertThat(searches.findNewestConditions(id)).contains(each);
+    }
+  }
+
+  @Test
   @DisplayName("3.5.2: a flight that was active before the migration can be followed")
   void flightFromBeforeTheMigration() {
     insertActive("200, 12");
@@ -192,7 +234,9 @@ class JdbcOffshoreFlightLogTest {
             "UPDATE offshore_flight_stop SET name = 'changed'",
             "DELETE FROM offshore_flight_stop",
             "UPDATE offshore_phase SET started_at = now()",
-            "TRUNCATE offshore_phase")) {
+            "TRUNCATE offshore_phase",
+            "UPDATE offshore_search SET entry = 7",
+            "DELETE FROM offshore_search")) {
       assertThatThrownBy(() -> jdbcTemplate.execute(edit))
           .as(edit)
           .hasMessageContaining("append-only");
@@ -235,6 +279,25 @@ class JdbcOffshoreFlightLogTest {
             "expected_at",
             "version",
             "noticed_at",
+            "recorded_at");
+    assertThat(columns("offshore_seen_position"))
+        .containsExactlyInAnyOrder(
+            "flight_id", "latitude", "longitude", "seen_at", "icao24", "ground_speed_knots");
+    assertThat(columns("offshore_search"))
+        .containsExactlyInAnyOrder(
+            "flight_id",
+            "entry",
+            "search_object",
+            "wind_from_degrees",
+            "wind_knots",
+            "current_towards_degrees",
+            "current_knots",
+            "latitude",
+            "longitude",
+            "position_at",
+            "position_error_nm",
+            "entered_by", // the operator, not somebody on board
+            "entered_at",
             "recorded_at");
     assertThat(columns("offshore_flight_stop"))
         .containsExactlyInAnyOrder(

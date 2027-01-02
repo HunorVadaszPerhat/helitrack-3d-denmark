@@ -71,6 +71,25 @@ test('a flight departs only with endurance and a number on board, then arrives',
 
   await page.getByLabel(/Operator/).fill('e2e');
   await page.getByRole('button', { name: callsign, exact: true }).click();
+
+  // 3.5.4: with the alarm comes a search area. A person drifts more slowly than a raft.
+  const search = flight.getByRole('region', { name: 'Search area' });
+  await expect(search).toContainText('reported at EKEB');
+  await expect(search.getByRole('table').getByRole('row')).toHaveCount(5);
+  await search.getByText('Enter wind, current').click();
+  await search.getByLabel('Looking for').selectOption('PERSON_IN_WATER');
+  await search.getByLabel('Towards (degrees)').fill('90');
+  await search.getByLabel('Current speed (kt)').fill('0.5');
+  await search.getByRole('button', { name: 'Record conditions' }).click();
+  await expect(search).toContainText('towards 090° with 0.5 kt, entered by e2e');
+  await page.goto('/globe');
+  await expect(page.getByRole('list', { name: 'Search areas' })).toContainText(
+    `SEARCH AREA ${callsign} [SIMULATED] · 12 on board · Person in the water`
+  );
+  await page.goto('/offshore');
+
+  await page.getByLabel(/Operator/).fill('e2e');
+  await page.getByRole('button', { name: callsign, exact: true }).click();
   await flight.getByLabel('What was heard').selectOption('ARRIVAL');
   await flight.getByRole('button', { name: 'Now' }).click();
   await flight.getByRole('button', { name: 'Record arrival' }).click();

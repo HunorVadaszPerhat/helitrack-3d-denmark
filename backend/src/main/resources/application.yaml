@@ -135,6 +135,31 @@ helitrack:
       uncertainty-after: "${HELITRACK_OFFSHORE_LANDING_UNCERTAINTY_AFTER:PT5M}"
       alert-after: "${HELITRACK_OFFSHORE_LANDING_ALERT_AFTER:PT5M}"
       distress-after: "${HELITRACK_OFFSHORE_LANDING_DISTRESS_AFTER:PT10M}"
+    # Search area (Sub-Task 3.5.4). Sources, and which values are only assumptions: see
+    # docs/adr/0023-search-area.md.
+    search:
+      # Leeway: how fast the wind pushes it through the water, in percent of the wind speed.
+      life-raft:
+        downwind-percent: "${HELITRACK_SEARCH_RAFT_DOWNWIND:3.39}"
+        crosswind-percent: "${HELITRACK_SEARCH_RAFT_CROSSWIND:1.49}"
+      person:
+        downwind-percent: "${HELITRACK_SEARCH_PERSON_DOWNWIND:0.96}"
+        crosswind-percent: "${HELITRACK_SEARCH_PERSON_CROSSWIND:0.54}"
+      # Water set in motion by the wind, for 55 degrees north: percent of the wind, and degrees to
+      # the right of it. Only while nobody has entered the current.
+      wind-current-percent: "${HELITRACK_SEARCH_WIND_CURRENT:2.0}"
+      wind-current-degrees: "${HELITRACK_SEARCH_WIND_CURRENT_DEGREES:46}"
+      # Assumption: error of the drift while nobody has entered the current.
+      unknown-current-kt: "${HELITRACK_SEARCH_UNKNOWN_CURRENT_KT:1.0}"
+      drift-error-percent: "${HELITRACK_SEARCH_DRIFT_ERROR:30}"
+      searcher-error-nm: "${HELITRACK_SEARCH_SEARCHER_ERROR_NM:0.1}"
+      first-search-factor: "${HELITRACK_SEARCH_FIRST_FACTOR:1.1}"
+      # Assumptions: distance from the last position to the water.
+      tracked-error-nm: "${HELITRACK_SEARCH_TRACKED_ERROR_NM:1.5}"
+      reported-error-nm: "${HELITRACK_SEARCH_REPORTED_ERROR_NM:2.5}"
+      # Helicopters that can be at the area within this time, at this assumed speed.
+      helicopter-kt: "${HELITRACK_SEARCH_HELICOPTER_KT:140}"
+      helicopter-range: "${HELITRACK_SEARCH_HELICOPTER_RANGE:PT60M}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
     scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"

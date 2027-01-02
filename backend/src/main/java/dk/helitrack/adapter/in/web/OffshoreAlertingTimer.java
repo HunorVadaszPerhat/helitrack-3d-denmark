@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.offshore.OffshoreAlertingService;
+import dk.helitrack.application.offshore.OffshoreSearchService;
 import dk.helitrack.domain.offshore.AlertingPhase;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -13,8 +14,8 @@ import org.springframework.stereotype.Component;
 /**
  * Runs the offshore alerting every second (Sub-Task 3.5.3), and publishes its state as metrics.
  *
- * <p>Two threads of its own: the small pool for scheduled jobs could be busy, and a database that
- * does not answer must not delay a phase.
+ * <p>Threads of its own: the small pool for scheduled jobs could be busy, and a database that does
+ * not answer must not delay a phase, or lose the last position of an aircraft (Sub-Task 3.5.4).
  */
 @Component
 class OffshoreAlertingTimer implements DisposableBean {
@@ -28,8 +29,10 @@ class OffshoreAlertingTimer implements DisposableBean {
 
   private final Thread synchronizer;
   private final Thread evaluator;
+  private final Thread observer;
 
-  OffshoreAlertingTimer(OffshoreAlertingService service, MeterRegistry metrics) {
+  OffshoreAlertingTimer(
+      OffshoreAlertingService service, OffshoreSearchService search, MeterRegistry metrics) {
     Gauge.builder(ACTIVE, service, source -> source.status().activeFlights())
         .description("Offshore flights that are followed")
         .register(metrics);
@@ -45,8 +48,16 @@ class OffshoreAlertingTimer implements DisposableBean {
           .tag("phase", phase.name())
           .register(metrics);
     }
-    synchronizer = everySecond("offshore-flights", service::synchronize);
+    synchronizer =
+        everySecond(
+            "offshore-flights",
+            () -> {
+              if (service.synchronize()) {
+                search.synchronize();
+              }
+            });
     evaluator = everySecond("offshore-alerting", service::evaluate);
+    observer = everySecond("offshore-positions", search::observe);
   }
 
   private static Thread everySecond(String name, Runnable task) {
@@ -74,5 +85,6 @@ class OffshoreAlertingTimer implements DisposableBean {
   public void destroy() {
     synchronizer.interrupt();
     evaluator.interrupt();
+    observer.interrupt();
   }
 }

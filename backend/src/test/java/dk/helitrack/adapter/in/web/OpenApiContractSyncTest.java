@@ -52,9 +52,11 @@ import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.MonitoringRules;
+import dk.helitrack.domain.offshore.LastPosition;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
+import dk.helitrack.domain.offshore.SearchObject;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -422,7 +424,8 @@ class OpenApiContractSyncTest {
             OffshoreFlightController.ReviseFlightRequest.class,
             OffshoreFlightController.FlightTimeRequest.class,
             OffshoreFlightController.FlightReportRequest.class,
-            OffshoreFlightController.CancelFlightRequest.class)) {
+            OffshoreFlightController.CancelFlightRequest.class,
+            OffshoreSearchController.SearchConditionsRequest.class)) {
       assertThat(
               Arrays.stream(request.getRecordComponents())
                   .map(component -> component.getName())
@@ -433,7 +436,34 @@ class OpenApiContractSyncTest {
   }
 
   @Test
+  void offshoreSearchPayloadsMatchPublishedOpenApiSchemasExactly() {
+    for (Class<?> payload :
+        List.of(
+            OffshoreSearchController.OffshoreSearchAreas.class,
+            OffshoreSearchController.SearchAreaView.class,
+            OffshoreSearchController.LastPositionView.class,
+            OffshoreSearchController.FlownOnView.class,
+            OffshoreSearchController.SearchWindView.class,
+            OffshoreSearchController.SearchWind.class,
+            OffshoreSearchController.SearchCurrent.class,
+            OffshoreSearchController.SearchPosition.class,
+            OffshoreSearchController.SearchConditionsView.class,
+            OffshoreSearchController.SearchDriftView.class,
+            OffshoreSearchController.SearchCircleView.class,
+            OffshoreSearchController.HelicopterInRangeView.class)) {
+      assertThat(
+              Arrays.stream(payload.getRecordComponents())
+                  .map(component -> component.getName())
+                  .collect(Collectors.toSet()))
+          .as(payload.getSimpleName())
+          .isEqualTo(schemaPropertyNames(payload.getSimpleName()));
+    }
+  }
+
+  @Test
   void openApiEnumsStaySynchronizedWithJavaDomainAndApiEnums() {
+    assertEnumSync("SearchObject", SearchObject.values());
+    assertEnumSync("LastPositionSource", LastPosition.Source.values());
     assertEnumSync("DataProvenance", DataProvenance.values());
     assertEnumSync("TrackFreshness", TrackFreshness.values());
     assertEnumSync("AircraftClass", AircraftClass.values());

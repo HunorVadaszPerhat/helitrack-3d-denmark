@@ -670,3 +670,12 @@ body {
   border-radius: 0.25rem;
   white-space: nowrap;
 }
+
+.ht-search-entry {
+  margin: 0.75rem 0 1rem;
+}
+
+.ht-search-entry summary {
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+}

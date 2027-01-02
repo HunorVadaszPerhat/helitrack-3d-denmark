@@ -8,6 +8,7 @@ import type {
 import { Field, UtcInput } from './FlightPlanForm';
 import { FlightProgress, PointOfNoReturn } from './FlightProgress';
 import { ReportForm } from './ReportForm';
+import { SearchAreaPanel } from './SearchAreaPanel';
 import { beyondFuel, formatUtcMinute, fromUtcInput, toUtcInput } from './flightPlanModel';
 
 const REQUIREMENT_TEXT: Record<FlightRequirement, string> = {
@@ -129,6 +130,9 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
         </p>
       )}
 
+      {flight.progress?.phase && (
+        <SearchAreaPanel flightId={flight.id} operatorId={operatorId} />
+      )}
       {flight.status === 'ACTIVE' && (
         <ReportForm
           flight={flight}
