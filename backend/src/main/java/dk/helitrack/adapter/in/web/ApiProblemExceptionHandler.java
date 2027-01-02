@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.application.audit.AuditUnavailableException;
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.IdentityException;
@@ -104,6 +105,17 @@ public class ApiProblemExceptionHandler {
         HttpStatus.FORBIDDEN,
         ApiErrorCode.HT_NOT_ALLOWED,
         "Your role does not allow this",
+        request);
+  }
+
+  /** Also from the security filters (Sub-Task 3.6.4): what cannot be recorded does not happen. */
+  @ExceptionHandler(AuditUnavailableException.class)
+  public ResponseEntity<ProblemDetail> handleAuditUnavailable(
+      AuditUnavailableException ex, HttpServletRequest request) {
+    return buildProblem(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ApiErrorCode.HT_AUDIT_UNAVAILABLE,
+        "The audit trail is not available, so restricted data is not either",
         request);
   }
 

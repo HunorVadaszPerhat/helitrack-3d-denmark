@@ -40,6 +40,9 @@ spring:
     default-schema: "${HELITRACK_SCHEMA:helitrack}"
     create-schemas: false
     user: "${HELITRACK_OWNER_ROLE:helitrack_owner}"
+    placeholders:
+      app_role: "${HELITRACK_APP_ROLE:helitrack_app}"
+      audit_role: "${HELITRACK_AUDIT_ROLE:helitrack_audit}"
     password: "${SPRING_FLYWAY_PASSWORD:${postgres_owner_password:${postgres_owner_password.secret:}}}"
   jpa:
     open-in-view: false
@@ -102,6 +105,15 @@ helitrack:
     # invented for training. The default is a simulated helicopter. Which real aircraft need
     # protection is sensitive itself: set it in the environment, never commit it.
     restricted-addresses: "${HELITRACK_RESTRICTED_ADDRESSES:458806}"
+  audit:
+    # Who has seen, changed or exported restricted data (Sub-Task 3.6.4). See docs/runbooks/audit.md.
+    # This role can only add records. The role of the application can only read them.
+    username: "${HELITRACK_AUDIT_ROLE:helitrack_audit}"
+    password: "${postgres_audit_password:${postgres_audit_password.secret:}}"
+    # Signed checkpoints are written here. Not into the database: who can change that must not be able
+    # to change these.
+    directory: "${HELITRACK_AUDIT_DIRECTORY:../data/audit}"
+    signing-key: "${audit_signing_key:${audit_signing_key.secret:}}"
   identity:
     # ICAO addresses of your own aircraft, comma-separated; they are shown as FRIEND (Sub-Task 3.3.3).
     # Which aircraft are yours may be sensitive: set it in the environment, never commit it.

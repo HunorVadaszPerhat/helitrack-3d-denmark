@@ -440,9 +440,13 @@ class OpenApiContractSyncTest {
   }
 
   @Test
-  void offshoreSearchPayloadsMatchPublishedOpenApiSchemasExactly() {
+  void auditAndOffshoreSearchPayloadsMatchPublishedOpenApiSchemasExactly() {
     for (Class<?> payload :
         List.of(
+            AuditController.AuditRecordsView.class,
+            AuditController.AuditRecordView.class,
+            AuditController.AuditCheckView.class,
+            AuditController.AuditCheckpointView.class,
             OffshoreSearchController.OffshoreSearchAreas.class,
             OffshoreSearchController.SearchAreaView.class,
             OffshoreSearchController.LastPositionView.class,

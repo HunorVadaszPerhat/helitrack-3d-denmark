@@ -24,6 +24,8 @@
 | POST | `/api/v1/alerts/{id}/acknowledge` | – | yes | yes | – | – | – |
 | POST | `/api/v1/alerts/{id}/clear` | – | yes | yes | – | – | – |
 | POST | `/api/v1/alerts/{id}/suppress` | – | yes | yes | – | – | – |
+| GET | `/api/v1/audit` | – | – | – | – | – | yes |
+| GET | `/api/v1/audit/check` | – | – | – | – | – | yes |
 | GET | `/api/v1/diagnostics/dead-letters` | – | – | – | – | yes | – |
 | GET | `/api/v1/diagnostics/pipeline-metrics` | – | – | – | – | yes | – |
 | GET | `/api/v1/feeds/status` | yes | yes | yes | yes | yes | – |

@@ -1,6 +1,9 @@
 package dk.helitrack.adapter.in.websocket;
 
+import dk.helitrack.adapter.in.security.CurrentActor;
 import dk.helitrack.adapter.in.security.Permission;
+import dk.helitrack.application.audit.AuditTrail;
+import dk.helitrack.application.audit.AuditUnavailableException;
 import dk.helitrack.application.live.AirspaceRegion;
 import java.io.IOException;
 import java.time.Clock;
@@ -26,6 +29,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -55,13 +59,15 @@ class StompTokenGuard
   private static final Pattern DESTINATIONS = destinations();
 
   private final AuthenticationManager accessTokens;
+  private final AuditTrail trail;
   private final Clock clock;
   private final Map<String, WebSocketSession> open = new ConcurrentHashMap<>();
   private final ScheduledExecutorService closer =
       Executors.newSingleThreadScheduledExecutor(
           Thread.ofPlatform().daemon().name("websocket-token-end").factory());
 
-  StompTokenGuard(AuthenticationManager accessTokens, Clock clock) {
+  StompTokenGuard(AuthenticationManager accessTokens, AuditTrail trail, Clock clock) {
+    this.trail = Objects.requireNonNull(trail, "trail must not be null");
     this.accessTokens = Objects.requireNonNull(accessTokens, "accessTokens must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
@@ -94,6 +100,7 @@ class StompTokenGuard
         // Some have the restricted ones, too (Sub-Task 3.6.3).
         if (frame.getDestination().contains("/restricted.")) {
           require(Permission.SEE_RESTRICTED, message, frame);
+          recordView(message, frame);
         }
       }
       case UNSUBSCRIBE -> requireToken(message, frame);
@@ -147,6 +154,17 @@ class StompTokenGuard
   private static void requireToken(Message<?> message, StompHeaderAccessor frame) {
     if (!(frame.getUser() instanceof JwtAuthenticationToken)) {
       throw new MessageDeliveryException(message, "An access token is required");
+    }
+  }
+
+  /** Once for the subscription, which ends with the token (Sub-Task 3.6.4, HT-SEC-02). */
+  private void recordView(Message<?> message, StompHeaderAccessor frame) {
+    Authentication user = (Authentication) Objects.requireNonNull(frame.getUser());
+    try {
+      trail.view(CurrentActor.of(user), "SUBSCRIBE " + frame.getDestination());
+    } catch (AuditUnavailableException ex) {
+      log.error("A subscription was refused, because it cannot be recorded", ex);
+      throw new MessageDeliveryException(message, "The audit trail is not available");
     }
   }
 

@@ -246,6 +246,7 @@ class SpatialSchemaMigrationTest {
             .schemas(upgradeSchema)
             .defaultSchema(upgradeSchema)
             .locations("classpath:db/migration")
+            .placeholders(Map.of("app_role", "helitrack_app", "audit_role", "helitrack_audit"))
             .target("1")
             .load();
     MigrateResult v1Result = v1Flyway.migrate();
@@ -276,6 +277,7 @@ class SpatialSchemaMigrationTest {
             .schemas(upgradeSchema)
             .defaultSchema(upgradeSchema)
             .locations("classpath:db/migration")
+            .placeholders(Map.of("app_role", "helitrack_app", "audit_role", "helitrack_audit"))
             .load();
     MigrateResult upgradeResult = latestFlyway.migrate();
     assertThat(upgradeResult.migrationsExecuted).isGreaterThanOrEqualTo(2);

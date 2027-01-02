@@ -26,10 +26,12 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser_password
       HELITRACK_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
       HELITRACK_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+      HELITRACK_AUDIT_PASSWORD_FILE: /run/secrets/postgres_audit_password
     secrets:
       - postgres_superuser_password
       - postgres_owner_password
       - postgres_app_password
+      - postgres_audit_password
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -180,6 +182,8 @@ secrets:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_owner_password.secret
   postgres_app_password:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_app_password.secret
+  postgres_audit_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_audit_password.secret
   keycloak_db_password:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/keycloak_db_password.secret
   keycloak_admin_password:

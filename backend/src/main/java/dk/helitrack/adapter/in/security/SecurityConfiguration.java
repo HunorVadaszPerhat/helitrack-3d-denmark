@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.in.security;
 
 import dk.helitrack.adapter.in.websocket.StompWebSocketConfiguration;
+import dk.helitrack.application.audit.AuditTrail;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,6 +35,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -59,6 +61,7 @@ class SecurityConfiguration {
   SecurityFilterChain denyByDefault(
       HttpSecurity http,
       AuthenticationManager accessTokens,
+      AuditTrail trail,
       @Qualifier("handlerExceptionResolver") HandlerExceptionResolver problems) {
     return http.authorizeHttpRequests(
             requests ->
@@ -78,6 +81,8 @@ class SecurityConfiguration {
         .authorizeHttpRequests(SecurityConfiguration::onlyWithPermission)
         // Not with oauth2ResourceServer(): that adds an address which answers without a token.
         .addFilterAt(tokenFilter(accessTokens, problems), BasicAuthenticationFilter.class)
+        // After everybody else was refused, and before the first endpoint.
+        .addFilterAfter(new AuditFilter(trail, problems), AuthorizationFilter.class)
         .exceptionHandling(
             refused ->
                 refused

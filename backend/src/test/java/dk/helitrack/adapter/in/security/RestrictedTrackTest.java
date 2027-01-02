@@ -222,6 +222,14 @@ class RestrictedTrackTest extends RunningServer {
             "/api/v1/offshore-flights",
             "/api/v1/offshore-flights/search-areas",
             "/api/v1/offshore-flights/{id}/search-pattern");
+    assertThat(changed)
+        .as("Exactly these leave a trace in the audit trail (Sub-Task 3.6.4)")
+        .containsExactlyInAnyOrderElementsOf(
+            AccessRules.ALL.stream()
+                .filter(rule -> rule.permission() == Permission.SEE_PICTURE)
+                .filter(rule -> rule.trace() != AccessRules.Trace.NOTHING)
+                .map(AccessRules.Rule::path)
+                .toList());
 
     // A missing number would tell that there is something.
     fly(OPEN_LATER);

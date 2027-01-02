@@ -12,6 +12,8 @@ info:
     checked now. Who did something is taken from the token, never from the request.
     What a user may do depends on the role. If it does not allow a request, the answer is 403 with
     HT_NOT_ALLOWED, also for addresses that do not exist.
+    Who sees, exports or changes restricted data is recorded first (HT-SEC-02). If that is not
+    possible, the answer is 503 with HT_AUDIT_UNAVAILABLE, and nothing was changed.
 security:
   - signIn: []
 servers:
@@ -34,6 +36,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccessView'
+  /api/v1/audit:
+    get:
+      operationId: auditRecords
+      summary: Who has seen, exported or changed restricted data
+      description: >
+        Up to 100 records, newest first. For the next ones, ask for those before the lowest number.
+        Looking at the same thing again within five minutes is not recorded again.
+      tags:
+        - Audit
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: Only records with a lower number.
+          schema:
+            type: integer
+            format: int64
+        - name: userName
+          in: query
+          required: false
+          description: Only what this user did.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditRecordsView'
+        '503':
+          description: The records cannot be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/audit/check:
+    get:
+      operationId: checkAuditTrail
+      summary: Look at every record, and say if one was changed
+      description: >
+        Calculates all hashes again, and compares them with the signed checkpoints outside of the
+        database (HT-SEC-03). The server does the same every hour.
+      tags:
+        - Audit
+      responses:
+        '200':
+          description: The result. Also if there are problems.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditCheckView'
+        '503':
+          description: The records cannot be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/v1/tracks:
     get:
       operationId: listTracks
@@ -2493,6 +2553,109 @@ components:
         - HT_NOT_SIGNED_IN
         - HT_NOT_ALLOWED
         - HT_SIGN_IN_UNAVAILABLE
+        - HT_AUDIT_UNAVAILABLE
+    AuditRecordsView:
+      type: object
+      additionalProperties: false
+      required:
+        - records
+        - older
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditRecordView'
+        older:
+          type: boolean
+          description: Whether there are more.
+    AuditRecordView:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - at
+        - userName
+        - role
+        - action
+        - target
+        - detail
+        - hash
+      properties:
+        sequence:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        userName:
+          type: string
+        role:
+          type: string
+        action:
+          type: string
+          description: >
+            VIEW, EXPORT, CHANGE or RESULT (of a change). Anything else if somebody has changed the
+            record.
+        target:
+          type: string
+          description: The address that was asked for.
+        detail:
+          type: string
+          description: What was sent for a change, and what came out of it.
+        hash:
+          type: string
+          description: SHA-256 of this record and of the hash before.
+    AuditCheckView:
+      type: object
+      additionalProperties: false
+      required:
+        - checkedAt
+        - intact
+        - problems
+        - records
+        - waiting
+        - newestCheckpoint
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        intact:
+          type: boolean
+        problems:
+          type: array
+          items:
+            type: string
+        records:
+          type: integer
+          format: int64
+          description: How many were looked at.
+        waiting:
+          type: integer
+          format: int32
+          description: Records that could not be stored in the database yet.
+        newestCheckpoint:
+          description: Null if there is none.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/AuditCheckpointView'
+    AuditCheckpointView:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - hash
+        - at
+      properties:
+        sequence:
+          type: integer
+          format: int64
+          description: The number of the last record at that time.
+        hash:
+          type: string
+          description: The hash of that record. Write both down to compare them later.
+        at:
+          type: string
+          format: date-time
     AccessView:
       type: object
       additionalProperties: false
@@ -2531,6 +2694,7 @@ components:
         - HANDLE_TRAFFIC
         - APPROVE_EXCEPTIONS
         - RUN_SYSTEM
+        - SEE_AUDIT
     ReleaseLabel:
       type: string
       description: >-

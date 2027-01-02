@@ -50,7 +50,7 @@ The roadmap names six roles, "with duties kept apart". Done when: "A generated m
 - One person with two users is not noticed.
 - After a change of role, an access token that is out already works with the old one, for up to 6 minutes.
 - An administrator sees the first bytes of rejected messages (`/diagnostics/dead-letters`). These can contain a position.
-- Suppressing or clearing an alarm is the work of an operator. The name of who did it is not recorded yet (Sub-Task 3.6.4).
+- Suppressing or clearing an alarm is the work of an operator. Since Sub-Task 3.6.4, the audit trail records who did it ([ADR-0029](0029-append-only-audit.md)).
 - Nobody can do more than their role in an emergency. That comes with Sub-Task 3.6.5.
 - Existing users are lost: the realm file is read only when the database of Keycloak is empty.
 - The rules for HEAD and OPTIONS are the same: there are none, so they are refused.

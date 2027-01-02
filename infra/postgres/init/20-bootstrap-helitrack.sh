@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # HeliTrack 3D Denmark - Database Bootstrap Script (Sub-Task 1.1.2)
 # Runs during PostgreSQL container initialization after 10_postgis.sh.
-# Creates the application database, separate owner (migration) and application (runtime)
-# roles with least-privilege grants, and enables the PostGIS extension.
+# Creates the application database, separate owner (migration), application (runtime) and audit
+# (insert-only, Sub-Task 3.6.4) roles with least-privilege grants, and enables the PostGIS extension.
 
 set -euo pipefail
 
@@ -10,6 +10,7 @@ APP_DB="${HELITRACK_DB:-helitrack}"
 APP_SCHEMA="${HELITRACK_SCHEMA:-helitrack}"
 OWNER_ROLE="${HELITRACK_OWNER_ROLE:-helitrack_owner}"
 APP_ROLE="${HELITRACK_APP_ROLE:-helitrack_app}"
+AUDIT_ROLE="${HELITRACK_AUDIT_ROLE:-helitrack_audit}"
 
 # Support optional file-mounted passwords (wired in Sub-Task 1.1.4) so no credential
 # is ever committed to version control (HT-PLT-02).
@@ -23,7 +24,12 @@ if [[ -n "${HELITRACK_APP_PASSWORD_FILE:-}" && -f "${HELITRACK_APP_PASSWORD_FILE
   APP_PASSWORD="$(tr -d '\r\n' < "${HELITRACK_APP_PASSWORD_FILE}")"
 fi
 
-echo "Bootstrapping HeliTrack database '${APP_DB}' with roles '${OWNER_ROLE}' and '${APP_ROLE}'..."
+AUDIT_PASSWORD=""
+if [[ -n "${HELITRACK_AUDIT_PASSWORD_FILE:-}" && -f "${HELITRACK_AUDIT_PASSWORD_FILE}" ]]; then
+  AUDIT_PASSWORD="$(tr -d '\r\n' < "${HELITRACK_AUDIT_PASSWORD_FILE}")"
+fi
+
+echo "Bootstrapping HeliTrack database '${APP_DB}' with roles '${OWNER_ROLE}', '${APP_ROLE}' and '${AUDIT_ROLE}'..."
 
 # Step 1: Create least-privilege roles and the HeliTrack database on the cluster.
 psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname postgres \
@@ -31,7 +37,9 @@ psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname postgres \
   -v owner_role="${OWNER_ROLE}" \
   -v app_role="${APP_ROLE}" \
   -v owner_password="${OWNER_PASSWORD}" \
-  -v app_password="${APP_PASSWORD}" <<'EOSQL'
+  -v app_password="${APP_PASSWORD}" \
+  -v audit_role="${AUDIT_ROLE}" \
+  -v audit_password="${AUDIT_PASSWORD}" <<'EOSQL'
 SELECT format(
   'CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
   :'owner_role'
@@ -44,11 +52,21 @@ SELECT format(
 )
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_role')\gexec
 
+-- It gets one right, from the migration that creates the audit table: to add records.
+SELECT format(
+  'CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+  :'audit_role'
+)
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'audit_role')\gexec
+
 SELECT format('ALTER ROLE %I WITH PASSWORD %L', :'owner_role', :'owner_password')
 WHERE :'owner_password' <> ''\gexec
 
 SELECT format('ALTER ROLE %I WITH PASSWORD %L', :'app_role', :'app_password')
 WHERE :'app_password' <> ''\gexec
+
+SELECT format('ALTER ROLE %I WITH PASSWORD %L', :'audit_role', :'audit_password')
+WHERE :'audit_password' <> ''\gexec
 
 SELECT format('CREATE DATABASE %I OWNER %I', :'app_db', :'owner_role')
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'app_db')\gexec
@@ -56,6 +74,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'app_db')\gexec
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'app_db')\gexec
 SELECT format('GRANT CONNECT, TEMP ON DATABASE %I TO %I', :'app_db', :'owner_role')\gexec
 SELECT format('GRANT CONNECT, TEMP ON DATABASE %I TO %I', :'app_db', :'app_role')\gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', :'app_db', :'audit_role')\gexec
 EOSQL
 
 # Step 2: Configure schema ownership, PostGIS extension, search_path, and default privileges

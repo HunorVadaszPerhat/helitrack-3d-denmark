@@ -61,11 +61,11 @@ describe('What a role sees (3.6.2)', () => {
     expect(api.offshoreLog).not.toHaveBeenCalled();
   });
 
-  it('shows an auditor only the records, and asks for nothing else', async () => {
-    answerWith('AUDITOR', ['SEE_RECORDS']);
+  it('shows an auditor only the records and who saw them, and asks for nothing else', async () => {
+    answerWith('AUDITOR', ['SEE_RECORDS', 'SEE_AUDIT']);
     await open('/globe');
     expect(window.location.pathname).toBe('/offshore');
-    expect(views()).toEqual(['Skip to main content', 'Offshore']);
+    expect(views()).toEqual(['Skip to main content', 'Offshore', 'Audit']);
     expect(screen.getByText('Log and handover')).toBeTruthy();
     expect(asked()).toEqual(['access', 'offshoreLog']);
   });

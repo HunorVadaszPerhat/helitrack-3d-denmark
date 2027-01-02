@@ -11,7 +11,7 @@ Give users a role, and change what a role may do (Sub-Task 3.6.2). Why it works 
 | `supervisor` | The same as an operator | The same, and approves exceptions: a hoist at a turbine, an airspace switched on or off |
 | `investigator` | The same as an operator | Nothing |
 | `administrator` | The state of the system. **No aircraft, no records** | Imports turbine data |
-| `auditor` | The records. **No picture** | Nothing |
+| `auditor` | The records, and [who has seen them](audit.md). **No picture** | Nothing |
 
 [Every endpoint with every role](../verification/access-matrix.md). Which aircraft and areas are restricted: [Labels Runbook](labels.md)
 
@@ -44,7 +44,7 @@ A change ends the sign-in of this user. An access token that is out already keep
 If you change roles in the Keycloak console instead: **remove the old role first**, then end the sessions of the user.
 
 ## Change who may do what
-1. A new endpoint answers nobody until it is in `AccessRules.java`. Choose the permission there. Which role has which permission is in `Role.java`.
+1. A new endpoint answers nobody until it is in `AccessRules.java`. Choose the permission there, and what is [recorded](audit.md). Which role has which permission is in `Role.java`.
 2. Measure the matrix again, and publish it:
    ```bash
    cd backend && ./mvnw -B test -Dtest=AccessMatrixTest -Dhelitrack.publish-access-matrix=true

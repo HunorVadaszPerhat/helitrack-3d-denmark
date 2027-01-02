@@ -86,7 +86,8 @@ class NothingAnswersWithoutTokenTest extends RunningServer {
             "AnonymousAuthenticationFilter",
             "SessionManagementFilter",
             "ExceptionTranslationFilter",
-            "AuthorizationFilter");
+            "AuthorizationFilter",
+            "AuditFilter");
     assertThat(servletContext.getFilterRegistrations().keySet())
         .containsExactlyInAnyOrder(
             "characterEncodingFilter",

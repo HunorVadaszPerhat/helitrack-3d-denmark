@@ -1,0 +1,1 @@
+org.springframework.test.context.ContextCustomizerFactory=dk.helitrack.adapter.out.audit.TestAuditKey

@@ -2,7 +2,6 @@ package dk.helitrack.adapter.in.security;
 
 import java.util.List;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,14 +21,7 @@ class AccessController {
 
   @GetMapping(PATH)
   AccessView access(Authentication user) {
-    List<String> granted =
-        user.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
-    Role role = null;
-    for (Role each : Role.values()) {
-      if (granted.contains(each.name())) {
-        role = each;
-      }
-    }
+    Role role = Role.of(user).orElse(null);
     List<Permission> permissions =
         role == null ? List.of() : role.permissions().stream().sorted().toList();
     return new AccessView(user.getName(), role, permissions);

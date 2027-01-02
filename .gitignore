@@ -14,7 +14,8 @@ infra/secrets/*
 # Build outputs
 backend/target/
 
-# Elevation data (large, downloaded; see docs/runbooks/elevation-data.md)
+# Elevation data (large, downloaded; see docs/runbooks/elevation-data.md) and the checkpoints of the
+# audit trail (docs/runbooks/audit.md)
 /data/
 
 # OS and editor metadata

@@ -46,7 +46,8 @@ abstract class RunningServer {
       new PostgreSQLContainer(POSTGIS_IMAGE)
           .withDatabaseName("helitrack")
           .withUsername("helitrack_owner")
-          .withPassword("testcontainers-ephemeral-only");
+          .withPassword("testcontainers-ephemeral-only")
+          .withInitScript("audit/role.sql");
 
   static {
     // For both tests, as both have the same server. It ends with the tests.
@@ -57,12 +58,13 @@ abstract class RunningServer {
   static void registerProperties(DynamicPropertyRegistry registry) {
     registry.add(
         "spring.datasource.url",
-        () -> POSTGRES.getJdbcUrl() + "&currentSchema=helitrack,public");
+        () -> POSTGRES.getJdbcUrl() + "&currentSchema=${HELITRACK_SCHEMA:helitrack},public");
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
     registry.add("spring.flyway.user", POSTGRES::getUsername);
     registry.add("spring.flyway.password", POSTGRES::getPassword);
     registry.add("spring.flyway.create-schemas", () -> "true");
+    registry.add("helitrack.audit.password", () -> "testcontainers-ephemeral-only");
     TestSignIn.register(registry);
   }
 

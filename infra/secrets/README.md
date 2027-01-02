@@ -12,10 +12,12 @@ Run the idempotent generator before starting the stack on a clean clone:
 ./infra/scripts/init-local-secrets.sh
 ```
 
-This creates five random local-only password files (never overwriting existing ones):
+This creates random local-only files (never overwriting existing ones):
 - `postgres_superuser_password.secret`
 - `postgres_owner_password.secret`
 - `postgres_app_password.secret`
+- `postgres_audit_password.secret`
+- `audit_signing_key.secret`: signs the checkpoints of the [audit trail](../../docs/runbooks/audit.md). With another key, the old checkpoints are no longer valid
 - `keycloak_db_password.secret`
 - `keycloak_admin_password.secret`
 

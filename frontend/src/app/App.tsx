@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AccessProvider } from '../auth/access';
+import { AuditPage } from '../features/audit/AuditPage';
 import { FeedsPage } from '../features/feeds/FeedsPage';
 import { OffshorePage } from '../features/offshore/OffshorePage';
 import { TrafficPage } from '../features/traffic/TrafficPage';
@@ -33,6 +34,7 @@ const PAGES: Record<string, { scope: string; page: ReactNode }> = {
   },
   '/offshore': { scope: 'offshore flights', page: <OffshorePage /> },
   '/feeds': { scope: 'feed status', page: <FeedsPage /> },
+  '/audit': { scope: 'audit trail', page: <AuditPage /> },
 };
 
 export function App() {

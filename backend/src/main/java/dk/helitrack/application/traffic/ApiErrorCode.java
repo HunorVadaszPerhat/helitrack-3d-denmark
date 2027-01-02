@@ -24,7 +24,8 @@ public enum ApiErrorCode {
   HT_HANDOVER_CHANGED("handover-changed", "Somebody else has handed over"),
   HT_NOT_SIGNED_IN("not-signed-in", "Sign in first"),
   HT_NOT_ALLOWED("not-allowed", "Not allowed for your role"),
-  HT_SIGN_IN_UNAVAILABLE("sign-in-unavailable", "Access tokens cannot be checked now");
+  HT_SIGN_IN_UNAVAILABLE("sign-in-unavailable", "Access tokens cannot be checked now"),
+  HT_AUDIT_UNAVAILABLE("audit-unavailable", "Audit trail unavailable");
 
   private static final String PROBLEM_TYPE_PREFIX = "https://helitrack.dk/problems/";
 

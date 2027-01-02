@@ -65,7 +65,7 @@ This has found one place that nobody had thought of: an approved hoist at a wind
 - An administrator sees no tracks, but the first bytes of rejected messages and totals in the metrics. These can include restricted aircraft. Whoever can read the database or Kafka can read everything.
 - Contacts from TAK clients have no label. Everybody who sees the picture sees them.
 - The replay and the export are not connected to a page yet. Their rule is in the services.
-- Nobody notices who has looked at restricted data. That comes with Sub-Task 3.6.4.
+- Who has looked at restricted data is in the audit trail since Sub-Task 3.6.4 ([ADR-0029](0029-append-only-audit.md)).
 
 ## Traceability
 - Feature 3.6, Sub-task 3.6.3, `HT-SEC-01`, `HT-RAP-03`, `HT-RPL-03`

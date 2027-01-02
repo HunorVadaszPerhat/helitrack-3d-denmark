@@ -21,6 +21,9 @@ WORKDIR /app
 
 # Run strictly as a non-root user.
 RUN groupadd --system helitrack && useradd --system --gid helitrack --no-create-home helitrack
+# Signed checkpoints of the audit trail (Sub-Task 3.6.4). Mount a volume, or they end with the container.
+RUN mkdir -p /data/audit && chown helitrack:helitrack /data/audit
+VOLUME /data/audit
 COPY --from=build --chown=helitrack:helitrack /workspace/app.jar /app/app.jar
 
 USER helitrack:helitrack

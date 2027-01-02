@@ -11,6 +11,8 @@ public enum Permission {
   SEE_RESTRICTED,
   /** What people have decided and done before, with their names. */
   SEE_RECORDS,
+  /** Who has seen, changed or exported restricted data, and if the record of it is intact. */
+  SEE_AUDIT,
   /** If the sources of the picture work. */
   SEE_FEEDS,
   /** Work on alarms, flights, searches and identities, and write into the log. */

@@ -3,6 +3,7 @@ package dk.helitrack.adapter.in.security;
 import static dk.helitrack.adapter.in.security.Permission.APPROVE_EXCEPTIONS;
 import static dk.helitrack.adapter.in.security.Permission.HANDLE_TRAFFIC;
 import static dk.helitrack.adapter.in.security.Permission.RUN_SYSTEM;
+import static dk.helitrack.adapter.in.security.Permission.SEE_AUDIT;
 import static dk.helitrack.adapter.in.security.Permission.SEE_FEEDS;
 import static dk.helitrack.adapter.in.security.Permission.SEE_PICTURE;
 import static dk.helitrack.adapter.in.security.Permission.SEE_RECORDS;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.security.core.Authentication;
 
 /**
  * The function of a user (Sub-Task 3.6.2). The sign-in service has the same names, in small
@@ -33,7 +35,7 @@ enum Role {
       SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC, APPROVE_EXCEPTIONS),
   INVESTIGATOR(SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS),
   ADMINISTRATOR(SEE_FEEDS, RUN_SYSTEM),
-  AUDITOR(SEE_RECORDS, SEE_RESTRICTED);
+  AUDITOR(SEE_RECORDS, SEE_RESTRICTED, SEE_AUDIT);
 
   private final Set<Permission> permissions;
 
@@ -43,6 +45,16 @@ enum Role {
 
   Set<Permission> permissions() {
     return permissions;
+  }
+
+  /** The one that a user was let in with. */
+  static Optional<Role> of(Authentication user) {
+    return Arrays.stream(values())
+        .filter(
+            role ->
+                user.getAuthorities().stream()
+                    .anyMatch(each -> role.name().equals(each.getAuthority())))
+        .findFirst();
   }
 
   String nameInToken() {

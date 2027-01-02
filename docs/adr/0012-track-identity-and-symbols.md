@@ -35,7 +35,7 @@ Real identification uses encrypted answers (Mode 5) and flight plans. We have ne
 ## Consequences
 - The rules sort traffic; they prove nothing. A faked address on the list of own aircraft is shown as FRIEND.
 - Until sign-in exists (Feature 3.6), the operator name is whatever was typed.
-- The trigger stops mistakes and the application, not someone with the owner role. The hash chain of 3.6.4 will make that visible.
+- The trigger stops mistakes and the application, not someone with the owner role. The audit trail of 3.6.4 has its own copy of each change, with a hash chain ([ADR-0029](0029-append-only-audit.md)).
 - Identities live in memory and belong to a track. After a restart, or when an aircraft is lost and gets a new track number, the rules start again and a decision by hand has to be repeated. The old record stays.
 - All helicopters get the civil helicopter icon, because we do not know which are military. Other aircraft get an empty frame.
 - Within 15 km the globe shows the 3D model instead of the symbol; the identity is then in the label.
