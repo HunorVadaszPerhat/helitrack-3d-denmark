@@ -6,6 +6,7 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+import type { OwnEmergencyAccess } from './ownEmergencyAccess';
 import type { Permission } from './permission';
 import type { Role } from './role';
 
@@ -13,5 +14,10 @@ export interface AccessView {
   userName: string;
   /** Null if the user has none, or more than one. */
   role: Role | null;
+  /** Right now, also those of an emergency access. */
   permissions: Permission[];
+  /** As which the user can work in an emergency. Null if there is none. */
+  emergencyRole: Role | null;
+  /** Null if the user has none right now. */
+  emergencyAccess: OwnEmergencyAccess | null;
 }

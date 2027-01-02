@@ -59,6 +59,12 @@ paths:
           description: Only what this user did.
           schema:
             type: string
+        - name: role
+          in: query
+          required: false
+          description: Only with exactly this role in the record, see recordedRole of an emergency access.
+          schema:
+            type: string
       responses:
         '200':
           description: The records.
@@ -68,6 +74,150 @@ paths:
                 $ref: '#/components/schemas/AuditRecordsView'
         '503':
           description: The records cannot be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/emergency-access:
+    get:
+      operationId: activeEmergencyAccess
+      summary: Who works in a higher role right now
+      description: The notice to the colleagues. Without the reason, which only the auditor sees.
+      tags:
+        - Emergency access
+      responses:
+        '200':
+          description: Empty most of the time.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmergencyNotice'
+    post:
+      operationId: startEmergencyAccess
+      summary: Work in the next higher role for a short time
+      description: >
+        An observer works as operator, an operator as supervisor. It begins with the next request,
+        and ends by itself. Everything is recorded, the colleagues see it at once, and an auditor
+        reviews it. It does not count for the WebSocket.
+      tags:
+        - Emergency access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyAccessRequest'
+      responses:
+        '204':
+          description: It has begun.
+        '400':
+          description: The reason or the time is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: This user has emergency access already.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: It could not be recorded, so it has not begun.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/emergency-access/end:
+    post:
+      operationId: endEmergencyAccess
+      summary: End the own emergency access before its time
+      tags:
+        - Emergency access
+      responses:
+        '204':
+          description: It is over.
+        '409':
+          description: This user has none.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: It is over, but this could not be recorded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/emergency-access/queue:
+    get:
+      operationId: emergencyAccessQueue
+      summary: What the auditor has to review
+      description: >
+        Up to 200 that nobody has reviewed, oldest first. Also those that still go on. Then the 20
+        last reviewed ones, newest first.
+      tags:
+        - Emergency access
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmergencyAccessView'
+        '503':
+          description: The record cannot be read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/emergency-access/{number}/review:
+    post:
+      operationId: reviewEmergencyAccess
+      summary: Say whether it was justified
+      description: Once, when it is over, and not by the user who had it.
+      tags:
+        - Emergency access
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyReviewRequest'
+      responses:
+        '204':
+          description: The review has been recorded.
+        '400':
+          description: The verdict or the comment is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such emergency access.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: It still goes on, was reviewed already, or was the own one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The review could not be recorded.
           content:
             application/problem+json:
               schema:
@@ -2554,6 +2704,136 @@ components:
         - HT_NOT_ALLOWED
         - HT_SIGN_IN_UNAVAILABLE
         - HT_AUDIT_UNAVAILABLE
+        - HT_INVALID_EMERGENCY_ACCESS
+        - HT_EMERGENCY_ACCESS_NOT_FOUND
+        - HT_EMERGENCY_ACCESS_REFUSED
+        - HT_EMERGENCY_ACCESS_UNAVAILABLE
+    EmergencyAccessRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - minutes
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+        minutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 60
+    EmergencyReviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - justified
+        - comment
+      properties:
+        justified:
+          type: boolean
+        comment:
+          type: string
+          minLength: 10
+          maxLength: 500
+    EmergencyNotice:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - userName
+        - role
+        - workingAs
+        - endsAt
+      properties:
+        number:
+          type: integer
+          format: int64
+        userName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        workingAs:
+          $ref: '#/components/schemas/Role'
+        endsAt:
+          type: string
+          format: date-time
+    EmergencyAccessView:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - userName
+        - role
+        - workingAs
+        - reason
+        - startedAt
+        - over
+        - active
+        - recordedRole
+        - review
+      properties:
+        number:
+          type: integer
+          format: int64
+        userName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        workingAs:
+          $ref: '#/components/schemas/Role'
+        reason:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        over:
+          type: string
+          format: date-time
+          description: When it was or will be over.
+        active:
+          type: boolean
+        recordedRole:
+          type: string
+          description: The role in all audit records of this emergency access.
+        review:
+          description: Null if nobody has reviewed it.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/EmergencyReviewView'
+    EmergencyReviewView:
+      type: object
+      additionalProperties: false
+      required:
+        - at
+        - by
+        - justified
+        - comment
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        justified:
+          type: boolean
+        comment:
+          type: string
+    OwnEmergencyAccess:
+      type: object
+      additionalProperties: false
+      required:
+        - endsAt
+        - secondsLeft
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        secondsLeft:
+          type: integer
+          format: int64
+          description: From the clock of the server.
     AuditRecordsView:
       type: object
       additionalProperties: false
@@ -2663,6 +2943,8 @@ components:
         - userName
         - role
         - permissions
+        - emergencyRole
+        - emergencyAccess
       properties:
         userName:
           type: string
@@ -2672,9 +2954,20 @@ components:
           allOf:
             - $ref: '#/components/schemas/Role'
         permissions:
+          description: Right now, also those of an emergency access.
           type: array
           items:
             $ref: '#/components/schemas/Permission'
+        emergencyRole:
+          description: As which the user can work in an emergency. Null if there is none.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Role'
+        emergencyAccess:
+          description: Null if the user has none right now.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/OwnEmergencyAccess'
     Role:
       type: string
       enum:
@@ -2695,6 +2988,8 @@ components:
         - APPROVE_EXCEPTIONS
         - RUN_SYSTEM
         - SEE_AUDIT
+        - USE_EMERGENCY_ACCESS
+        - REVIEW_EMERGENCY_ACCESS
     ReleaseLabel:
       type: string
       description: >-

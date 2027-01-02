@@ -270,10 +270,11 @@ public class AuditTrail {
    * Newest first. Records that wait for the database are not among them.
    *
    * @param userName null for all users
+   * @param role as it is in the records, null for all
    */
-  public List<AuditRecord> before(long sequence, String userName, int limit) {
+  public List<AuditRecord> before(long sequence, String userName, String role, int limit) {
     try {
-      return store.before(sequence, userName, limit);
+      return store.before(sequence, userName, role, limit);
     } catch (RuntimeException ex) {
       throw new AuditUnavailableException("The audit trail cannot be read", ex);
     }

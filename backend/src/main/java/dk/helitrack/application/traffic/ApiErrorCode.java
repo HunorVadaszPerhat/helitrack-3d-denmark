@@ -25,7 +25,12 @@ public enum ApiErrorCode {
   HT_NOT_SIGNED_IN("not-signed-in", "Sign in first"),
   HT_NOT_ALLOWED("not-allowed", "Not allowed for your role"),
   HT_SIGN_IN_UNAVAILABLE("sign-in-unavailable", "Access tokens cannot be checked now"),
-  HT_AUDIT_UNAVAILABLE("audit-unavailable", "Audit trail unavailable");
+  HT_AUDIT_UNAVAILABLE("audit-unavailable", "Audit trail unavailable"),
+  HT_INVALID_EMERGENCY_ACCESS("invalid-emergency-access", "Invalid emergency access"),
+  HT_EMERGENCY_ACCESS_NOT_FOUND("emergency-access-not-found", "Emergency access not found"),
+  HT_EMERGENCY_ACCESS_REFUSED("emergency-access-refused", "Emergency access refused"),
+  HT_EMERGENCY_ACCESS_UNAVAILABLE(
+      "emergency-access-unavailable", "Emergency access unavailable");
 
   private static final String PROBLEM_TYPE_PREFIX = "https://helitrack.dk/problems/";
 

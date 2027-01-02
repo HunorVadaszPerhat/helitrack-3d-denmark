@@ -10,6 +10,10 @@ public final class CurrentActor {
 
   /** Only for somebody whom the access rules have let in. So there is a role. */
   public static Actor of(Authentication user) {
-    return new Actor(user.getName(), Role.of(user).orElseThrow().name());
+    return new Actor(
+        user.getName(),
+        user instanceof EmergencyUser emergency
+            ? EmergencyUser.recordedRole(emergency.access())
+            : Role.of(user).orElseThrow().name());
   }
 }

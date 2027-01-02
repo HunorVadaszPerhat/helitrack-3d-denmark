@@ -1,7 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api/generated/helitrack';
-import type { AuditCheckView, AuditRecordView } from '../../api/generated/model';
+import type {
+  AuditCheckView,
+  AuditRecordView,
+  EmergencyAccessView,
+} from '../../api/generated/model';
 import { AuditPage } from './AuditPage';
 
 vi.mock('../../api/generated/helitrack');
@@ -31,6 +35,20 @@ const checked = (result: Partial<AuditCheckView>) =>
     data: { ...CHECK, ...result },
     headers,
   });
+const ACCESS: EmergencyAccessView = {
+  number: 7,
+  userName: 'obs-1',
+  role: 'OBSERVER',
+  workingAs: 'OPERATOR',
+  reason: 'Operator is ill',
+  startedAt: '2027-01-02T10:00:00Z',
+  over: '2027-01-02T10:30:00Z',
+  active: false,
+  recordedRole: 'OBSERVER as OPERATOR (emergency access 7)',
+  review: null,
+};
+const queued = (data: EmergencyAccessView[]) =>
+  vi.mocked(api.emergencyAccessQueue).mockResolvedValue({ status: 200, data, headers });
 const found = (records: AuditRecordView[], older = false) =>
   vi.mocked(api.auditRecords).mockResolvedValueOnce({
     status: 200,
@@ -42,6 +60,7 @@ describe('AuditPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     checked({});
+    queued([]);
   });
   afterEach(cleanup);
 
@@ -101,5 +120,76 @@ describe('AuditPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText(/says nothing about them/)).toBeTruthy();
     expect(screen.queryByText(/not intact|\[OK\]/)).toBeNull();
+  });
+
+  it('shows what was done in one emergency access, and all again (3.6.5)', async () => {
+    found([record(41)]);
+    queued([ACCESS]);
+    render(<AuditPage />);
+    await screen.findAllByRole('row');
+    found([record(12, 'obs-1')]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show what obs-1 did' }));
+    expect(screen.queryByRole('table')).toBeNull();
+    const title = screen.getByRole('heading', { name: 'Records of emergency access 7' });
+    expect(document.activeElement).toBe(title);
+    expect((await screen.findAllByRole('row'))[1]!.textContent).toContain('obs-1');
+    expect(api.auditRecords).toHaveBeenLastCalledWith({
+      userName: 'obs-1',
+      role: 'OBSERVER as OPERATOR (emergency access 7)',
+    });
+    found([record(41)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all records' }));
+    await screen.findAllByRole('row');
+    expect(api.auditRecords).toHaveBeenLastCalledWith({});
+  });
+
+  it('asks for a verdict and a comment when the emergency is over (3.6.5)', async () => {
+    found([]);
+    queued([ACCESS, { ...ACCESS, number: 8, active: true }]);
+    render(<AuditPage />);
+    await screen.findByRole('heading', { name: 'Emergency access to review (2)' });
+    expect(screen.getByText(/It still goes on/)).toBeTruthy();
+    const form = screen.getByRole('form', { name: 'Review 7' });
+    expect(screen.queryByRole('form', { name: 'Review 8' })).toBeNull();
+
+    fireEvent.submit(form);
+    expect(api.reviewEmergencyAccess).not.toHaveBeenCalled();
+    fireEvent.click(within(form).getByLabelText('No'));
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Nobody was ill' } });
+    vi.mocked(api.reviewEmergencyAccess).mockResolvedValueOnce({
+      status: 409,
+      data: { detail: 'Somebody has reviewed it in the meantime' } as never,
+      headers,
+    });
+    fireEvent.submit(form);
+    expect((await within(form).findByRole('alert')).textContent).toContain('in the meantime');
+
+    vi.mocked(api.reviewEmergencyAccess).mockResolvedValueOnce({
+      status: 204,
+      data: undefined,
+      headers,
+    });
+    const review = {
+      at: '2027-01-02T12:00:00Z',
+      by: 'aud-1',
+      justified: false,
+      comment: 'Nobody was ill',
+    };
+    queued([{ ...ACCESS, review }]);
+    fireEvent.submit(form);
+    expect(await screen.findByText('Nothing to review.')).toBeTruthy();
+    expect(screen.getByText('[!] Not justified')).toBeTruthy();
+    expect(api.reviewEmergencyAccess).toHaveBeenLastCalledWith(7, {
+      justified: false,
+      comment: 'Nobody was ill',
+    });
+  });
+
+  it('never says that there is nothing to review when it does not know (3.6.5)', async () => {
+    found([]);
+    vi.mocked(api.emergencyAccessQueue).mockRejectedValue(new Error('down'));
+    render(<AuditPage />);
+    expect(await screen.findByText(/There may be something to review/)).toBeTruthy();
+    expect(screen.queryByText('Nothing to review.')).toBeNull();
   });
 });

@@ -90,15 +90,18 @@ public class AuditController {
   /**
    * @param before only records with a lower number
    * @param userName only what this user did
+   * @param role only with exactly this role in the record. An emergency access has one of its own
    */
   @GetMapping
   public AuditRecordsView records(
       @RequestParam(required = false) Long before,
-      @RequestParam(required = false) String userName) {
+      @RequestParam(required = false) String userName,
+      @RequestParam(required = false) String role) {
     List<AuditRecord> found =
         trail.before(
             before == null ? Long.MAX_VALUE : before,
             userName == null || userName.isBlank() ? null : userName.strip(),
+            role == null || role.isBlank() ? null : role,
             PAGE + 1);
     return new AuditRecordsView(
         found.stream().limit(PAGE).map(AuditRecordView::of).toList(), found.size() > PAGE);

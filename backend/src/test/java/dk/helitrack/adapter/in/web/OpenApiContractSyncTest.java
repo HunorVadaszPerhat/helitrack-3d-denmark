@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import dk.helitrack.adapter.in.security.EmergencyAccessController;
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.alert.AlertLifecycleService;
@@ -440,9 +441,14 @@ class OpenApiContractSyncTest {
   }
 
   @Test
-  void auditAndOffshoreSearchPayloadsMatchPublishedOpenApiSchemasExactly() {
+  void auditEmergencyAndSearchPayloadsMatchPublishedOpenApiSchemasExactly() {
     for (Class<?> payload :
         List.of(
+            EmergencyAccessController.EmergencyAccessRequest.class,
+            EmergencyAccessController.EmergencyReviewRequest.class,
+            EmergencyAccessController.EmergencyNotice.class,
+            EmergencyAccessController.EmergencyAccessView.class,
+            EmergencyAccessController.EmergencyReviewView.class,
             AuditController.AuditRecordsView.class,
             AuditController.AuditRecordView.class,
             AuditController.AuditCheckView.class,

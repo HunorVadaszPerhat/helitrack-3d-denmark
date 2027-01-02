@@ -27,7 +27,7 @@ afterEach(() => {
 const answerWith = (role: Role | null, permissions: Permission[]) =>
   vi.mocked(api.access).mockResolvedValue({
     status: 200,
-    data: { userName: 'op-7', role, permissions },
+    data: { userName: 'op-7', role, permissions, emergencyRole: null, emergencyAccess: null },
     headers,
   });
 
@@ -67,7 +67,7 @@ describe('What a role sees (3.6.2)', () => {
     expect(window.location.pathname).toBe('/offshore');
     expect(views()).toEqual(['Skip to main content', 'Offshore', 'Audit']);
     expect(screen.getByText('Log and handover')).toBeTruthy();
-    expect(asked()).toEqual(['access', 'offshoreLog']);
+    expect(asked()).toEqual(['access', 'activeEmergencyAccess', 'offshoreLog']);
   });
 
   it('shows an administrator the system, and asks for no aircraft', async () => {

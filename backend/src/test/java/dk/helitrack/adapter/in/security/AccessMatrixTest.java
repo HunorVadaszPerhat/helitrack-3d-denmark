@@ -99,7 +99,14 @@ class AccessMatrixTest extends RunningServer {
     answers.forEach(
         (endpoint, roles) -> {
           boolean changes = !Set.of("GET", "SUBSCRIBE").contains(endpoint.method());
-          if (changes) {
+          if (endpoint.path().startsWith("/api/v1/emergency-access") && changes) {
+            assertThat(roles)
+                .as("Nobody reviews who can have it: %s", endpoint)
+                .isEqualTo(
+                    endpoint.path().endsWith("/review")
+                        ? Set.of(AUDITOR)
+                        : Set.of(OBSERVER, OPERATOR));
+          } else if (changes) {
             assertThat(roles)
                 .as("Who watches, investigates or audits changes nothing: %s", endpoint)
                 .doesNotContain(OBSERVER, INVESTIGATOR, AUDITOR);
@@ -157,12 +164,15 @@ class AccessMatrixTest extends RunningServer {
         }
       }
       assertThat(send(ACCESS, "Bearer " + token).body())
-          .isEqualTo("{\"userName\":\"op-7\",\"role\":null,\"permissions\":[]}");
+          .isEqualTo("{\"userName\":\"op-7\",\"role\":null,\"permissions\":[],"
+                  + "\"emergencyRole\":null,\"emergencyAccess\":null}");
     }
     assertThat(send(ACCESS, "Bearer " + TestSignIn.tokenFor("observer")).body())
         .isEqualTo(
             "{\"userName\":\"op-7\",\"role\":\"OBSERVER\","
-                + "\"permissions\":[\"SEE_PICTURE\",\"SEE_FEEDS\"]}");
+                + "\"permissions\":[\"SEE_PICTURE\",\"SEE_FEEDS\","
+                + "\"USE_EMERGENCY_ACCESS\"],\"emergencyRole\":\"OPERATOR\","
+                + "\"emergencyAccess\":null}");
   }
 
   @Test

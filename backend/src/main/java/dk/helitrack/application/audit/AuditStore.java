@@ -21,6 +21,7 @@ public interface AuditStore {
    * Newest first.
    *
    * @param userName null for all users
+   * @param role as it is in the records, null for all
    */
-  List<AuditRecord> before(long sequence, String userName, int limit);
+  List<AuditRecord> before(long sequence, String userName, String role, int limit);
 }

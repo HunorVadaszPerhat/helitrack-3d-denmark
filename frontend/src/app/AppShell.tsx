@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { OnlyWithRole, useMay } from '../auth/access';
+import { EmergencyAccessBar } from '../auth/EmergencyAccessBar';
 import { SignedInAs, SignInEnded } from '../auth/SignInBar';
 import { OffshoreAlarms } from '../features/offshore/OffshoreAlarms';
 import { TerrainWarnings } from '../features/terrain/TerrainWarnings';
@@ -48,6 +49,7 @@ export function AppShell({ children }: AppShellProps) {
       </header>
 
       <SignInEnded />
+      <EmergencyAccessBar />
       {seesPicture && (
         <>
           <OffshoreAlarms />

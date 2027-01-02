@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { auditRecords, checkAuditTrail } from '../../api/generated/helitrack';
-import type { AuditCheckView, AuditRecordView } from '../../api/generated/model';
-
-const time = (at: string) => `${at.slice(0, 10)} ${at.slice(11, 19)}Z`;
+import type {
+  AuditCheckView,
+  AuditRecordView,
+  EmergencyAccessView,
+} from '../../api/generated/model';
+import { EmergencyQueue } from './EmergencyQueue';
+import { time } from './time';
 
 /** Who has seen, exported or changed restricted data, for the auditor (Sub-Task 3.6.4). */
 export function AuditPage() {
+  const [access, setAccess] = useState<EmergencyAccessView | null>(null);
   return (
     <section className="ht-panel">
       <h1>Audit</h1>
@@ -13,8 +18,14 @@ export function AuditPage() {
         Who has seen, exported or changed restricted data. Looking at the same thing again within
         five minutes is not recorded again. This page does not refresh itself.
       </p>
+      <EmergencyQueue onShowRecords={setAccess} />
       <Check />
-      <Records />
+      {/* Begins anew for each one, so nothing of the last search stays. */}
+      <Records
+        key={access?.number ?? 'all'}
+        access={access}
+        onShowAll={() => setAccess(null)}
+      />
     </section>
   );
 }
@@ -84,7 +95,14 @@ function Result({ result }: { result: AuditCheckView }) {
   );
 }
 
-function Records() {
+function Records({
+  access,
+  onShowAll,
+}: {
+  /** Only what was done with this one, or null for all. */
+  access: EmergencyAccessView | null;
+  onShowAll: () => void;
+}) {
   const [typed, setTyped] = useState('');
   const [user, setUser] = useState('');
   const [records, setRecords] = useState<AuditRecordView[] | null>(null);
@@ -92,12 +110,14 @@ function Records() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
 
+  const title = useRef<HTMLHeadingElement>(null);
+
   const load = useCallback(async (userName: string, known: AuditRecordView[]) => {
     setBusy(true);
     setFailed(false);
     try {
       const answer = await auditRecords({
-        ...(userName && { userName }),
+        ...(access ? { userName: access.userName, role: access.recordedRole } : userName && { userName }),
         ...(known.length > 0 && { before: known.at(-1)!.sequence }),
       });
       if (answer.status === 200) {
@@ -108,8 +128,11 @@ function Records() {
       setFailed(true);
     }
     setBusy(false);
-  }, []);
+  }, [access]);
   useEffect(() => void load('', []), [load]);
+  useEffect(() => {
+    if (access) title.current?.focus();
+  }, [access]);
 
   const search = (event: FormEvent) => {
     event.preventDefault();
@@ -121,15 +144,27 @@ function Records() {
   };
   return (
     <section aria-labelledby="ht-audit-records">
-      <h2 id="ht-audit-records">{user ? `Records of ${user}` : 'Records'}</h2>
-      <form className="ht-audit-search" onSubmit={search}>
-        <label>
-          User name <input value={typed} onChange={(e) => setTyped(e.target.value)} />
-        </label>
-        <button type="submit" className="ht-button" disabled={busy}>
-          Show newest
+      <h2 id="ht-audit-records" ref={title} tabIndex={-1}>
+        {access
+          ? `Records of emergency access ${access.number}`
+          : user
+            ? `Records of ${user}`
+            : 'Records'}
+      </h2>
+      {access ? (
+        <button type="button" className="ht-button" onClick={onShowAll}>
+          Show all records
         </button>
-      </form>
+      ) : (
+        <form className="ht-audit-search" onSubmit={search}>
+          <label>
+            User name <input value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <button type="submit" className="ht-button" disabled={busy}>
+            Show newest
+          </button>
+        </form>
+      )}
       {failed && (
         <p role="alert" className="ht-error-detail">
           [!] The records did not arrive

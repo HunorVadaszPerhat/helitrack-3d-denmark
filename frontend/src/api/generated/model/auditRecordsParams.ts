@@ -12,4 +12,6 @@ export type AuditRecordsParams = {
   before?: number;
   /** Only what this user did. */
   userName?: string;
+  /** Only with exactly this role in the record, see recordedRole of an emergency access. */
+  role?: string;
 };

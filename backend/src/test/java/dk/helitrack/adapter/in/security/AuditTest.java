@@ -62,7 +62,7 @@ class AuditTest extends RunningServer {
         Endpoint endpoint = new Endpoint(rule.method().name(), rule.path());
         HttpResponse<String> response =
             send(endpoint, "Bearer " + token, "{\"reason\":\"Übung\"}");
-        List<AuditRecord> records = trail.before(Long.MAX_VALUE, user, 10).reversed();
+        List<AuditRecord> records = trail.before(Long.MAX_VALUE, user, null, 10).reversed();
 
         boolean allowed = role.permissions().contains(rule.permission());
         boolean onlyOpenData =
@@ -110,7 +110,7 @@ class AuditTest extends RunningServer {
         assertThat(stomp.confirmed()).isTrue();
       }
     }
-    assertThat(trail.before(Long.MAX_VALUE, "ws-1", 10))
+    assertThat(trail.before(Long.MAX_VALUE, "ws-1", null, 10))
         .extracting(record -> record.entry().target())
         .containsExactly("SUBSCRIBE /topic/restricted.airspace.denmark");
   }
@@ -126,7 +126,7 @@ class AuditTest extends RunningServer {
             "Bearer " + token,
             "{\"reason\":\"" + text + "\"}");
     assertThat(response.statusCode()).as("Read to the end: there is no alert 1").isEqualTo(404);
-    assertThat(trail.before(Long.MAX_VALUE, "long-1", 10).getLast().entry().detail())
+    assertThat(trail.before(Long.MAX_VALUE, "long-1", null, 10).getLast().entry().detail())
         .startsWith("{\"reason\":\"ää")
         .endsWith("ä [cut]");
   }
@@ -265,7 +265,7 @@ class AuditTest extends RunningServer {
   }
 
   private long last() {
-    return trail.before(Long.MAX_VALUE, null, 1).stream()
+    return trail.before(Long.MAX_VALUE, null, null, 1).stream()
         .mapToLong(AuditRecord::sequence)
         .findFirst()
         .orElse(0);

@@ -6,11 +6,13 @@ import static dk.helitrack.adapter.in.security.AccessRules.Trace.NOTHING;
 import static dk.helitrack.adapter.in.security.AccessRules.Trace.VIEW;
 import static dk.helitrack.adapter.in.security.Permission.APPROVE_EXCEPTIONS;
 import static dk.helitrack.adapter.in.security.Permission.HANDLE_TRAFFIC;
+import static dk.helitrack.adapter.in.security.Permission.REVIEW_EMERGENCY_ACCESS;
 import static dk.helitrack.adapter.in.security.Permission.RUN_SYSTEM;
 import static dk.helitrack.adapter.in.security.Permission.SEE_AUDIT;
 import static dk.helitrack.adapter.in.security.Permission.SEE_FEEDS;
 import static dk.helitrack.adapter.in.security.Permission.SEE_PICTURE;
 import static dk.helitrack.adapter.in.security.Permission.SEE_RECORDS;
+import static dk.helitrack.adapter.in.security.Permission.USE_EMERGENCY_ACCESS;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -79,6 +81,13 @@ final class AccessRules {
           //
           new Rule(GET, "/api/v1/audit", SEE_AUDIT, VIEW),
           new Rule(GET, "/api/v1/audit/check", SEE_AUDIT, NOTHING),
+          //
+          new Rule(GET, "/api/v1/emergency-access", SEE_RECORDS, NOTHING),
+          new Rule(POST, "/api/v1/emergency-access", USE_EMERGENCY_ACCESS, CHANGE),
+          new Rule(POST, "/api/v1/emergency-access/end", USE_EMERGENCY_ACCESS, CHANGE),
+          new Rule(GET, "/api/v1/emergency-access/queue", REVIEW_EMERGENCY_ACCESS, VIEW),
+          new Rule(
+              POST, "/api/v1/emergency-access/{number}/review", REVIEW_EMERGENCY_ACCESS, CHANGE),
           //
           new Rule(GET, "/api/v1/feeds/status", SEE_FEEDS, NOTHING),
           //

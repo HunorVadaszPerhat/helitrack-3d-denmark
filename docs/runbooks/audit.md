@@ -27,6 +27,8 @@ Sign in as this user, and open **Audit**. No other role has this page.
 | `CHANGE` | Wanted to change something. The details are what was sent |
 | `RESULT` | What came out of it. A status from 200 to 299 means that it was done. Without a result, nobody knows: look at the data |
 
+**Emergency access** is at the top of the page: [how to review it](emergency-access.md#review-it).
+
 ## Check it
 "Is it intact?" looks at every record. The server does the same at the start and every hour, and writes an error to its log: `The audit trail has been changed`.
 

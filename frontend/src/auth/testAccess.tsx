@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Permission } from '../api/generated/model';
+import type { AccessView, Permission } from '../api/generated/model';
 import { AccessContext } from './access';
 
 export const AS_OPERATOR: Permission[] = [
@@ -12,7 +12,13 @@ export const AS_OPERATOR: Permission[] = [
 
 /** For tests: `render(…, allow(AS_OPERATOR))` shows something as its user would see it. */
 export function allow(permissions: Permission[]) {
-  const view = { userName: 'op-7', role: 'OPERATOR' as const, permissions };
+  const view: AccessView = {
+    userName: 'op-7',
+    role: 'OPERATOR',
+    permissions,
+    emergencyRole: 'SUPERVISOR',
+    emergencyAccess: null,
+  };
   return {
     wrapper: ({ children }: { children: ReactNode }) => (
       <AccessContext.Provider value={{ view, failed: false }}>{children}</AccessContext.Provider>

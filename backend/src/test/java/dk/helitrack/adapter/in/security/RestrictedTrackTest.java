@@ -153,6 +153,8 @@ class RestrictedTrackTest extends RunningServer {
         .isEqualTo(
             AccessRules.ALL.stream()
                 .filter(rule -> Role.OBSERVER.permissions().contains(rule.permission()))
+                // Has no content in the answer. EmergencyAccessTest shows what changes by it.
+                .filter(rule -> rule.permission() != Permission.USE_EMERGENCY_ACCESS)
                 .map(
                     rule -> {
                       assertThat(rule.method()).isEqualTo(HttpMethod.GET);

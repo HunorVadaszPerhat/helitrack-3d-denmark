@@ -11,9 +11,11 @@ Give users a role, and change what a role may do (Sub-Task 3.6.2). Why it works 
 | `supervisor` | The same as an operator | The same, and approves exceptions: a hoist at a turbine, an airspace switched on or off |
 | `investigator` | The same as an operator | Nothing |
 | `administrator` | The state of the system. **No aircraft, no records** | Imports turbine data |
-| `auditor` | The records, and [who has seen them](audit.md). **No picture** | Nothing |
+| `auditor` | The records, and [who has seen them](audit.md). **No picture** | Reviews emergency access |
 
 [Every endpoint with every role](../verification/access-matrix.md). Which aircraft and areas are restricted: [Labels Runbook](labels.md)
+
+In an emergency, an observer can work as operator and an operator as supervisor, for up to 60 minutes: [Emergency Access Runbook](emergency-access.md).
 
 **Everybody has one role.** Somebody with two functions, for example an operator who also runs the system, gets two users. With two roles in one user, nothing works at all.
 

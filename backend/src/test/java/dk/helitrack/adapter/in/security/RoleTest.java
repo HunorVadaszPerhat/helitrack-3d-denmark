@@ -41,6 +41,26 @@ class RoleTest {
   }
 
   @Test
+  @DisplayName("3.6.5: one step up, only for those who work with the picture")
+  void inEmergency() {
+    for (Role role : Role.values()) {
+      assertThat(role.permissions().contains(Permission.USE_EMERGENCY_ACCESS))
+          .as("%s", role)
+          .isEqualTo(role.inEmergency().isPresent());
+      role.inEmergency()
+          .ifPresent(
+              next -> {
+                // Nobody gets the work of those who watch or run the system.
+                assertThat(next).isIn(Role.OPERATOR, Role.SUPERVISOR);
+                assertThat(role.permissions())
+                    .doesNotContain(Permission.REVIEW_EMERGENCY_ACCESS, Permission.SEE_AUDIT);
+              });
+    }
+    assertThat(Role.AUDITOR.inEmergency()).isEmpty();
+    assertThat(Role.ADMINISTRATOR.inEmergency()).isEmpty();
+  }
+
+  @Test
   @DisplayName("The sign-in service has the same roles, and puts them into the tokens")
   void realmHasTheSameRoles() {
     JsonNode realm =

@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -64,7 +65,7 @@ public class JdbcAuditStore implements AuditStore {
 
   @Override
   public Optional<ChainPosition> last() {
-    return before(Long.MAX_VALUE, null, 1).stream().findFirst().map(AuditRecord::position);
+    return before(Long.MAX_VALUE, null, null, 1).stream().findFirst().map(AuditRecord::position);
   }
 
   @Override
@@ -77,19 +78,22 @@ public class JdbcAuditStore implements AuditStore {
   }
 
   @Override
-  public List<AuditRecord> before(long sequence, String userName, int limit) {
-    return userName == null
-        ? reader.query(
-            SELECT + "WHERE sequence < ? ORDER BY sequence DESC LIMIT ?",
-            JdbcAuditStore::record,
-            sequence,
-            limit)
-        : reader.query(
-            SELECT + "WHERE user_name = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?",
-            JdbcAuditStore::record,
-            userName,
-            sequence,
-            limit);
+  public List<AuditRecord> before(long sequence, String userName, String role, int limit) {
+    StringBuilder where = new StringBuilder("WHERE sequence < ?");
+    List<Object> values = new ArrayList<>(List.of(sequence));
+    if (userName != null) {
+      where.append(" AND user_name = ?");
+      values.add(userName);
+    }
+    if (role != null) {
+      where.append(" AND role = ?");
+      values.add(role);
+    }
+    values.add(limit);
+    return reader.query(
+        SELECT + where + " ORDER BY sequence DESC LIMIT ?",
+        JdbcAuditStore::record,
+        values.toArray());
   }
 
   private static AuditRecord record(ResultSet rs, int row) throws SQLException {

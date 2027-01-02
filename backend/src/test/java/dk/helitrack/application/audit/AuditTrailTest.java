@@ -184,7 +184,7 @@ class AuditTrailTest {
     }
 
     @Override
-    public List<AuditRecord> before(long sequence, String userName, int limit) {
+    public List<AuditRecord> before(long sequence, String userName, String role, int limit) {
       throw new UnsupportedOperationException();
     }
 

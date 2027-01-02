@@ -37,6 +37,7 @@ Version upgrades to baseline components happen in one planned step per phase gat
 | [ADR-0027](0027-role-model.md) | Role model: one role per user, one rule per endpoint, and a measured matrix | Accepted | 2027-01-02 | 3.6 | `HT-SEC-01` |
 | [ADR-0028](0028-release-labels.md) | Release labels: every answer is calculated for its reader, so it does not tell that something is missing | Accepted | 2027-01-02 | 3.6 | `HT-SEC-01`, `HT-RAP-03` |
 | [ADR-0029](0029-append-only-audit.md) | Append-only audit: a hash chain in the database, and signed checkpoints outside of it | Accepted | 2027-01-02 | 3.6 | `HT-SEC-02`, `HT-SEC-03` |
+| [ADR-0030](0030-emergency-access.md) | Emergency access: one role higher for a short time, checked at each request | Accepted | 2027-01-02 | 3.6 | `HT-SEC-01`, `HT-SEC-02` |
 
 ## Standard Structure
 

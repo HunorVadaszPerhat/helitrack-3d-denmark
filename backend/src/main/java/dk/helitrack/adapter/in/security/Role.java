@@ -2,12 +2,14 @@ package dk.helitrack.adapter.in.security;
 
 import static dk.helitrack.adapter.in.security.Permission.APPROVE_EXCEPTIONS;
 import static dk.helitrack.adapter.in.security.Permission.HANDLE_TRAFFIC;
+import static dk.helitrack.adapter.in.security.Permission.REVIEW_EMERGENCY_ACCESS;
 import static dk.helitrack.adapter.in.security.Permission.RUN_SYSTEM;
 import static dk.helitrack.adapter.in.security.Permission.SEE_AUDIT;
 import static dk.helitrack.adapter.in.security.Permission.SEE_FEEDS;
 import static dk.helitrack.adapter.in.security.Permission.SEE_PICTURE;
 import static dk.helitrack.adapter.in.security.Permission.SEE_RECORDS;
 import static dk.helitrack.adapter.in.security.Permission.SEE_RESTRICTED;
+import static dk.helitrack.adapter.in.security.Permission.USE_EMERGENCY_ACCESS;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,13 +31,14 @@ import org.springframework.security.core.Authentication;
  * So the endpoints for these do not filter, and {@code RoleTest} holds the roles to it.
  */
 enum Role {
-  OBSERVER(SEE_PICTURE, SEE_FEEDS),
-  OPERATOR(SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC),
+  OBSERVER(SEE_PICTURE, SEE_FEEDS, USE_EMERGENCY_ACCESS),
+  OPERATOR(
+      SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC, USE_EMERGENCY_ACCESS),
   SUPERVISOR(
       SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC, APPROVE_EXCEPTIONS),
   INVESTIGATOR(SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS),
   ADMINISTRATOR(SEE_FEEDS, RUN_SYSTEM),
-  AUDITOR(SEE_RECORDS, SEE_RESTRICTED, SEE_AUDIT);
+  AUDITOR(SEE_RECORDS, SEE_RESTRICTED, SEE_AUDIT, REVIEW_EMERGENCY_ACCESS);
 
   private final Set<Permission> permissions;
 
@@ -45,6 +48,19 @@ enum Role {
 
   Set<Permission> permissions() {
     return permissions;
+  }
+
+  /**
+   * As whom somebody can work for a short time if nobody else is there (Sub-Task 3.6.5). One step,
+   * and only for those who work with the picture. Whoever investigates, audits or runs the system
+   * would lose the distance that the role is for.
+   */
+  Optional<Role> inEmergency() {
+    return switch (this) {
+      case OBSERVER -> Optional.of(OPERATOR);
+      case OPERATOR -> Optional.of(SUPERVISOR);
+      case SUPERVISOR, INVESTIGATOR, ADMINISTRATOR, AUDITOR -> Optional.empty();
+    };
   }
 
   /** The one that a user was let in with. */

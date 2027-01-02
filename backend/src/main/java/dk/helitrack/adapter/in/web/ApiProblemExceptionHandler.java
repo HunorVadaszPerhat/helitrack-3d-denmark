@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.audit.AuditUnavailableException;
+import dk.helitrack.application.emergency.EmergencyAccessException;
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.IdentityException;
@@ -65,6 +66,19 @@ public class ApiProblemExceptionHandler {
           case HT_FLIGHT_NOT_FOUND, HT_HANDOVER_NOT_FOUND -> HttpStatus.NOT_FOUND;
           case HT_FLIGHT_CHANGED, HT_FLIGHT_STEP_REFUSED, HT_HANDOVER_CHANGED -> HttpStatus.CONFLICT;
           case HT_FLIGHT_LOG_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+          default -> HttpStatus.BAD_REQUEST;
+        };
+    return buildProblem(status, ex.errorCode(), ex.getMessage(), request);
+  }
+
+  @ExceptionHandler(EmergencyAccessException.class)
+  public ResponseEntity<ProblemDetail> handleEmergencyAccess(
+      EmergencyAccessException ex, HttpServletRequest request) {
+    HttpStatus status =
+        switch (ex.errorCode()) {
+          case HT_EMERGENCY_ACCESS_NOT_FOUND -> HttpStatus.NOT_FOUND;
+          case HT_EMERGENCY_ACCESS_REFUSED -> HttpStatus.CONFLICT;
+          case HT_EMERGENCY_ACCESS_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
           default -> HttpStatus.BAD_REQUEST;
         };
     return buildProblem(status, ex.errorCode(), ex.getMessage(), request);

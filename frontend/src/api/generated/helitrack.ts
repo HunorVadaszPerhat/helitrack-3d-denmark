@@ -12,6 +12,10 @@ import type {
   AuditRecordsParams,
   AuditRecordsView,
   CancelFlightRequest,
+  EmergencyAccessRequest,
+  EmergencyAccessView,
+  EmergencyNotice,
+  EmergencyReviewRequest,
   FeedHealthSnapshot,
   FileFlightRequest,
   FlightPlace,
@@ -152,6 +156,245 @@ export const auditRecords = async (params?: AuditRecordsParams, options?: Parame
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type activeEmergencyAccessResponse200 = {
+  data: EmergencyNotice[]
+  status: 200
+}
+
+export type activeEmergencyAccessResponseSuccess = (activeEmergencyAccessResponse200) & {
+  headers: Headers;
+};
+;
+
+export type activeEmergencyAccessResponse = (activeEmergencyAccessResponseSuccess)
+
+export const getActiveEmergencyAccessUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-access`
+}
+
+/**
+ * The notice to the colleagues. Without the reason, which only the auditor sees.
+ * @summary Who works in a higher role right now
+ */
+export const activeEmergencyAccess = async ( options?: Parameters<typeof callApi>[1]): Promise<activeEmergencyAccessResponse> => {
+
+  return callApi<activeEmergencyAccessResponse>(getActiveEmergencyAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startEmergencyAccessResponse204 = {
+  data: void
+  status: 204
+}
+
+export type startEmergencyAccessResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type startEmergencyAccessResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type startEmergencyAccessResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type startEmergencyAccessResponseSuccess = (startEmergencyAccessResponse204) & {
+  headers: Headers;
+};
+export type startEmergencyAccessResponseError = (startEmergencyAccessResponse400 | startEmergencyAccessResponse409 | startEmergencyAccessResponse503) & {
+  headers: Headers;
+};
+
+export type startEmergencyAccessResponse = (startEmergencyAccessResponseSuccess | startEmergencyAccessResponseError)
+
+export const getStartEmergencyAccessUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-access`
+}
+
+/**
+ * An observer works as operator, an operator as supervisor. It begins with the next request, and ends by itself. Everything is recorded, the colleagues see it at once, and an auditor reviews it. It does not count for the WebSocket.
+ * @summary Work in the next higher role for a short time
+ */
+export const startEmergencyAccess = async (emergencyAccessRequest: EmergencyAccessRequest, options?: Parameters<typeof callApi>[1]): Promise<startEmergencyAccessResponse> => {
+
+  return callApi<startEmergencyAccessResponse>(getStartEmergencyAccessUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', emergencyAccessRequest, options?.headers)
+  }
+);}
+
+
+
+export type endEmergencyAccessResponse204 = {
+  data: void
+  status: 204
+}
+
+export type endEmergencyAccessResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type endEmergencyAccessResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type endEmergencyAccessResponseSuccess = (endEmergencyAccessResponse204) & {
+  headers: Headers;
+};
+export type endEmergencyAccessResponseError = (endEmergencyAccessResponse409 | endEmergencyAccessResponse503) & {
+  headers: Headers;
+};
+
+export type endEmergencyAccessResponse = (endEmergencyAccessResponseSuccess | endEmergencyAccessResponseError)
+
+export const getEndEmergencyAccessUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-access/end`
+}
+
+/**
+ * @summary End the own emergency access before its time
+ */
+export const endEmergencyAccess = async ( options?: Parameters<typeof callApi>[1]): Promise<endEmergencyAccessResponse> => {
+
+  return callApi<endEmergencyAccessResponse>(getEndEmergencyAccessUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type emergencyAccessQueueResponse200 = {
+  data: EmergencyAccessView[]
+  status: 200
+}
+
+export type emergencyAccessQueueResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type emergencyAccessQueueResponseSuccess = (emergencyAccessQueueResponse200) & {
+  headers: Headers;
+};
+export type emergencyAccessQueueResponseError = (emergencyAccessQueueResponse503) & {
+  headers: Headers;
+};
+
+export type emergencyAccessQueueResponse = (emergencyAccessQueueResponseSuccess | emergencyAccessQueueResponseError)
+
+export const getEmergencyAccessQueueUrl = () => {
+
+
+
+
+  return `/api/v1/emergency-access/queue`
+}
+
+/**
+ * Up to 200 that nobody has reviewed, oldest first. Also those that still go on. Then the 20 last reviewed ones, newest first.
+ * @summary What the auditor has to review
+ */
+export const emergencyAccessQueue = async ( options?: Parameters<typeof callApi>[1]): Promise<emergencyAccessQueueResponse> => {
+
+  return callApi<emergencyAccessQueueResponse>(getEmergencyAccessQueueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reviewEmergencyAccessResponse204 = {
+  data: void
+  status: 204
+}
+
+export type reviewEmergencyAccessResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type reviewEmergencyAccessResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type reviewEmergencyAccessResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type reviewEmergencyAccessResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type reviewEmergencyAccessResponseSuccess = (reviewEmergencyAccessResponse204) & {
+  headers: Headers;
+};
+export type reviewEmergencyAccessResponseError = (reviewEmergencyAccessResponse400 | reviewEmergencyAccessResponse404 | reviewEmergencyAccessResponse409 | reviewEmergencyAccessResponse503) & {
+  headers: Headers;
+};
+
+export type reviewEmergencyAccessResponse = (reviewEmergencyAccessResponseSuccess | reviewEmergencyAccessResponseError)
+
+export const getReviewEmergencyAccessUrl = (number: number,) => {
+
+
+
+
+  return `/api/v1/emergency-access/${number}/review`
+}
+
+/**
+ * Once, when it is over, and not by the user who had it.
+ * @summary Say whether it was justified
+ */
+export const reviewEmergencyAccess = async (number: number,
+    emergencyReviewRequest: EmergencyReviewRequest, options?: Parameters<typeof callApi>[1]): Promise<reviewEmergencyAccessResponse> => {
+
+  return callApi<reviewEmergencyAccessResponse>(getReviewEmergencyAccessUrl(number),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', emergencyReviewRequest, options?.headers)
   }
 );}
 

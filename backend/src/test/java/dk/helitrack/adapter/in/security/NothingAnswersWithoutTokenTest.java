@@ -81,6 +81,7 @@ class NothingAnswersWithoutTokenTest extends RunningServer {
             "SecurityContextHolderFilter",
             "HeaderWriterFilter",
             "BearerTokenAuthenticationFilter",
+            "EmergencyAccessFilter",
             "RequestCacheAwareFilter",
             "SecurityContextHolderAwareRequestFilter",
             "AnonymousAuthenticationFilter",
