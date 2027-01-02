@@ -46,7 +46,7 @@ public record OffshoreFlight(
     }
   }
 
-  static final int MAX_OPERATOR_LENGTH = 64;
+  public static final int MAX_OPERATOR_LENGTH = 64;
 
   /** A plan for a later or an earlier day is more likely a wrong date. */
   static final Duration PLAN_AHEAD = Duration.ofDays(7);

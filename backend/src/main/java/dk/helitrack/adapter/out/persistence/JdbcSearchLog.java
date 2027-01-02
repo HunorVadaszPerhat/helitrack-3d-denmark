@@ -108,7 +108,7 @@ public class JdbcSearchLog implements SearchLog {
         .findFirst();
   }
 
-  private static SearchConditions conditions(ResultSet rs) throws SQLException {
+  static SearchConditions conditions(ResultSet rs) throws SQLException {
     return new SearchConditions(
         rs.getInt("entry"),
         SearchObject.valueOf(rs.getString("search_object")),

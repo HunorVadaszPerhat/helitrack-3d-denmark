@@ -47,7 +47,7 @@ None of them starts if there is no doubt that the aircraft is safe.
 - This does not call a rescue service. People do.
 - It sounds only in an open page, and the browser needs one click on it first. The page says when the sound is blocked.
 - A mayday is not entered here. The phases are about silence; who hears a mayday calls the rescue service at once.
-- After a restart, alarms have to be acknowledged again. Only the phases are stored, not the acknowledgements.
+- After a restart, alarms have to be acknowledged again. Since 3.5.6 the log keeps who has acknowledged, but the alarm starts anew on purpose: after a restart nobody can be sure that it was heard.
 - During an outage of the database, a phase that started is written later. If the service also restarts before that, the phase is found again, but with the later time of notice.
 - A missed take-off from a helideck uses the en-route limits, the stricter ones. The AIP has none for it.
 - The AIP must be compared with every amendment. Nothing in the software notices a change.

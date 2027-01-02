@@ -199,6 +199,45 @@ class OffshoreAlertingServiceTest {
   }
 
   @Test
+  @DisplayName("3.5.6: every acknowledgement is recorded once, also if it was the last moment")
+  void acknowledgements() {
+    OffshoreFlight flight = active("SIMSHU1", 200, point(20), deck(45));
+    at("23:00");
+    alerts.acknowledge(alertId(), "op\n7", now);
+    log.down = true;
+    at("23:01");
+    at("23:02");
+    assertThat(log.acknowledged).isEmpty();
+    log.down = false;
+    at("23:03");
+    PhaseAcknowledged first =
+        new PhaseAcknowledged(
+            flight.id(), ALERT, OFF.plusSeconds(23 * 60), "op 7", OFF.plusSeconds(23 * 60));
+    assertThat(log.acknowledged).containsExactly(first);
+
+    // Closed by hand, so it comes back and is acknowledged a second time.
+    alerts.clear(alertId(), now);
+    at("24:00");
+    alerts.acknowledge(alertId(), "x".repeat(100), now);
+    at("24:01");
+    at("24:02");
+    assertThat(log.acknowledged).hasSize(2);
+    assertThat(log.acknowledged.getLast().by()).hasSize(64);
+
+    // Distress begins, and is acknowledged right before the aircraft arrives.
+    at("30:00");
+    alerts.acknowledge(alertId(), "op-8", now);
+    log.append(log.versions.getLast().arrive(now, "op-7", now));
+    at("30:01");
+    assertThat(log.acknowledged).hasSize(3);
+    assertThat(log.acknowledged.getLast().phase()).isEqualTo(DISTRESS);
+  }
+
+  private String alertId() {
+    return service.status().inPhase().getFirst().alertId();
+  }
+
+  @Test
   @DisplayName("The most serious flight comes first, then the one that is missing the longest")
   void order() {
     active("LATER", 200, point(19), deck(45));

@@ -15,6 +15,7 @@ public final class FakeOffshoreFlightLog implements OffshoreFlightLog {
 
   public final List<OffshoreFlight> versions = new ArrayList<>();
   public final List<PhaseStart> phases = new ArrayList<>();
+  public final List<PhaseAcknowledged> acknowledged = new ArrayList<>();
   public boolean down;
 
   @Override
@@ -38,6 +39,12 @@ public final class FakeOffshoreFlightLog implements OffshoreFlightLog {
                     && old.start().since().equals(phase.start().since()))) {
       phases.add(phase);
     }
+  }
+
+  @Override
+  public void recordAcknowledged(PhaseAcknowledged each) {
+    failIfDown();
+    acknowledged.add(each);
   }
 
   @Override

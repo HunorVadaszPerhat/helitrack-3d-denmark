@@ -230,11 +230,19 @@ class JdbcOffshoreFlightLogTest {
         List.of(
             "UPDATE offshore_flight SET people_on_board = 1",
             "DELETE FROM offshore_flight",
-            "TRUNCATE offshore_flight, offshore_flight_stop, offshore_phase",
+            "TRUNCATE offshore_flight, offshore_flight_stop, offshore_phase,"
+                + " offshore_phase_acknowledged",
             "UPDATE offshore_flight_stop SET name = 'changed'",
             "DELETE FROM offshore_flight_stop",
             "UPDATE offshore_phase SET started_at = now()",
-            "TRUNCATE offshore_phase",
+            "TRUNCATE offshore_phase, offshore_phase_acknowledged",
+            "UPDATE offshore_phase_acknowledged SET acknowledged_by = 'x'",
+            "UPDATE offshore_note SET note = 'changed'",
+            "DELETE FROM offshore_note",
+            "UPDATE offshore_handover SET remarks = 'changed'",
+            "DELETE FROM offshore_handover",
+            "UPDATE offshore_handover_position SET latitude = 0",
+            "DELETE FROM offshore_handover_position",
             "UPDATE offshore_search SET entry = 7",
             "DELETE FROM offshore_search")) {
       assertThatThrownBy(() -> jdbcTemplate.execute(edit))
@@ -279,7 +287,36 @@ class JdbcOffshoreFlightLogTest {
             "expected_at",
             "version",
             "noticed_at",
+            "recorded_at",
+            "last_latitude",
+            "last_longitude",
+            "last_seen_at");
+    assertThat(columns("offshore_phase_acknowledged"))
+        .containsExactlyInAnyOrder(
+            "flight_id",
+            "phase",
+            "started_at",
+            "acknowledged_by", // the operator
+            "acknowledged_at",
             "recorded_at");
+    assertThat(columns("offshore_note"))
+        .containsExactlyInAnyOrder(
+            "note_id",
+            "flight_id",
+            "note", // the page says that names of passengers must not be in it
+            "written_by", // the operator
+            "written_at",
+            "recorded_at");
+    assertThat(columns("offshore_handover"))
+        .containsExactlyInAnyOrder(
+            "number",
+            "log_from",
+            "log_until",
+            "handed_over_by", // the operators
+            "taken_over_by",
+            "remarks"); // as for the note
+    assertThat(columns("offshore_handover_position"))
+        .containsExactlyInAnyOrder("number", "flight_id", "latitude", "longitude", "seen_at");
     assertThat(columns("offshore_seen_position"))
         .containsExactlyInAnyOrder(
             "flight_id", "latitude", "longitude", "seen_at", "icao24", "ground_speed_knots");

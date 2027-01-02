@@ -58,8 +58,8 @@ public class ApiProblemExceptionHandler {
       OffshoreFlightException ex, HttpServletRequest request) {
     HttpStatus status =
         switch (ex.errorCode()) {
-          case HT_FLIGHT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-          case HT_FLIGHT_CHANGED, HT_FLIGHT_STEP_REFUSED -> HttpStatus.CONFLICT;
+          case HT_FLIGHT_NOT_FOUND, HT_HANDOVER_NOT_FOUND -> HttpStatus.NOT_FOUND;
+          case HT_FLIGHT_CHANGED, HT_FLIGHT_STEP_REFUSED, HT_HANDOVER_CHANGED -> HttpStatus.CONFLICT;
           case HT_FLIGHT_LOG_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
           default -> HttpStatus.BAD_REQUEST;
         };

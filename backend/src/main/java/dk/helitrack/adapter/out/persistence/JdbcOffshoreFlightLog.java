@@ -1,7 +1,9 @@
 package dk.helitrack.adapter.out.persistence;
 
 import dk.helitrack.application.offshore.OffshoreFlightLog;
+import dk.helitrack.application.offshore.PhaseAcknowledged;
 import dk.helitrack.application.offshore.PhaseStart;
+import dk.helitrack.application.offshore.ShiftLog.Logged;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
@@ -37,7 +39,7 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
       f.flight_id, f.version, f.status, f.callsign, f.provenance, f.planned_departure,
       f.endurance_minutes, f.people_on_board, f.departed_at, f.closed_at, f.changed_by,
       f.changed_at, f.cruise_knots, f.report, f.last_report_at, f.took_off_at, f.on_deck,
-      f.radar_service, f.delay_seconds, f.no_contact_since, s.stop, s.kind, s.name, s.latitude, s.longitude,
+      f.radar_service, f.delay_seconds, f.no_contact_since, f.recorded_at, s.stop, s.kind, s.name, s.latitude, s.longitude,
       s.minutes_from_departure, s.reached_at
       """;
 
@@ -120,8 +122,12 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
     jdbcTemplate.update(
         """
         INSERT INTO offshore_phase (
-          flight_id, phase, started_at, cause, expected_at, version, noticed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          flight_id, phase, started_at, cause, expected_at, version, noticed_at,
+          last_latitude, last_longitude, last_seen_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?,
+          (SELECT latitude FROM offshore_seen_position WHERE flight_id = ?),
+          (SELECT longitude FROM offshore_seen_position WHERE flight_id = ?),
+          (SELECT seen_at FROM offshore_seen_position WHERE flight_id = ?))
         ON CONFLICT (flight_id, phase, started_at) DO NOTHING
         """,
         phase.flightId(),
@@ -130,7 +136,26 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
         phase.start().cause().name(),
         utc(phase.expectedAt()),
         phase.version(),
-        utc(phase.noticedAt()));
+        utc(phase.noticedAt()),
+        phase.flightId(),
+        phase.flightId(),
+        phase.flightId());
+  }
+
+  @Override
+  public void recordAcknowledged(PhaseAcknowledged acknowledged) {
+    jdbcTemplate.update(
+        """
+        INSERT INTO offshore_phase_acknowledged (
+          flight_id, phase, started_at, acknowledged_by, acknowledged_at
+        ) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT DO NOTHING
+        """,
+        acknowledged.flightId(),
+        acknowledged.phase().name(),
+        utc(acknowledged.since()),
+        acknowledged.by(),
+        utc(acknowledged.at()));
   }
 
   @Override
@@ -167,15 +192,37 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
         utc(time));
   }
 
-  /** The rows of one flight follow each other, in the order of the route. */
   private List<OffshoreFlight> query(String sql, Object argument) {
+    return read(jdbcTemplate, sql, argument).stream().map(Logged::entry).toList();
+  }
+
+  /** Every version of these flights that was recorded up to a time, in order. */
+  static List<Logged<OffshoreFlight>> versions(JdbcTemplate jdbcTemplate, UUID[] ids, Instant until) {
+    return read(
+        jdbcTemplate,
+        "SELECT "
+            + COLUMNS
+            + """
+            FROM offshore_flight f
+            JOIN offshore_flight_stop s USING (flight_id, version)
+            WHERE f.flight_id = ANY (?) AND f.recorded_at <= ?
+            ORDER BY f.flight_id, f.version, s.stop
+            """,
+        ids,
+        utc(until));
+  }
+
+  /** The rows of one version follow each other, in the order of the route. */
+  private static List<Logged<OffshoreFlight>> read(
+      JdbcTemplate jdbcTemplate, String sql, Object... arguments) {
     return jdbcTemplate.query(
         sql,
         rs -> {
-          List<OffshoreFlight> flights = new ArrayList<>();
+          List<Logged<OffshoreFlight>> flights = new ArrayList<>();
           boolean more = rs.next();
           while (more) {
             Head head = Head.of(rs);
+            Instant recordedAt = instant(rs, "recorded_at");
             List<RouteStop> route = new ArrayList<>();
             SortedMap<Integer, Instant> reached = new TreeMap<>();
             do {
@@ -185,12 +232,14 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
                 reached.put(rs.getInt("stop"), reachedAt);
               }
               more = rs.next();
-            } while (more && rs.getObject("flight_id", UUID.class).equals(head.id));
-            flights.add(head.with(route, reached));
+            } while (more
+                && rs.getInt("version") == head.version
+                && rs.getObject("flight_id", UUID.class).equals(head.id));
+            flights.add(new Logged<>(head.with(route, reached), recordedAt));
           }
           return flights;
         },
-        argument);
+        arguments);
   }
 
   private record Head(
@@ -283,11 +332,11 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
         rs.getInt("minutes_from_departure"));
   }
 
-  private static OffsetDateTime utc(Instant instant) {
+  static OffsetDateTime utc(Instant instant) {
     return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
   }
 
-  private static Instant instant(ResultSet rs, String column) throws SQLException {
+  static Instant instant(ResultSet rs, String column) throws SQLException {
     OffsetDateTime time = rs.getObject(column, OffsetDateTime.class);
     return time == null ? null : time.toInstant();
   }

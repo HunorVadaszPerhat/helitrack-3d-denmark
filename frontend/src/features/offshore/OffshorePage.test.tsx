@@ -109,13 +109,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+    vi.mocked(api.offshoreLog).mockResolvedValue({
+      status: 200,
+      data: { since: '2027-01-02T08:00:00Z', entries: [], entryCount: 0, handovers: [] },
+      headers,
+    });
 });
 
 describe('Offshore flights (3.5.1)', () => {
   it('offers no take-off while the number on board is unknown, and says so', async () => {
     await select(PLANNED);
     expect(screen.getByText(/Cannot depart. Missing: number on board/)).toBeDefined();
-    expect(within(screen.getByRole('table')).getByText('[!] unknown')).toBeDefined();
+    expect(within(screen.getByRole('table', { name: /planned offshore flights/ })).getByText('[!] unknown')).toBeDefined();
     fireEvent.click(button('Now'));
     expect(button('Record take-off').disabled).toBe(true);
   });
@@ -202,7 +207,7 @@ describe('Progress (3.5.2)', () => {
     ...ACTIVE,
     progress: { ...ACTIVE.progress!, ...part },
   });
-  const overview = () => screen.getByRole('table').textContent;
+  const overview = () => screen.getByRole('table', { name: /planned offshore flights/ }).textContent;
 
   it('counts down by the clock of the server, and goes on without it', async () => {
     vi.useFakeTimers({ now: new Date('2001-01-01T00:00:00Z') }); // A very wrong clock
@@ -298,7 +303,7 @@ describe('Progress (3.5.2)', () => {
     const progress = screen.getByLabelText('Progress').textContent;
     expect(progress).toContain('6 min later than the plan');
     expect(progress).toContain('4 min later than the crew estimate. [!] Ask for a new estimate');
-    expect(screen.getByRole('region').textContent).toContain('117 NM from EKEB');
+    expect(screen.getByRole('region', { name: /^Flight / }).textContent).toContain('117 NM from EKEB');
   });
 });
 

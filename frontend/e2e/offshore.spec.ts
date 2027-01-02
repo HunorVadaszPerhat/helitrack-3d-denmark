@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-/** An offshore flight from the plan to the arrival, with the real backend (Sub-Task 3.5.1). */
+/** An offshore flight from the plan to the arrival, with the real backend (Feature 3.5). */
 test('a flight departs only with endurance and a number on board, then arrives', async ({
   page,
 }) => {
@@ -112,4 +112,30 @@ test('a flight departs only with endurance and a number on board, then arrives',
   await flight.getByRole('button', { name: 'Record arrival' }).click();
   await expect(flight).toContainText('ARRIVED');
   await expect(alarm).toHaveCount(0);
+
+  // 3.5.6: all of it is in the log. The handover report is made from there, always the same.
+  const shift = page.getByRole('region', { name: 'Log and handover' });
+  const entry = (text: string | RegExp) =>
+    shift.getByRole('row').filter({ hasText: callsign }).filter({ hasText: text }).first();
+  await expect(entry('Plan filed: EKEB → SIM-DECK')).toContainText('number on board unknown');
+  await expect(entry('UNCERTAINTY acknowledged')).toBeVisible();
+  await expect(entry('Search: person in the water')).toContainText('current towards 090° 0.5 kt');
+  await expect(entry('Arrived at SIM-DECK')).toContainText('UNCERTAINTY is over');
+
+  await shift.getByLabel('Text of the note').fill(`Checked ${callsign} on the deck`);
+  await shift.getByRole('button', { name: 'Write note' }).click();
+  await expect(shift.getByRole('table')).toContainText(`Note: Checked ${callsign} on the deck`);
+  await shift.getByLabel('Taken over by').fill(`next ${callsign}`);
+  await shift.getByLabel('Remarks for the next shift').fill('Quiet');
+  await shift.getByRole('button', { name: 'Hand over', exact: true }).click();
+  const handover = shift.getByRole('listitem').filter({ hasText: `e2e → next ${callsign}` });
+  await expect(shift.getByRole('table')).not.toContainText(callsign);
+  const saving = page.waitForEvent('download');
+  await handover.getByRole('link').click();
+  const report = await saving;
+  expect(report.suggestedFilename()).toMatch(/^shift-handover-\d+\.pdf$/);
+  const pdf = await readFile(await report.path());
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  const again = await page.request.get((await handover.getByRole('link').getAttribute('href'))!);
+  expect(pdf.equals(await again.body())).toBe(true);
 });

@@ -5,6 +5,7 @@ import { FlightPanel } from './FlightPanel';
 import { Field, FlightPlanForm } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
 import { NextCall } from './NextCall';
+import { ShiftLogPanel } from './ShiftLogPanel';
 import { useOffshoreFlights } from './useOffshoreFlights';
 
 /** Offshore flights from the plan to the arrival (Sub-Tasks 3.5.1 and 3.5.2). */
@@ -92,6 +93,8 @@ export function OffshorePage() {
           <p className="ht-detail-panel ht-muted">Select a flight, or file a new plan.</p>
         )}
       </div>
+
+      <ShiftLogPanel flights={flights ?? []} operatorId={operatorId} />
     </section>
   );
 }

@@ -8,6 +8,8 @@ import dk.helitrack.application.offshore.OffshoreFlightService;
 import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.offshore.OffshoreSearchService;
 import dk.helitrack.application.offshore.SearchLog;
+import dk.helitrack.application.offshore.ShiftLog;
+import dk.helitrack.application.offshore.ShiftLogService;
 import dk.helitrack.application.traffic.TrackStore;
 import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.AlertingRules.PhaseTimes;
@@ -54,6 +56,11 @@ public class OffshoreFlightConfiguration {
   OffshoreFlightService offshoreFlightService(
       OffshoreFlightLog flights, FlightMonitor monitor, Clock clock) {
     return new OffshoreFlightService(flights, monitor, clock);
+  }
+
+  @Bean
+  ShiftLogService shiftLogService(ShiftLog shiftLog, OffshoreFlightLog flights, Clock clock) {
+    return new ShiftLogService(shiftLog, flights, clock);
   }
 
   @Bean

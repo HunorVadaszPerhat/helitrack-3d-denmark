@@ -778,6 +778,137 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-log:
+    get:
+      operationId: offshoreLog
+      summary: The log of offshore flights since the last handover
+      description: >
+        What the next handover report would say if it were made now, and the handovers before.
+      tags:
+        - Offshore
+      responses:
+        '200':
+          description: The log, newest entry first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftLogView'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-log/notes:
+    post:
+      operationId: writeOffshoreNote
+      summary: Write a note into the log
+      description: >
+        It cannot be changed or deleted. Names of passengers must not be in it (HT-OFF-03).
+      tags:
+        - Offshore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftNoteRequest'
+      responses:
+        '204':
+          description: The note has been recorded.
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-log/handovers:
+    post:
+      operationId: handOverOffshoreShift
+      summary: Hand over to the next shift
+      description: >
+        Ends the period of the log. What is recorded from now on belongs to the next handover.
+      tags:
+        - Offshore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+      responses:
+        '200':
+          description: The handover. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else has handed over first.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-log/handovers/{number}/report.pdf:
+    get:
+      operationId: offshoreHandoverReport
+      summary: The handover report as PDF
+      description: >
+        There is no stored file. It is made from the log each time, and is always the same.
+      tags:
+        - Offshore
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: There is no such handover.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 components:
   parameters:
     FlightId:
@@ -1754,6 +1885,138 @@ components:
           format: double
           nullable: true
           description: Distance from there along the route at this time.
+    LogEntryView:
+      type: object
+      additionalProperties: false
+      required:
+        - at
+        - callsign
+        - provenance
+        - text
+        - by
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When it was entered or noticed.
+        callsign:
+          type: string
+          nullable: true
+          description: Null if it is not about one flight, like the provenance.
+        provenance:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DataProvenance'
+        text:
+          type: string
+        by:
+          type: string
+          description: The operator, or "system".
+    HandoverView:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - from
+        - at
+        - handedOverBy
+        - takenOverBy
+        - remarks
+      properties:
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+        from:
+          type: string
+          format: date-time
+          description: The end of the last handover. The log of this one begins here.
+        at:
+          type: string
+          format: date-time
+        handedOverBy:
+          type: string
+        takenOverBy:
+          type: string
+        remarks:
+          type: string
+          description: Empty if there are none.
+    ShiftLogView:
+      type: object
+      additionalProperties: false
+      required:
+        - since
+        - entries
+        - entryCount
+        - handovers
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: The last handover, or 24 hours ago if there is none.
+        entries:
+          type: array
+          description: The newest 200, newest first.
+          items:
+            $ref: '#/components/schemas/LogEntryView'
+        entryCount:
+          type: integer
+          format: int32
+          description: All of them. The report has them all.
+        handovers:
+          type: array
+          description: The newest 20, newest first.
+          items:
+            $ref: '#/components/schemas/HandoverView'
+    ShiftNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - flightId
+        - text
+        - operatorId
+      properties:
+        flightId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null if it is not about one flight.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    HandoverRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - lastHandover
+        - operatorId
+        - takenOverBy
+        - remarks
+      properties:
+        lastHandover:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The newest one on the screen, 0 if there is none. If there is a newer one, this is refused.
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+        takenOverBy:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Somebody else than the operator.
+        remarks:
+          type: string
+          maxLength: 2000
     FlightTimeRequest:
       type: object
       additionalProperties: false
@@ -2242,6 +2505,9 @@ components:
         - HT_FLIGHT_CHANGED
         - HT_FLIGHT_STEP_REFUSED
         - HT_FLIGHT_LOG_UNAVAILABLE
+        - HT_INVALID_LOG_ENTRY
+        - HT_HANDOVER_NOT_FOUND
+        - HT_HANDOVER_CHANGED
     TracksResponse:
       type: object
       additionalProperties: false

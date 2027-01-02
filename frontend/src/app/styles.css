@@ -609,7 +609,8 @@ body {
   margin-bottom: 0.75rem;
 }
 
-.ht-filter-field input {
+.ht-filter-field input,
+.ht-filter-field textarea {
   background: var(--ht-surface-alt);
   color: var(--ht-text);
   border: 1px solid var(--ht-border);
@@ -713,4 +714,38 @@ body {
 
 .ht-pattern-sketch ~ .ht-button {
   margin: 0.75rem 0;
+}
+
+/* Log and handover (Sub-Task 3.5.6) */
+.ht-shift-log {
+  margin-top: 1.5rem;
+}
+
+.ht-log-entries {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.ht-log-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ht-log-form {
+  margin-bottom: 1.25rem;
+}
+
+.ht-log-form h3 {
+  margin-top: 0;
+}
+
+.ht-log-form input,
+.ht-log-form select,
+.ht-log-form textarea {
+  width: 100%;
+}
+
+.ht-handovers {
+  margin: 0;
+  padding-left: 1.1rem;
 }

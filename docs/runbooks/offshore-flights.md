@@ -1,6 +1,6 @@
 # Offshore Flights Runbook
 
-File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), react when it is missing (Sub-Task 3.5.3), and see where and how to search (Sub-Tasks 3.5.4 and 3.5.5). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md), [ADR-0022](../adr/0022-offshore-alerting-phases.md), [ADR-0023](../adr/0023-search-area.md) and [ADR-0024](../adr/0024-search-patterns.md).
+File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), react when it is missing (Sub-Task 3.5.3), see where and how to search (Sub-Tasks 3.5.4 and 3.5.5), and hand over to the next shift (Sub-Task 3.5.6). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md), [ADR-0022](../adr/0022-offshore-alerting-phases.md), [ADR-0023](../adr/0023-search-area.md), [ADR-0024](../adr/0024-search-patterns.md) and [ADR-0025](../adr/0025-log-and-handover.md).
 
 > **Training only. It does not call a rescue service.** If a real flight is missing, follow the real procedures.
 
@@ -102,6 +102,23 @@ Under the search area, choose a **search pattern** for the helicopter.
 
 The program does not know wind turbines, airspace or the other helicopters in the area. The crew checks the pattern before it flies.
 
+## Hand over to the next shift
+**Log and handover** is below the list of flights. It shows everything since the last handover: plans, calls, phases, acknowledgements, search entries and notes.
+
+1. **Write a note** for what the program cannot know, for example a phone call, or which crew has got which search pattern. **Never enter names of people on board** (`HT-OFF-03`). A note cannot be changed or deleted. To correct one, write another.
+2. Enter who takes over, and the remarks. Then **Hand over**.
+3. Open the report under **Reports**, and read it together. Missing flights come first. The report is for the time of the handover; the page shows the present.
+
+The report is made from the log with each download. It always says the same, also after a restart. There is no file to back up, only the database.
+
+If a flight has "No position from the air picture in the log", look at the globe: the log may not have got it yet.
+
+To get a report without the page:
+
+```bash
+curl -o handover.pdf http://127.0.0.1:8080/api/v1/offshore-log/handovers/1/report.pdf
+```
+
 ## Metrics
 
 ```bash
@@ -144,6 +161,9 @@ The first two and the phases come from AIP Denmark ENR 1.1, 8.3.1 and 8.4. Compa
 | `HT_FLIGHT_STEP_REFUSED` | Something is missing, or the step does not fit, for example another flight with this callsign is active. | Enter what is missing, or the arrival of the other flight. |
 | `HT_FLIGHT_CHANGED` | A colleague was faster. | Close the form, select the flight again and look at the change. |
 | `HT_FLIGHT_NOT_FOUND` | There is no such flight. | Reload the page. |
+| `HT_INVALID_LOG_ENTRY` | A note or handover is not complete, or too long. The text says what. | The same person cannot hand over and take over. |
+| `HT_HANDOVER_CHANGED` | Somebody else has handed over while you were typing. | Look at the new handover. Press the button again only if your shift ends too. |
+| `HT_HANDOVER_NOT_FOUND` | There is no such handover. | Reload the page. |
 | `HT_FLIGHT_LOG_UNAVAILABLE` | The database does not answer. Nothing was changed. | Keep the flight on paper, and check the database: [local start-up](local-startup.md). |
 
 ## Read the record
@@ -174,5 +194,5 @@ docker compose exec postgres psql -U postgres -d helitrack \
 
 ## Check the rule
 ```bash
-cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,Search*Test,JdbcOffshoreFlightLogTest' -Djacoco.skip=true
+cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,Search*Test,JdbcOffshoreFlightLogTest,HandoverReportTest,ShiftLogControllerTest' -Djacoco.skip=true
 ```

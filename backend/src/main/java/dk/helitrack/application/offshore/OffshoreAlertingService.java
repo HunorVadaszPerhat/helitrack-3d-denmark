@@ -24,9 +24,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,6 +75,8 @@ public final class OffshoreAlertingService {
 
   private record Key(UUID flightId, AlertingPhase phase, Instant since) {}
 
+  private record Raised(Key key, OperationalAlert alert) {}
+
   private record Known(List<OffshoreFlight> active, Instant readAt) {}
 
   private final OffshoreFlightLog flights;
@@ -84,8 +88,13 @@ public final class OffshoreAlertingService {
   /** Phases that have started, but are not in the database yet. */
   private final Map<Key, PhaseStart> unrecorded = new ConcurrentHashMap<>();
 
+  /** The same for who has acknowledged them. */
+  private final Queue<PhaseAcknowledged> unrecordedAcknowledged = new ConcurrentLinkedQueue<>();
+
   private final Set<Key> noticed = ConcurrentHashMap.newKeySet();
-  private final Map<UUID, OperationalAlert> raised = new HashMap<>();
+  private final Set<PhaseAcknowledged> acknowledged = ConcurrentHashMap.newKeySet();
+  private final Map<UUID, Raised> raised = new HashMap<>();
+
   /** Only the thread of {@link #synchronize()} uses it. */
   private boolean databaseDown;
 
@@ -135,6 +144,10 @@ public final class OffshoreAlertingService {
         flights.recordPhase(unrecorded.get(key));
         unrecorded.remove(key);
       }
+      while (!unrecordedAcknowledged.isEmpty()) {
+        flights.recordAcknowledged(unrecordedAcknowledged.peek());
+        unrecordedAcknowledged.remove();
+      }
       if (databaseDown) {
         log.info("Offshore alerting has the database again");
         databaseDown = false;
@@ -170,6 +183,7 @@ public final class OffshoreAlertingService {
     Set<UUID> active =
         current.active().stream().map(OffshoreFlight::id).collect(Collectors.toSet());
     noticed.removeIf(key -> !active.contains(key.flightId()));
+    acknowledged.removeIf(entry -> !active.contains(entry.flightId()));
 
     inPhase.sort(
         Comparator.comparing((FlightInPhase each) -> each.assessment().current().phase())
@@ -211,9 +225,9 @@ public final class OffshoreAlertingService {
   private OperationalAlert alert(
       OffshoreFlight flight, ExpectedCall call, Start start, Instant now) {
     String key = "OFFSHORE-" + flight.id() + "-" + start.phase();
-    OperationalAlert before = raised.get(flight.id());
-    if (before != null && !before.correlationKey().equals(key)) {
-      alerts.clear(before.id(), now);
+    Raised before = raised.get(flight.id());
+    if (before != null && !before.alert().correlationKey().equals(key)) {
+      clear(before, now);
     }
     OperationalAlert alert =
         alerts.raise(
@@ -231,8 +245,35 @@ public final class OffshoreAlertingService {
                 "expectedAt", call.at().toString(),
                 "peopleOnBoard", flight.plan().peopleOnBoard().toString()),
             now);
-    raised.put(flight.id(), alert);
+    Raised present = new Raised(new Key(flight.id(), start.phase(), start.since()), alert);
+    raised.put(flight.id(), present);
+    noticeAcknowledged(present.key(), alert);
     return alert;
+  }
+
+  private void clear(Raised over, Instant now) {
+    // It can have been acknowledged since the last round.
+    alerts
+        .clear(over.alert().id(), now)
+        .ifPresent(cleared -> noticeAcknowledged(over.key(), cleared));
+  }
+
+  private void noticeAcknowledged(Key key, OperationalAlert alert) {
+    if (alert.acknowledgedBy() == null) {
+      return;
+    }
+    // The alert takes any text. One that the database refuses would block all the others.
+    String by = alert.acknowledgedBy().replaceAll("\\p{Cntrl}+", " ").strip();
+    PhaseAcknowledged entry =
+        new PhaseAcknowledged(
+            key.flightId(),
+            key.phase(),
+            key.since(),
+            by.substring(0, Math.min(by.length(), OffshoreFlight.MAX_OPERATOR_LENGTH)),
+            alert.acknowledgedAt().truncatedTo(ChronoUnit.MICROS));
+    if (acknowledged.add(entry)) {
+      unrecordedAcknowledged.add(entry);
+    }
   }
 
   private void clearAlertsExcept(Set<UUID> inPhase, Instant now) {
@@ -243,8 +284,8 @@ public final class OffshoreAlertingService {
               if (inPhase.contains(entry.getKey())) {
                 return false;
               }
-              alerts.clear(entry.getValue().id(), now);
-              log.info("Offshore alert {} is over", entry.getValue().id());
+              clear(entry.getValue(), now);
+              log.info("Offshore alert {} is over", entry.getValue().alert().id());
               return true;
             });
   }

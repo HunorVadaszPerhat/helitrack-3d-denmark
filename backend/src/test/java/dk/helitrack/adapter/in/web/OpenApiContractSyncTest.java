@@ -454,7 +454,12 @@ class OpenApiContractSyncTest {
             OffshoreSearchController.HelicopterInRangeView.class,
             SearchPatternController.SearchPatternView.class,
             SearchPatternController.SearchLegView.class,
-            SearchPatternController.SearchPointView.class)) {
+            SearchPatternController.SearchPointView.class,
+            ShiftLogController.ShiftLogView.class,
+            ShiftLogController.LogEntryView.class,
+            ShiftLogController.HandoverView.class,
+            ShiftLogController.ShiftNoteRequest.class,
+            ShiftLogController.HandoverRequest.class)) {
       assertThat(
               Arrays.stream(payload.getRecordComponents())
                   .map(component -> component.getName())

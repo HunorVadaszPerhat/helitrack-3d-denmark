@@ -14,6 +14,8 @@ import type {
   FlightPlace,
   FlightReportRequest,
   FlightTimeRequest,
+  HandoverRequest,
+  HandoverView,
   IdentityChangeView,
   InterferenceResponse,
   ListTracksParams,
@@ -28,6 +30,8 @@ import type {
   SearchConditionsView,
   SearchPatternView,
   SetIdentityRequest,
+  ShiftLogView,
+  ShiftNoteRequest,
   TacticalExchangeStatus,
   TerrainWarningStatus,
   TrackIdentityView,
@@ -1271,6 +1275,230 @@ export const cancelOffshoreFlight = async (flightId: string,
 
   const data: cancelOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as cancelOffshoreFlightResponse
+}
+
+
+
+export type offshoreLogResponse200 = {
+  data: ShiftLogView
+  status: 200
+}
+
+export type offshoreLogResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type offshoreLogResponseSuccess = (offshoreLogResponse200) & {
+  headers: Headers;
+};
+export type offshoreLogResponseError = (offshoreLogResponse503) & {
+  headers: Headers;
+};
+
+export type offshoreLogResponse = (offshoreLogResponseSuccess | offshoreLogResponseError)
+
+export const getOffshoreLogUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-log`
+}
+
+/**
+ * What the next handover report would say if it were made now, and the handovers before.
+ * @summary The log of offshore flights since the last handover
+ */
+export const offshoreLog = async ( options?: RequestInit): Promise<offshoreLogResponse> => {
+
+  const res = await fetch(getOffshoreLogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: offshoreLogResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as offshoreLogResponse
+}
+
+
+
+export type writeOffshoreNoteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type writeOffshoreNoteResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type writeOffshoreNoteResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type writeOffshoreNoteResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type writeOffshoreNoteResponseSuccess = (writeOffshoreNoteResponse204) & {
+  headers: Headers;
+};
+export type writeOffshoreNoteResponseError = (writeOffshoreNoteResponse400 | writeOffshoreNoteResponse404 | writeOffshoreNoteResponse503) & {
+  headers: Headers;
+};
+
+export type writeOffshoreNoteResponse = (writeOffshoreNoteResponseSuccess | writeOffshoreNoteResponseError)
+
+export const getWriteOffshoreNoteUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-log/notes`
+}
+
+/**
+ * It cannot be changed or deleted. Names of passengers must not be in it (HT-OFF-03).
+ * @summary Write a note into the log
+ */
+export const writeOffshoreNote = async (shiftNoteRequest: ShiftNoteRequest, options?: RequestInit): Promise<writeOffshoreNoteResponse> => {
+
+  const res = await fetch(getWriteOffshoreNoteUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', shiftNoteRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: writeOffshoreNoteResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as writeOffshoreNoteResponse
+}
+
+
+
+export type handOverOffshoreShiftResponse200 = {
+  data: HandoverView
+  status: 200
+}
+
+export type handOverOffshoreShiftResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type handOverOffshoreShiftResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type handOverOffshoreShiftResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type handOverOffshoreShiftResponseSuccess = (handOverOffshoreShiftResponse200) & {
+  headers: Headers;
+};
+export type handOverOffshoreShiftResponseError = (handOverOffshoreShiftResponse400 | handOverOffshoreShiftResponse409 | handOverOffshoreShiftResponse503) & {
+  headers: Headers;
+};
+
+export type handOverOffshoreShiftResponse = (handOverOffshoreShiftResponseSuccess | handOverOffshoreShiftResponseError)
+
+export const getHandOverOffshoreShiftUrl = () => {
+
+
+
+
+  return `/api/v1/offshore-log/handovers`
+}
+
+/**
+ * Ends the period of the log. What is recorded from now on belongs to the next handover.
+ * @summary Hand over to the next shift
+ */
+export const handOverOffshoreShift = async (handoverRequest: HandoverRequest, options?: RequestInit): Promise<handOverOffshoreShiftResponse> => {
+
+  const res = await fetch(getHandOverOffshoreShiftUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', handoverRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: handOverOffshoreShiftResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as handOverOffshoreShiftResponse
+}
+
+
+
+export type offshoreHandoverReportResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type offshoreHandoverReportResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type offshoreHandoverReportResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type offshoreHandoverReportResponseSuccess = (offshoreHandoverReportResponse200) & {
+  headers: Headers;
+};
+export type offshoreHandoverReportResponseError = (offshoreHandoverReportResponse404 | offshoreHandoverReportResponse503) & {
+  headers: Headers;
+};
+
+export type offshoreHandoverReportResponse = (offshoreHandoverReportResponseSuccess | offshoreHandoverReportResponseError)
+
+export const getOffshoreHandoverReportUrl = (number: number,) => {
+
+
+
+
+  return `/api/v1/offshore-log/handovers/${number}/report.pdf`
+}
+
+/**
+ * There is no stored file. It is made from the log each time, and is always the same.
+ * @summary The handover report as PDF
+ */
+export const offshoreHandoverReport = async (number: number, options?: RequestInit): Promise<offshoreHandoverReportResponse> => {
+
+  const res = await fetch(getOffshoreHandoverReportUrl(number),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.blob();
+  const data: offshoreHandoverReportResponse['data'] = body as offshoreHandoverReportResponse['data']
+  return { data, status: res.status, headers: res.headers } as offshoreHandoverReportResponse
 }
 
 

@@ -19,6 +19,9 @@ public interface OffshoreFlightLog {
   /** Stores the start of an alerting phase, unless it is there already (Sub-Task 3.5.3). */
   void recordPhase(PhaseStart phase);
 
+  /** Stores who has acknowledged it. The phase itself has to be stored before (Sub-Task 3.5.6). */
+  void recordAcknowledged(PhaseAcknowledged acknowledged);
+
   Optional<OffshoreFlight> findNewest(UUID id);
 
   /** The newest version of every open flight, and of those that were closed after this time. */
