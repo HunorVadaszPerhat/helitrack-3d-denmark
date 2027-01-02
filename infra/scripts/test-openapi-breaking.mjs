@@ -60,4 +60,21 @@ assert.ok(
   `Expected breaking change for removed path, got: ${JSON.stringify(pathIssues)}`
 );
 
-console.log('test-openapi-breaking.mjs: all 5 assertions passed.');
+// 6. A request field that nobody reads any more -> 0 breaking changes (Sub-Task 3.6.1).
+const lessToSend = YAML.parse(baselineText);
+const note = lessToSend.components.schemas.ShiftNoteRequest;
+delete note.properties.text;
+note.required = note.required.filter((name) => name !== 'text');
+assert.deepEqual(detectBreakingChanges(baseline, lessToSend), []);
+
+// 7. Renaming a required request field -> MUST FAIL, because clients do not send the new name.
+const renamedRequest = YAML.parse(baselineText);
+const renamedNote = renamedRequest.components.schemas.ShiftNoteRequest;
+renamedNote.properties.remark = renamedNote.properties.text;
+delete renamedNote.properties.text;
+renamedNote.required = renamedNote.required.map((name) => (name === 'text' ? 'remark' : name));
+assert.deepEqual(detectBreakingChanges(baseline, renamedRequest), [
+  "Requests now need the property 'ShiftNoteRequest.remark'",
+]);
+
+console.log('test-openapi-breaking.mjs: all 7 assertions passed.');

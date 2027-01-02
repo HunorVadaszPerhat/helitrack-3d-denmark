@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { offshoreFlightPlaces } from '../../api/generated/helitrack';
 import type { FlightPlace, OffshoreFlightView } from '../../api/generated/model';
 import { FlightPanel } from './FlightPanel';
-import { Field, FlightPlanForm } from './FlightPlanForm';
+import { FlightPlanForm } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
 import { NextCall } from './NextCall';
 import { ShiftLogPanel } from './ShiftLogPanel';
@@ -12,7 +12,6 @@ import { useOffshoreFlights } from './useOffshoreFlights';
 export function OffshorePage() {
   const { flights, error, reload } = useOffshoreFlights();
   const [places, setPlaces] = useState<FlightPlace[]>([]);
-  const [operatorId, setOperatorId] = useState('');
   // The newest version this page knows; the list follows with its next answer.
   const [selected, setSelected] = useState<OffshoreFlightView | null>(null);
   // The plan being changed stays as it was when the form was opened, and so does its version.
@@ -50,13 +49,6 @@ export function OffshorePage() {
           </p>
         </div>
         <div className="ht-filters">
-          <Field label="Operator (required for every change)">
-            <input
-              value={operatorId}
-              maxLength={64}
-              onChange={(e) => setOperatorId(e.target.value)}
-            />
-          </Field>
           <button type="button" className="ht-button" onClick={() => setForm({ flight: null })}>
             New plan
           </button>
@@ -77,7 +69,6 @@ export function OffshorePage() {
             key={form.flight?.id ?? 'new'}
             flight={form.flight}
             places={places}
-            operatorId={operatorId}
             onSaved={show}
             onClose={() => setForm(null)}
           />
@@ -85,7 +76,6 @@ export function OffshorePage() {
           <FlightPanel
             key={`${shown.id}-${shown.version}`}
             flight={shown}
-            operatorId={operatorId}
             onChanged={show}
             onEdit={() => setForm({ flight: shown })}
           />
@@ -94,7 +84,7 @@ export function OffshorePage() {
         )}
       </div>
 
-      <ShiftLogPanel flights={flights ?? []} operatorId={operatorId} />
+      <ShiftLogPanel flights={flights ?? []} />
     </section>
   );
 }

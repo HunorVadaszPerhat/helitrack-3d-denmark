@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.alert.AlertLifecycleService;
 import dk.helitrack.domain.alert.OperationalAlert;
+import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -40,13 +41,10 @@ public class AlertController {
   /** Acknowledges an open alert and records {@code acknowledgedAt} ({@code HT-PRD-03}). */
   @PostMapping("/{id}/acknowledge")
   public ResponseEntity<OperationalAlert> acknowledge(
-      @PathVariable String id, @RequestBody AcknowledgeRequest request) {
-    if (request == null || request.operatorId() == null || request.operatorId().isBlank()) {
-      return ResponseEntity.badRequest().build();
-    }
+      @PathVariable String id, Principal operator) {
     try {
       return alertService
-          .acknowledge(id, request.operatorId(), clock.instant())
+          .acknowledge(id, operator.getName(), clock.instant())
           .map(ResponseEntity::ok)
           .orElseGet(() -> ResponseEntity.notFound().build());
     } catch (IllegalStateException | IllegalArgumentException ex) {
@@ -80,8 +78,6 @@ public class AlertController {
       return ResponseEntity.badRequest().build();
     }
   }
-
-  public record AcknowledgeRequest(String operatorId) {}
 
   public record SuppressRequest(String reason) {}
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { TrackView } from '../../api/generated/model';
 import {
   formatAltitudeFeet,
@@ -21,8 +20,6 @@ interface TrackDetailPanelProps {
  * and UTC timestamps formatted through {@code aviationFormat.ts} (Sub-Tasks 1.5.4, 1.5.5 & 3.3.2).
  */
 export function TrackDetailPanel({ track, onIdentityChanged }: TrackDetailPanelProps) {
-  const [operatorId, setOperatorId] = useState('');
-
   if (!track) {
     return (
       <aside className="ht-detail-panel" aria-label="Aircraft detail">
@@ -57,8 +54,6 @@ export function TrackDetailPanel({ track, onIdentityChanged }: TrackDetailPanelP
       <IdentityPanel
         key={`${track.systemTrackNumber}/${track.icao24}`}
         track={track}
-        operatorId={operatorId}
-        onOperatorIdChange={setOperatorId}
         onChanged={onIdentityChanged}
       />
 

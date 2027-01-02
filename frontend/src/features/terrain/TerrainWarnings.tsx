@@ -36,7 +36,6 @@ export function TerrainWarnings() {
  * advisory and not for navigation (HT-TWS-03).
  */
 export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undefined }) {
-  const [operatorId, setOperatorId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const warnings = view?.status?.warnings ?? [];
 
@@ -81,8 +80,7 @@ export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undef
                     type="button"
                     className="ht-button"
                     aria-label={`Acknowledge ${nameOf(warning)}`}
-                    disabled={operatorId.trim() === ''}
-                    onClick={() => void send(acknowledgeAlert(warning.alertId, { operatorId }))}
+                    onClick={() => void send(acknowledgeAlert(warning.alertId))}
                   >
                     Acknowledge
                   </button>
@@ -103,16 +101,6 @@ export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undef
         )}
         {error && <p className="ht-terrain-warning">[!] {error}</p>}
       </div>
-      {warnings.some((warning) => !warning.acknowledged) && (
-        <label className="ht-filter-field">
-          <span>Operator (required to acknowledge)</span>
-          <input
-            value={operatorId}
-            maxLength={64}
-            onChange={(event) => setOperatorId(event.target.value)}
-          />
-        </label>
-      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 /**
  * End-to-end verification of Sub-Task 1.7.5 (Gate G1):
@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
  */
 test('simulated callsign appears on the 3D globe within 10 s of its first report (1.7.5)', async ({
   page,
-  request,
+  api,
 }) => {
   const forbiddenCloudRequests: string[] = [];
   page.on('request', (req) => {
@@ -20,7 +20,7 @@ test('simulated callsign appears on the 3D globe within 10 s of its first report
   let firstCallsign = '';
   const firstReportDeadline = Date.now() + 10_000;
   while (Date.now() < firstReportDeadline) {
-    const res = await request.get('/api/v1/tracks?provenance=SIMULATED');
+    const res = await api.get('/api/v1/tracks?provenance=SIMULATED');
     if (res.ok()) {
       const body = await res.json();
       if (body.totalCount > 0 && body.tracks[0]?.callsign) {

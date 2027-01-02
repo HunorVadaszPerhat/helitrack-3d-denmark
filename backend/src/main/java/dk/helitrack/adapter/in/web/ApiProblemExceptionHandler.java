@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -74,6 +76,23 @@ public class ApiProblemExceptionHandler {
         ApiErrorCode.HT_INVALID_PARAMETER,
         "The request body is missing, is not JSON, or has a value of the wrong kind",
         request);
+  }
+
+  /** From the security filters, which ask for the answer here (Sub-Task 3.6.1). */
+  @ExceptionHandler(AuthenticationException.class)
+  public ResponseEntity<ProblemDetail> handleNotSignedIn(
+      AuthenticationException ex, HttpServletRequest request) {
+    return ex instanceof AuthenticationServiceException
+        ? buildProblem(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            ApiErrorCode.HT_SIGN_IN_UNAVAILABLE,
+            "The keys of the sign-in service cannot be read",
+            request)
+        : buildProblem(
+            HttpStatus.UNAUTHORIZED,
+            ApiErrorCode.HT_NOT_SIGNED_IN,
+            "A valid access token is required",
+            request);
   }
 
   private static ResponseEntity<ProblemDetail> buildProblem(

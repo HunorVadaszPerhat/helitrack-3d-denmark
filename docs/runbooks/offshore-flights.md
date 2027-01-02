@@ -5,7 +5,7 @@ File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3
 > **Training only. It does not call a rescue service.** If a real flight is missing, follow the real procedures.
 
 ## Use
-Open **Offshore** and enter the operator. All times are UTC, for example `2027-01-02 14:30`.
+Open **Offshore**. Your user name is recorded with every step. All times are UTC, for example `2027-01-02 14:30`.
 
 1. **New plan:** callsign, LIVE or SIMULATED, planned departure and the route. Choose a known place, or type name and position. For each stop, enter the minutes after the first take-off. The last stop is the destination.
 2. **Endurance and number on board** may stay empty at first. Count the crew too. **Never enter names**, also not as the name of a place (`HT-OFF-03`). With the cruise airspeed, the page also shows the point of no return.
@@ -116,14 +116,16 @@ If a flight has "No position from the air picture in the log", look at the globe
 To get a report without the page:
 
 ```bash
-curl -o handover.pdf http://127.0.0.1:8080/api/v1/offshore-log/handovers/1/report.pdf
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -o handover.pdf -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/offshore-log/handovers/1/report.pdf
 ```
 
 ## Metrics
 
 ```bash
-curl -s http://localhost:8080/actuator/metrics/helitrack.offshore.flights.active
-curl -s 'http://localhost:8080/actuator/metrics/helitrack.offshore.flights.phase?tag=phase:DISTRESS'
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/actuator/metrics/helitrack.offshore.flights.active
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.offshore.flights.phase?tag=phase:DISTRESS'
 ```
 
 ## Settings

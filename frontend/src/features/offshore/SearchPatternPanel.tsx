@@ -7,6 +7,7 @@ import {
   type SearchPatternView,
 } from '../../api/generated/model';
 import { formatWgs84Position } from '../../shared/aviationFormat';
+import { saveFile } from '../../shared/saveFile';
 import { Field } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
 import { degrees } from './searchAreaModel';
@@ -238,10 +239,5 @@ function Sketch({ pattern }: { pattern: SearchPatternView }) {
 }
 
 function download({ fileName, gpx }: SearchPatternView) {
-  const url = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(fileName, new Blob([gpx], { type: 'application/gpx+xml' }));
 }

@@ -319,10 +319,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Start PostgreSQL 17 + PostGIS 3.7
+      - name: Start PostgreSQL 17 + PostGIS 3.7 and Keycloak
         run: |
           ./infra/scripts/init-local-secrets.sh
-          docker compose --env-file infra/config/pipeline.env up -d --wait postgres
+          docker compose --env-file infra/config/pipeline.env up -d --wait postgres keycloak
 
       - name: Package backend JAR and install frontend + Playwright Chromium
         run: |

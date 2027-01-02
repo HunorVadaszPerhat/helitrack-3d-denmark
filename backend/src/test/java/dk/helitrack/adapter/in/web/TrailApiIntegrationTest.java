@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dk.helitrack.adapter.in.security.TestSignIn;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -68,6 +69,7 @@ class TrailApiIntegrationTest {
     registry.add("spring.flyway.user", POSTGRES::getUsername);
     registry.add("spring.flyway.password", POSTGRES::getPassword);
     registry.add("spring.flyway.create-schemas", () -> "true");
+    TestSignIn.register(registry);
   }
 
   @LocalServerPort private int port;
@@ -192,7 +194,11 @@ class TrailApiIntegrationTest {
 
   private static HttpResponse<byte[]> sendGzipRequest(HttpClient client, URI uri) throws Exception {
     HttpRequest request =
-        HttpRequest.newBuilder(uri).header("Accept-Encoding", "gzip").GET().build();
+        HttpRequest.newBuilder(uri)
+            .header("Accept-Encoding", "gzip")
+            .header("Authorization", "Bearer " + TestSignIn.token())
+            .GET()
+            .build();
     return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
   }
 

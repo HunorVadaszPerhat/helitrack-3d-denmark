@@ -33,7 +33,7 @@ class TrackIdentityControllerTest {
   private static final Instant NOW = Instant.parse("2027-01-01T10:00:00Z");
   private static final String SUSPECT =
       """
-      {"icao24": "458801", "identity": "SUSPECT", "reason": "Ignores radio", "operatorId": "op-7"}
+      {"icao24": "458801", "identity": "SUSPECT", "reason": "Ignores radio"}
       """;
 
   private final FakeIdentityLog log = new FakeIdentityLog();
@@ -64,6 +64,7 @@ class TrackIdentityControllerTest {
                 new TrackIdentityController(
                     new IdentityService(store, new IdentityRules(Set.of()), log, clock)))
             .setControllerAdvice(new ApiProblemExceptionHandler())
+            .defaultRequest(get("/").principal(() -> "op-7"))
             .build();
   }
 
@@ -77,7 +78,7 @@ class TrackIdentityControllerTest {
         .andExpect(jsonPath("$.since").value("2027-01-01T10:00:00Z"));
     send(
             "/1/identity/release",
-            "{\"icao24\": \"458801\", \"reason\": \"Answered\", \"operatorId\": \"op-8\"}")
+            "{\"icao24\": \"458801\", \"reason\": \"Answered\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.identity").value("NEUTRAL"))
         .andExpect(jsonPath("$.setBy").value("RULE"));

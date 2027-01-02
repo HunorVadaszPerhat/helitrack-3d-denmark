@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import {
-  getOffshoreHandoverReportUrl,
   handOverOffshoreShift,
+  offshoreHandoverReport,
   writeOffshoreNote,
 } from '../../api/generated/helitrack';
 import type {
@@ -10,6 +10,7 @@ import type {
   ProblemDetail,
   ShiftLogView,
 } from '../../api/generated/model';
+import { saveFile } from '../../shared/saveFile';
 import { Field } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
 import { useShiftLog } from './useShiftLog';
@@ -17,13 +18,7 @@ import { useShiftLog } from './useShiftLog';
 const NO_NAMES = 'Never enter names of people on board. An entry cannot be changed or deleted.';
 
 /** What has happened since the last handover, and the handover to the next shift (Sub-Task 3.5.6). */
-export function ShiftLogPanel({
-  flights,
-  operatorId,
-}: {
-  flights: OffshoreFlightView[];
-  operatorId: string;
-}) {
+export function ShiftLogPanel({ flights }: { flights: OffshoreFlightView[] }) {
   const { log, error, reload } = useShiftLog();
   return (
     <section className="ht-shift-log" aria-labelledby="ht-shift-log-title">
@@ -33,12 +28,8 @@ export function ShiftLogPanel({
         <div className="ht-traffic-layout">
           <Entries log={log} />
           <div className="ht-detail-panel">
-            <NoteForm flights={flights} operatorId={operatorId} onDone={reload} />
-            <HandoverForm
-              last={log.handovers[0]?.number ?? 0}
-              operatorId={operatorId}
-              onDone={reload}
-            />
+            <NoteForm flights={flights} onDone={reload} />
+            <HandoverForm last={log.handovers[0]?.number ?? 0} onDone={reload} />
             <Handovers handovers={log.handovers} />
           </div>
         </div>
@@ -105,23 +96,21 @@ function Entries({ log }: { log: ShiftLogView }) {
 
 function NoteForm({
   flights,
-  operatorId,
   onDone,
 }: {
   flights: OffshoreFlightView[];
-  operatorId: string;
   onDone: () => void;
 }) {
   const [flightId, setFlightId] = useState('');
   const [text, setText] = useState('');
   const save = async () => {
-    const response = await writeOffshoreNote({ flightId: flightId || null, text, operatorId });
+    const response = await writeOffshoreNote({ flightId: flightId || null, text });
     if (response.status !== 204) return response.data;
     setText('');
     return null;
   };
   return (
-    <LogForm title="Note" button="Write note" operatorId={operatorId} save={save} onDone={onDone}>
+    <LogForm title="Note" button="Write note" save={save} onDone={onDone}>
       <Field label="About">
         <select value={flightId} onChange={(e) => setFlightId(e.target.value)}>
           <option value="">No single flight</option>
@@ -145,15 +134,7 @@ function NoteForm({
   );
 }
 
-function HandoverForm({
-  last,
-  operatorId,
-  onDone,
-}: {
-  last: number;
-  operatorId: string;
-  onDone: () => void;
-}) {
+function HandoverForm({ last, onDone }: { last: number; onDone: () => void }) {
   const [takenOverBy, setTakenOverBy] = useState('');
   const [remarks, setRemarks] = useState('');
   // The handover that the operator saw when the typing began. If somebody else is faster, the
@@ -162,8 +143,7 @@ function HandoverForm({
   const save = async () => {
     const response = await handOverOffshoreShift({
       lastHandover: seen ?? last,
-      operatorId,
-      takenOverBy,
+          takenOverBy,
       remarks,
     });
     if (response.status === 200 || response.status === 409) setSeen(null);
@@ -173,7 +153,7 @@ function HandoverForm({
     return null;
   };
   return (
-    <LogForm title="Handover" button="Hand over" operatorId={operatorId} save={save} onDone={onDone}>
+    <LogForm title="Handover" button="Hand over" save={save} onDone={onDone}>
       <Field label="Taken over by">
         <input
           value={takenOverBy}
@@ -204,14 +184,12 @@ function HandoverForm({
 function LogForm({
   title,
   button,
-  operatorId,
   save,
   onDone,
   children,
 }: {
   title: string;
   button: string;
-  operatorId: string;
   save: () => Promise<ProblemDetail | null>;
   /** After every attempt: without an answer, only the log says whether it was recorded. */
   onDone: () => void;
@@ -237,26 +215,37 @@ function LogForm({
       <h3>{title}</h3>
       {children}
       <p className="ht-muted">{NO_NAMES}</p>
-      <button type="submit" className="ht-button" disabled={busy || !operatorId.trim()}>
+      <button type="submit" className="ht-button" disabled={busy}>
         {button}
       </button>
-      {!operatorId.trim() && <span className="ht-muted"> Enter your name or ID above first.</span>}
       {error && <Problem text={error} />}
     </form>
   );
 }
 
 function Handovers({ handovers }: { handovers: HandoverView[] }) {
+  const [failed, setFailed] = useState<number | null>(null);
   if (handovers.length === 0) return null;
+  // Not a plain link: the browser would ask for the report without the access token.
+  const save = async (number: number) => {
+    setFailed(null);
+    try {
+      const response = await offshoreHandoverReport(number);
+      if (response.status === 200) saveFile(`shift-handover-${number}.pdf`, response.data);
+      else setFailed(number);
+    } catch {
+      setFailed(number);
+    }
+  };
   return (
     <>
       <h3>Reports</h3>
       <ul className="ht-handovers">
         {handovers.map(({ number, at, handedOverBy, takenOverBy }) => (
           <li key={number}>
-            <a href={getOffshoreHandoverReportUrl(number)} download>
+            <button type="button" className="ht-button" onClick={() => void save(number)}>
               Handover {number} (PDF)
-            </a>
+            </button>
             <br />
             <span className="ht-muted">
               {formatUtcMinute(at)}, {handedOverBy} → {takenOverBy}
@@ -264,6 +253,7 @@ function Handovers({ handovers }: { handovers: HandoverView[] }) {
           </li>
         ))}
       </ul>
+      {failed !== null && <Problem text={`The report of handover ${failed} did not arrive.`} />}
     </>
   );
 }

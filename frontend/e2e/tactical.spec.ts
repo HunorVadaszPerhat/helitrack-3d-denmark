@@ -1,5 +1,5 @@
 import { connect } from 'node:net';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 test('by default no track leaves the running system (3.3.5, HT-RAP-03)', async ({ page }) => {
   await page.goto('/feeds');

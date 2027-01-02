@@ -21,7 +21,9 @@ public enum ApiErrorCode {
   HT_FLIGHT_LOG_UNAVAILABLE("flight-log-unavailable", "Flight record unavailable"),
   HT_INVALID_LOG_ENTRY("invalid-log-entry", "Invalid log entry"),
   HT_HANDOVER_NOT_FOUND("handover-not-found", "Handover not found"),
-  HT_HANDOVER_CHANGED("handover-changed", "Somebody else has handed over");
+  HT_HANDOVER_CHANGED("handover-changed", "Somebody else has handed over"),
+  HT_NOT_SIGNED_IN("not-signed-in", "Sign in first"),
+  HT_SIGN_IN_UNAVAILABLE("sign-in-unavailable", "Access tokens cannot be checked now");
 
   private static final String PROBLEM_TYPE_PREFIX = "https://helitrack.dk/problems/";
 

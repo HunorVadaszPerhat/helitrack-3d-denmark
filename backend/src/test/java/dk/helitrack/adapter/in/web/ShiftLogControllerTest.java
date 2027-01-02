@@ -47,6 +47,7 @@ class ShiftLogControllerTest {
                   new ShiftLogService(
                       log, new FakeOffshoreFlightLog(), Clock.fixed(NOW, ZoneOffset.UTC))))
           .setControllerAdvice(new ApiProblemExceptionHandler())
+          .defaultRequest(get("/").principal(() -> "op-7"))
           .build();
 
   @BeforeEach
@@ -76,9 +77,9 @@ class ShiftLogControllerTest {
 
   @Test
   void note() throws Exception {
-    send("/notes", "{\"text\": \" Radio 2 is out of order\", \"operatorId\": \"op-7\"}", 204, null);
+    send("/notes", "{\"text\": \" Radio 2 is out of order\"}", 204, null);
     verify(log).append(new ShiftNote(null, "Radio 2 is out of order", "op-7", NOW));
-    send("/notes", "{\"text\": \"x\", \"operatorId\": \"\"}", 400, "HT_INVALID_LOG_ENTRY");
+    send("/notes", "{\"text\": \" \"}", 400, "HT_INVALID_LOG_ENTRY");
   }
 
   @Test
@@ -86,7 +87,7 @@ class ShiftLogControllerTest {
   void handover() throws Exception {
     String request =
         """
-        {"lastHandover": 1, "operatorId": "op-7", "takenOverBy": "op-8", "remarks": "none"}""";
+        {"lastHandover": 1, "takenOverBy": "op-8", "remarks": "none"}""";
     when(log.handOver(2, "op-7", "op-8", "none"))
         .thenReturn(Optional.of(new Handover(2, FIRST.until(), NOW, "op-7", "op-8", "none")));
     send("/handovers", request, 200, null);

@@ -23,13 +23,7 @@ import {
 import { SearchPatternPanel } from './SearchPatternPanel';
 
 /** Where to search for a flight that is in an alerting phase (Sub-Task 3.5.4). */
-export function SearchAreaPanel({
-  flightId,
-  operatorId,
-}: {
-  flightId: string;
-  operatorId: string;
-}) {
+export function SearchAreaPanel({ flightId }: { flightId: string }) {
   const view = useCurrentStatus(offshoreSearchAreas);
   const area = view?.status?.areas.find((each) => each.flightId === flightId);
   return (
@@ -44,7 +38,7 @@ export function SearchAreaPanel({
         <>
           <SearchAreaFacts area={area} />
           {/* A new form for each entry, so that it never shows what a colleague has replaced. */}
-          <ConditionsForm key={area.conditions?.entry ?? 0} area={area} operatorId={operatorId} />
+          <ConditionsForm key={area.conditions?.entry ?? 0} area={area} />
           {area.circles.length > 0 && <SearchPatternPanel area={area} />}
         </>
       ) : (
@@ -142,7 +136,7 @@ function Circles({ circles }: { circles: SearchCircleView[] }) {
   );
 }
 
-function ConditionsForm({ area, operatorId }: { area: SearchAreaView; operatorId: string }) {
+function ConditionsForm({ area }: { area: SearchAreaView }) {
   // The entry as it was when the form was opened. The area itself is replaced every second.
   const [entered] = useState(area.conditions);
   const [input, setInput] = useState<ConditionsInput>(() => conditionsInput(entered));
@@ -179,10 +173,7 @@ function ConditionsForm({ area, operatorId }: { area: SearchAreaView; operatorId
     setBusy(true);
     setError(null);
     try {
-      const response = await enterOffshoreSearch(
-        area.flightId,
-        conditionsRequest(input, entered, operatorId)
-      );
+      const response = await enterOffshoreSearch(area.flightId, conditionsRequest(input, entered));
       if (response.status !== 200) setError(response.data.detail);
     } catch {
       setError('The server did not answer. Look at the area before you try again.');
@@ -236,11 +227,7 @@ function ConditionsForm({ area, operatorId }: { area: SearchAreaView; operatorId
           </Field>
           {number('Position error (NM)', 'positionError', position, [0, 100])}
         </fieldset>
-        <button
-          type="submit"
-          className="ht-button"
-          disabled={busy || operatorId.trim() === ''}
-        >
+        <button type="submit" className="ht-button" disabled={busy}>
           Record conditions
         </button>
         {error && (

@@ -2,7 +2,8 @@
 # Runs the Sub-Task 1.7.5 Playwright end-to-end test against the real Spring Boot simulator
 # backend and the Vite/React + CesiumJS 3D globe frontend on localhost (127.0.0.1).
 #
-# Preconditions: PostgreSQL + PostGIS running (docker compose up -d --wait) and backend JAR built.
+# Preconditions: PostgreSQL + PostGIS and Keycloak running (docker compose up -d --wait) and backend
+# JAR built. The tests create the users e2e and e2e-sign-in, or give them new passwords.
 
 set -euo pipefail
 

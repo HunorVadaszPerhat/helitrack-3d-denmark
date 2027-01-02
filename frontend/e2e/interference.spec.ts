@@ -1,12 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 /** The clean default scenarios must not raise a mark in the running system (Sub-Task 3.3.4). */
 test('the interference monitor runs and marks nothing in clean traffic', async ({
   page,
-  request,
+  api,
 }) => {
   await expect
-    .poll(async () => (await (await request.get('/api/v1/interference')).json()).evaluatedAt)
+    .poll(async () => (await (await api.get('/api/v1/interference')).json()).evaluatedAt)
     .not.toBeNull();
 
   const answer = page.waitForResponse('**/api/v1/interference');

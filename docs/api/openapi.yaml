@@ -7,6 +7,11 @@ info:
     North Sea airspace. All timestamps are UTC ISO-8601 instants ending in Z; units are explicit in
     field names (feet, knots, degrees true, seconds). Error responses conform to RFC 9457 Problem
     Details with stable machine-readable errorCode values (HT-HMI-01, HT-HMI-03).
+    Every request needs an access token of the sign-in service (HT-SEC-01). Without a valid one the
+    answer is 401 with HT_NOT_SIGNED_IN, and 503 with HT_SIGN_IN_UNAVAILABLE if tokens cannot be
+    checked now. Who did something is taken from the token, never from the request.
+security:
+  - signIn: []
 servers:
   - url: http://127.0.0.1:8080
     description: Localhost development server
@@ -308,17 +313,11 @@ paths:
         - Traffic
       parameters:
         - $ref: '#/components/parameters/AlertId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AcknowledgeAlertRequest'
       responses:
         '200':
           description: Recorded.
         '400':
-          description: The operator is missing, or the alert is no longer open.
+          description: The alert is no longer open.
         '404':
           description: There is no such alert.
   /api/v1/alerts/{alertId}/clear:
@@ -910,6 +909,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 components:
+  securitySchemes:
+    signIn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Short-lived access token for the audience helitrack-api, from OpenID Connect sign-in with
+        PKCE and a second factor. See docs/runbooks/sign-in.md.
   parameters:
     FlightId:
       name: flightId
@@ -1062,22 +1069,15 @@ components:
       additionalProperties: false
       required:
         - plan
-        - operatorId
       properties:
         plan:
           $ref: '#/components/schemas/FlightPlanRequest'
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     ReviseFlightRequest:
       type: object
       additionalProperties: false
       required:
         - version
         - plan
-        - operatorId
       properties:
         version:
           type: integer
@@ -1086,11 +1086,6 @@ components:
           description: The version on the screen. If there is a newer one, the step is refused.
         plan:
           $ref: '#/components/schemas/FlightPlanRequest'
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     FlightReportKind:
       type: string
       description: >
@@ -1138,7 +1133,6 @@ components:
         - version
         - kind
         - at
-        - operatorId
       properties:
         version:
           type: integer
@@ -1162,10 +1156,6 @@ components:
           format: date-time
           nullable: true
           description: For the next stop. Required for TAKE_OFF. Null keeps the present delay.
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
     ExpectedCallView:
       type: object
       additionalProperties: false
@@ -1462,7 +1452,6 @@ components:
         - wind
         - current
         - position
-        - operatorId
       properties:
         entry:
           type: integer
@@ -1486,11 +1475,6 @@ components:
           description: Null if nobody has a better one.
           allOf:
             - $ref: '#/components/schemas/SearchPosition'
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     SearchConditionsView:
       type: object
       additionalProperties: false
@@ -1974,7 +1958,6 @@ components:
       required:
         - flightId
         - text
-        - operatorId
       properties:
         flightId:
           type: string
@@ -1985,17 +1968,11 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     HandoverRequest:
       type: object
       additionalProperties: false
       required:
         - lastHandover
-        - operatorId
         - takenOverBy
         - remarks
       properties:
@@ -2004,11 +1981,6 @@ components:
           format: int32
           minimum: 0
           description: The newest one on the screen, 0 if there is none. If there is a newer one, this is refused.
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
         takenOverBy:
           type: string
           minLength: 1
@@ -2023,7 +1995,6 @@ components:
       required:
         - version
         - at
-        - operatorId
       properties:
         version:
           type: integer
@@ -2034,28 +2005,17 @@ components:
           type: string
           format: date-time
           description: The actual take-off or arrival.
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     CancelFlightRequest:
       type: object
       additionalProperties: false
       required:
         - version
-        - operatorId
       properties:
         version:
           type: integer
           format: int32
           minimum: 1
           description: The version on the screen. If there is a newer one, the step is refused.
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     OffshoreFlightView:
       type: object
       additionalProperties: false
@@ -2156,16 +2116,6 @@ components:
         changedAt:
           type: string
           format: date-time
-    AcknowledgeAlertRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - operatorId
-      properties:
-        operatorId:
-          type: string
-          minLength: 1
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
     TerrainWarningStatus:
       type: object
       additionalProperties: false
@@ -2508,6 +2458,8 @@ components:
         - HT_INVALID_LOG_ENTRY
         - HT_HANDOVER_NOT_FOUND
         - HT_HANDOVER_CHANGED
+        - HT_NOT_SIGNED_IN
+        - HT_SIGN_IN_UNAVAILABLE
     TracksResponse:
       type: object
       additionalProperties: false
@@ -2696,7 +2648,7 @@ components:
         operatorId:
           type: string
           nullable: true
-          description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+          description: The user name of who signed in. Before Sub-Task 3.6.1 it was typed by hand.
         since:
           type: string
           format: date-time
@@ -2720,7 +2672,6 @@ components:
         - icao24
         - identity
         - reason
-        - operatorId
       properties:
         icao24:
           type: string
@@ -2731,17 +2682,12 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
     ReleaseIdentityRequest:
       type: object
       additionalProperties: false
       required:
         - icao24
         - reason
-        - operatorId
       properties:
         icao24:
           type: string
@@ -2750,10 +2696,6 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        operatorId:
-          type: string
-          minLength: 1
-          maxLength: 64
     FeedHealthSnapshot:
       type: object
       additionalProperties: false

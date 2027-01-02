@@ -1,6 +1,6 @@
 # HeliTrack 3D Denmark - Local Infrastructure Stack
-# Runs PostgreSQL 17 with PostGIS 3.7, Apache Kafka 4.4.0 in KRaft mode, and one-shot topic bootstrap.
-# Standing security rule: bind published host ports strictly to 127.0.0.1 until Feature 3.6.
+# Runs PostgreSQL 17 with PostGIS 3.7, Apache Kafka 4.4.0 in KRaft mode, Keycloak 26.8.4, and one-shot bootstraps.
+# Standing security rule: bind published host ports strictly to 127.0.0.1 until Feature 3.6 is complete.
 # Secrets are mounted read-only as files under /run/secrets/ (HT-PLT-02); run
 # `./infra/scripts/init-local-secrets.sh` once on a clean clone before `docker compose up --wait`.
 
@@ -111,6 +111,68 @@ services:
     networks:
       - helitrack
 
+  keycloak-init:
+    image: postgis/postgis:17-3.7
+    platform: linux/amd64
+    container_name: helitrack-keycloak-init
+    # One-shot: creates the database of Keycloak if there is none (Sub-Task 3.6.1).
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    secrets:
+      - postgres_superuser_password
+      - keycloak_db_password
+    volumes:
+      - ./infra/keycloak/init-database.sh:/usr/local/bin/init-database.sh:ro
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-database.sh"]
+    networks:
+      - helitrack
+
+  keycloak:
+    # Sign-in (Sub-Task 3.6.1). See docs/adr/0026-single-sign-on.md.
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: helitrack-keycloak
+    restart: unless-stopped
+    depends_on:
+      keycloak-init:
+        condition: service_completed_successfully
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://postgres:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # The issuer in every token. The browser and the backend have to use this same address.
+      KC_HOSTNAME: "http://127.0.0.1:${KEYCLOAK_PORT:-8081}"
+      # Plain HTTP is for this computer only.
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      # One server, so there is nobody to share a cache with.
+      KC_CACHE: local
+    secrets:
+      - keycloak_db_password
+      - keycloak_admin_password
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./infra/keycloak/start.sh:/usr/local/bin/start-keycloak.sh:ro
+      - ./infra/keycloak/helitrack-realm.json:/opt/keycloak/data/import/helitrack-realm.json:ro
+    entrypoint: ["/bin/bash", "/usr/local/bin/start-keycloak.sh"]
+    networks:
+      - helitrack
+    healthcheck:
+      # The image has no curl.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 &&
+          head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+
 secrets:
   postgres_superuser_password:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_superuser_password.secret
@@ -118,6 +180,10 @@ secrets:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_owner_password.secret
   postgres_app_password:
     file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/postgres_app_password.secret
+  keycloak_db_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/keycloak_db_password.secret
+  keycloak_admin_password:
+    file: ${HELITRACK_SECRETS_DIR:-./infra/secrets}/keycloak_admin_password.secret
 
 networks:
   helitrack:

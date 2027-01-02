@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.traffic.IdentityService;
 import dk.helitrack.domain.airpicture.Identity;
+import java.security.Principal;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Sets the identity of a track by hand and shows its history (Sub-Task 3.3.3).
  *
- * <p>Until sign-in arrives in Feature 3.6, {@code operatorId} is what the operator typed, not proof.
+ * <p>{@code operatorId} is the user name from the access token. Before Sub-Task 3.6.1 it was typed.
  */
 @RestController
 @RequestMapping("/api/v1/tracks/{systemTrackNumber}/identity")
@@ -29,30 +30,34 @@ public class TrackIdentityController {
 
   /** The {@code icao24} is the aircraft on the operator's screen; it has to match the track. */
   public record SetIdentityRequest(
-      String icao24, Identity identity, String reason, String operatorId) {}
+      String icao24, Identity identity, String reason) {}
 
-  public record ReleaseIdentityRequest(String icao24, String reason, String operatorId) {}
+  public record ReleaseIdentityRequest(String icao24, String reason) {}
 
   public record IdentityChangeView(String previous, TrackIdentityView current) {}
 
   @PostMapping
   public TrackIdentityView set(
-      @PathVariable int systemTrackNumber, @RequestBody SetIdentityRequest request) {
+      @PathVariable int systemTrackNumber,
+      @RequestBody SetIdentityRequest request,
+      Principal operator) {
     return TrackIdentityView.from(
         identityService.setByHand(
             systemTrackNumber,
             request.icao24(),
             request.identity(),
             request.reason(),
-            request.operatorId()));
+            operator.getName()));
   }
 
   @PostMapping("/release")
   public TrackIdentityView release(
-      @PathVariable int systemTrackNumber, @RequestBody ReleaseIdentityRequest request) {
+      @PathVariable int systemTrackNumber,
+      @RequestBody ReleaseIdentityRequest request,
+      Principal operator) {
     return TrackIdentityView.from(
         identityService.releaseToRules(
-            systemTrackNumber, request.icao24(), request.reason(), request.operatorId()));
+            systemTrackNumber, request.icao24(), request.reason(), operator.getName()));
   }
 
   @GetMapping("/history")

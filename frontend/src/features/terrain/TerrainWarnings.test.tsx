@@ -132,18 +132,15 @@ describe('Terrain warnings with a server', () => {
     expect(text()).toContain('not available');
   });
 
-  it('needs an operator to acknowledge, and says so if it did not work', async () => {
+  it('acknowledges, and says so if it did not work', async () => {
     answer = say({ ...status, warnings: [warning] });
     render(<TerrainWarnings />);
     await pass(1000);
-    const button = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Acknowledge terrain warning for SIMTWS1',
-    });
-    expect(button.disabled).toBe(true);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'AB' } });
-    fireEvent.click(button);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Acknowledge terrain warning for SIMTWS1' })
+    );
     await pass(0);
-    expect(requests).toEqual(['/api/v1/alerts/ALT-1/acknowledge {"operatorId":"AB"}']);
+    expect(requests).toEqual(['/api/v1/alerts/ALT-1/acknowledge ']);
     expect(screen.getByRole('alert').textContent).toContain('The alert was not changed');
   });
 });

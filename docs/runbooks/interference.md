@@ -23,7 +23,8 @@ HELITRACK_SIMULATOR_SCENARIOS=bornholm-interference java -jar target/helitrack-b
 The interference starts two minutes after the backend and lasts five. Then:
 
 ```bash
-curl -s http://localhost:8080/api/v1/interference
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/interference
 ```
 
 Without the setting, the simulator runs its five clean scenarios, and nothing should ever be marked.

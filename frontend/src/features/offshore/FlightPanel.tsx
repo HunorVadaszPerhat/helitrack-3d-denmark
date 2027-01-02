@@ -18,7 +18,6 @@ const REQUIREMENT_TEXT: Record<FlightRequirement, string> = {
 
 interface FlightPanelProps {
   flight: OffshoreFlightView;
-  operatorId: string;
   onChanged: (flight: OffshoreFlightView) => void;
   onEdit: () => void;
 }
@@ -29,14 +28,13 @@ export type Answer = { status: 200; data: OffshoreFlightView } | { status: numbe
  * One offshore flight with its progress and its next step (Sub-Tasks 3.5.1 and 3.5.2). Give it a key per flight and version, so
  * that a time typed for one step is never used for the next.
  */
-export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPanelProps) {
+export function FlightPanel({ flight, onChanged, onEdit }: FlightPanelProps) {
   // Empty at first: take-off and arrival cannot be undone, so one click must not be enough.
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const planned = flight.status === 'PLANNED';
   const open = planned || flight.status === 'ACTIVE';
-  const noOperator = operatorId.trim() === '';
   const outOfReach = beyondFuel(flight);
 
   const send = async (action: Promise<Answer>) => {
@@ -57,7 +55,7 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
 
   const depart = () =>
     void send(
-      departOffshoreFlight(flight.id, { version: flight.version, at: fromUtcInput(time), operatorId })
+      departOffshoreFlight(flight.id, { version: flight.version, at: fromUtcInput(time) })
     );
 
   return (
@@ -131,13 +129,12 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
       )}
 
       {flight.progress?.phase && (
-        <SearchAreaPanel flightId={flight.id} operatorId={operatorId} />
+        <SearchAreaPanel flightId={flight.id} />
       )}
       {flight.status === 'ACTIVE' && (
         <ReportForm
           flight={flight}
-          operatorId={operatorId}
-          disabled={busy || noOperator}
+          disabled={busy}
           send={(action) => void send(action)}
         />
       )}
@@ -158,7 +155,7 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
           <button
             type="submit"
             className="ht-button"
-            disabled={busy || noOperator || time === '' || flight.missing.length > 0}
+            disabled={busy || time === '' || flight.missing.length > 0}
           >
             Record take-off
           </button>
@@ -173,15 +170,14 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
         <button
           type="button"
           className="ht-button"
-          disabled={busy || noOperator}
+          disabled={busy}
           onClick={() =>
-            void send(cancelOffshoreFlight(flight.id, { version: flight.version, operatorId }))
+            void send(cancelOffshoreFlight(flight.id, { version: flight.version }))
           }
         >
           Cancel flight
         </button>
       )}
-      {open && noOperator && <p className="ht-muted">Enter the operator above to record a step.</p>}
       {error && (
         <p role="alert" className="ht-error-detail">
           <span aria-hidden="true">[!] </span>

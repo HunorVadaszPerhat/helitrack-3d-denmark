@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api/generated/helitrack';
 import type { OffshoreFlightView, ProblemDetail, ShiftLogView } from '../../api/generated/model';
+import { saveFile } from '../../shared/saveFile';
 import { ShiftLogPanel } from './ShiftLogPanel';
 
 vi.mock('../../api/generated/helitrack');
+vi.mock('../../shared/saveFile');
 
 const headers = new Headers();
 const LOG: ShiftLogView = {
@@ -47,32 +49,41 @@ const answer = (log: ShiftLogView) =>
 describe('ShiftLogPanel', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(api.getOffshoreHandoverReportUrl).mockImplementation((number) => `/report/${number}`);
     answer(LOG);
   });
   afterEach(cleanup);
 
   it('shows the log since the last handover, and the reports', async () => {
-    render(<ShiftLogPanel flights={[FLIGHT]} operatorId="op-7" />);
+    render(<ShiftLogPanel flights={[FLIGHT]} />);
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
     expect(rows[1]!.textContent).toContain('SIMSHU1 SIMULATED');
     expect(rows[1]!.textContent).toContain('ALERT (ALERFA) since 10:18Z');
     expect(rows[2]!.textContent).toContain('Note: fog');
     expect(screen.getByText(/2 entries since/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Handover 3 (PDF)' });
-    expect(link.getAttribute('href')).toBe('/report/3');
+
+    const report = new Blob(['%PDF']);
+    vi.mocked(api.offshoreHandoverReport).mockResolvedValueOnce({
+      status: 200,
+      data: report,
+      headers,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Handover 3 (PDF)' }));
+    await waitFor(() => expect(saveFile).toHaveBeenCalledWith('shift-handover-3.pdf', report));
+    vi.mocked(api.offshoreHandoverReport).mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(screen.getByRole('button', { name: 'Handover 3 (PDF)' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('handover 3 did not arrive');
   });
 
   it('says when not all entries are shown, and when there was no handover', async () => {
     answer({ ...LOG, entryCount: 300, handovers: [] });
-    render(<ShiftLogPanel flights={[]} operatorId="op-7" />);
+    render(<ShiftLogPanel flights={[]} />);
     const summary = await screen.findByText(/300 entries since/);
     expect(summary.textContent).toContain('no handover yet');
     expect(summary.textContent).toContain('Only the newest 2 are shown');
   });
 
   it('writes a note about a flight, and keeps the text if it was refused', async () => {
-    render(<ShiftLogPanel flights={[FLIGHT]} operatorId="op-7" />);
+    render(<ShiftLogPanel flights={[FLIGHT]} />);
     const form = await screen.findByRole('form', { name: 'Note' });
     expect(form.textContent).toContain('Never enter names of people on board');
     type('Text of the note', 'Called the deck');
@@ -99,13 +110,12 @@ describe('ShiftLogPanel', () => {
     expect(api.writeOffshoreNote).toHaveBeenLastCalledWith({
       flightId: FLIGHT.id,
       text: 'Called the deck',
-      operatorId: 'op-7',
     });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('hands over the shift that the operator saw, not one that began meanwhile', async () => {
-    const { rerender } = render(<ShiftLogPanel flights={[]} operatorId="op-7" />);
+    const { rerender } = render(<ShiftLogPanel flights={[]} />);
     const form = await screen.findByRole('form', { name: 'Handover' });
     type('Taken over by', 'op-8');
     type('Remarks for the next shift', 'Boat on its way');
@@ -115,8 +125,8 @@ describe('ShiftLogPanel', () => {
     vi.mocked(api.writeOffshoreNote).mockResolvedValue({ status: 204, data: undefined, headers });
     type('Text of the note', 'x');
     fireEvent.submit(screen.getByRole('form', { name: 'Note' }));
-    await screen.findByRole('link', { name: 'Handover 4 (PDF)' });
-    rerender(<ShiftLogPanel flights={[]} operatorId="op-7" />);
+    await screen.findByRole('button', { name: 'Handover 4 (PDF)' });
+    rerender(<ShiftLogPanel flights={[]} />);
 
     vi.mocked(api.handOverOffshoreShift).mockResolvedValueOnce({
       status: 409,
@@ -127,7 +137,6 @@ describe('ShiftLogPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Somebody else');
     expect(api.handOverOffshoreShift).toHaveBeenLastCalledWith({
       lastHandover: 3,
-      operatorId: 'op-7',
       takenOverBy: 'op-8',
       remarks: 'Boat on its way',
     });
@@ -144,12 +153,9 @@ describe('ShiftLogPanel', () => {
     expect(vi.mocked(api.handOverOffshoreShift).mock.lastCall![0].lastHandover).toBe(4);
   });
 
-  it('needs an operator, and says when the server does not answer', async () => {
-    const { rerender } = render(<ShiftLogPanel flights={[]} operatorId=" " />);
-    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Hand over' });
-    expect(button.disabled).toBe(true);
-    rerender(<ShiftLogPanel flights={[]} operatorId="op-7" />);
-    expect(button.disabled).toBe(false);
+  it('says when the server does not answer', async () => {
+    render(<ShiftLogPanel flights={[]} />);
+    await screen.findByRole('form', { name: 'Handover' });
     vi.mocked(api.offshoreLog).mockRejectedValue(new Error('down'));
     vi.mocked(api.handOverOffshoreShift).mockRejectedValue(new Error('down'));
     fireEvent.submit(screen.getByRole('form', { name: 'Handover' }));

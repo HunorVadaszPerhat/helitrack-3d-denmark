@@ -70,7 +70,8 @@ All settings are listed in [`.env.example`](../../.env.example).
 Open <http://127.0.0.1:5173/globe>. Aircraft from your antenna appear marked `LIVE` with source `own-receiver`. The same list without the browser:
 
 ```bash
-curl -s 'http://127.0.0.1:8080/api/v1/tracks?source=own-receiver'
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/api/v1/tracks?source=own-receiver'
 ```
 
 If OpenSky or another source sees the same aircraft, the globe shows one symbol at the combined position and names all sources. `POS ±47 m` in its label means: in 95% of cases the aircraft is within 47 m of the symbol. `(assumed)` means that no source stated its accuracy, so this rests on a typical value.

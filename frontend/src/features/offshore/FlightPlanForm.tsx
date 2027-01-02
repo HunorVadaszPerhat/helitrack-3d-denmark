@@ -21,19 +21,12 @@ interface FlightPlanFormProps {
   /** Null for a new plan. */
   flight: OffshoreFlightView | null;
   places: readonly FlightPlace[];
-  operatorId: string;
   onSaved: (flight: OffshoreFlightView) => void;
   onClose: () => void;
 }
 
 /** Enters or changes a flight plan (Sub-Task 3.5.1). Asks for a number on board, never for names. */
-export function FlightPlanForm({
-  flight,
-  places,
-  operatorId,
-  onSaved,
-  onClose,
-}: FlightPlanFormProps) {
+export function FlightPlanForm({ flight, places, onSaved, onClose }: FlightPlanFormProps) {
   const [plan, setPlan] = useState<PlanInput>(() => (flight ? planOf(flight) : emptyPlan()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +41,7 @@ export function FlightPlanForm({
     setBusy(true);
     setError(null);
     try {
-      const request = { plan: toRequest(plan, active), operatorId };
+      const request = { plan: toRequest(plan, active) };
       const response = flight
         ? await reviseOffshoreFlight(flight.id, { ...request, version: flight.version })
         : await fileOffshoreFlight(request);
@@ -196,13 +189,12 @@ export function FlightPlanForm({
           {error}
         </p>
       )}
-      <button type="submit" className="ht-button" disabled={busy || operatorId.trim() === ''}>
+      <button type="submit" className="ht-button" disabled={busy}>
         {flight ? 'Save changes' : 'File plan'}
       </button>{' '}
       <button type="button" className="ht-button" onClick={onClose}>
         Close
       </button>
-      {operatorId.trim() === '' && <p className="ht-muted">Enter the operator above to save.</p>}
     </form>
   );
 }

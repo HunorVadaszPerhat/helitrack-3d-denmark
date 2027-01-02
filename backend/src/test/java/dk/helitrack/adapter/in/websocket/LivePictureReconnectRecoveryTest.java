@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dk.helitrack.adapter.in.security.TestSignIn;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.live.LiveAirspacePicture;
 import dk.helitrack.application.live.LiveTrackMessages.DeltaType;
@@ -34,6 +35,7 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 import org.testcontainers.junit.jupiter.Container;
@@ -89,6 +91,7 @@ class LivePictureReconnectRecoveryTest {
     registry.add("spring.flyway.user", POSTGRES::getUsername);
     registry.add("spring.flyway.password", POSTGRES::getPassword);
     registry.add("spring.flyway.create-schemas", () -> "true");
+    TestSignIn.register(registry);
   }
 
   @LocalServerPort private int port;
@@ -128,7 +131,11 @@ class LivePictureReconnectRecoveryTest {
       stompController.publishUpsert(track("458803", "SIMHORN1", 55.48, 7.84, 500.0, t0.plusSeconds(2)));
 
       StompSession session1 =
-          stompClient.connectAsync(wsUrl, new StompSessionHandlerAdapter() {}).get(10, TimeUnit.SECONDS);
+          stompClient.connectAsync(
+                wsUrl,
+                new WebSocketHttpHeaders(),
+                TestSignIn.stompHeaders(),
+                new StompSessionHandlerAdapter() {}).get(10, TimeUnit.SECONDS);
 
       CompletableFuture<LiveTrackSnapshot> initialSnapshotFuture = new CompletableFuture<>();
       session1.subscribe(
@@ -154,7 +161,11 @@ class LivePictureReconnectRecoveryTest {
 
       // 3. Reconnect (without page reload) and resume from lastSeenSequence = 3.
       StompSession session2 =
-          stompClient.connectAsync(wsUrl, new StompSessionHandlerAdapter() {}).get(10, TimeUnit.SECONDS);
+          stompClient.connectAsync(
+                wsUrl,
+                new WebSocketHttpHeaders(),
+                TestSignIn.stompHeaders(),
+                new StompSessionHandlerAdapter() {}).get(10, TimeUnit.SECONDS);
 
       CompletableFuture<LiveResumeResponse> deltaResumeFuture = new CompletableFuture<>();
       session2.subscribe(

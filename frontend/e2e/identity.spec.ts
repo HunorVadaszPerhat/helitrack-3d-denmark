@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 /** Identity and symbols against the real backend and database (Sub-Task 3.3.3). */
 
@@ -11,7 +11,6 @@ test('an operator sets an identity with a reason and finds it in the record', as
   const panel = page.getByRole('region', { name: 'Identity' });
   await panel.getByLabel('New identity').selectOption('SUSPECT');
   await panel.getByLabel(/Reason/).fill('E2E: does not answer');
-  await panel.getByLabel(/Operator/).fill('e2e');
   await panel.getByRole('button', { name: 'Set identity' }).click();
 
   await expect(panel).toContainText('Set by e2e: E2E: does not answer');

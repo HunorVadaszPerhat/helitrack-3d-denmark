@@ -100,7 +100,6 @@ async function select(flight: OffshoreFlightView) {
   listIs(flight);
   render(<OffshorePage />);
   fireEvent.click(await screen.findByRole('button', { name: flight.callsign }));
-  type(/Operator/, 'op-7');
 }
 
 beforeEach(() => {
@@ -125,7 +124,7 @@ describe('Offshore flights (3.5.1)', () => {
     expect(button('Record take-off').disabled).toBe(true);
   });
 
-  it('records the take-off only with a time and an operator', async () => {
+  it('records the take-off only with a time', async () => {
     vi.mocked(api.departOffshoreFlight).mockResolvedValue({ status: 200, data: ACTIVE, headers });
     await select(COMPLETE);
     expect(button('Record take-off').disabled).toBe(true); // One click is not enough
@@ -136,7 +135,6 @@ describe('Offshore flights (3.5.1)', () => {
     expect(api.departOffshoreFlight).toHaveBeenCalledWith(COMPLETE.id, {
       version: 2,
       at: '2027-01-02T10:40:00Z',
-      operatorId: 'op-7',
     });
     // The time of the take-off is gone, and an active flight cannot be cancelled.
     expect((screen.getByLabelText(/Time of the report/) as HTMLInputElement).value).toBe('');
@@ -148,7 +146,6 @@ describe('Offshore flights (3.5.1)', () => {
     listIs();
     render(<OffshorePage />);
     await screen.findByText('There are no offshore flights.');
-    type(/Operator/, 'op-7');
     fireEvent.click(button('New plan'));
     type(/Callsign/, 'SIMSHU1');
     type(/Aircraft is/, 'SIMULATED');
@@ -163,7 +160,6 @@ describe('Offshore flights (3.5.1)', () => {
 
     await screen.findByRole('region', { name: 'Flight SIMSHU1' });
     expect(api.fileOffshoreFlight).toHaveBeenCalledWith({
-      operatorId: 'op-7',
       plan: {
         callsign: 'SIMSHU1',
         provenance: 'SIMULATED',
@@ -238,7 +234,6 @@ describe('Progress (3.5.2)', () => {
     expect(api.reportOffshoreFlight).toHaveBeenCalledWith(ACTIVE.id, {
       version: 3,
       at: '2027-01-02T10:55:00Z',
-      operatorId: 'op-7',
       kind: 'OPERATIONS_NORMAL',
       stop: null,
       nextEstimate: null,

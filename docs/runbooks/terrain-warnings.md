@@ -33,7 +33,7 @@ Terrain warnings [ON] 11 of 12 airborne aircraft watched · Advisory only, not f
 - **CAUTION:** look at the aircraft now, and prepare to call it.
 - **WARNING:** call the crew now.
 - The sentence says what was found when the alert was raised. `Now:` counts on.
-- **Acknowledge** means "I have seen it". It needs your operator ID and does not end the danger.
+- **Acknowledge** means "I have seen it". Your user name is recorded. It does not end the danger.
 - **Clear** appears when the danger seems to be over, or when there is no current data. Confirm with the crew first. If the danger is still there, the alert comes back with a new number.
 
 Aircraft that are not watched are listed with the reason:
@@ -55,7 +55,8 @@ HELITRACK_TERRAIN_DIRECTORY=../data/terrain HELITRACK_SIMULATOR_SCENARIOS=high-g
 ```
 
 ```bash
-curl -s http://localhost:8080/api/v1/terrain-warnings
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/terrain-warnings
 ```
 
 The scenario `platform-approaches` needs no terrain. Of two aircraft on the way to an invented platform, `SIMOFF1` lands normally and stays silent. `SIMOFF2` loses its airspeed and sinks faster and faster into the sea. The caution comes about six minutes after the start, the warning some ten seconds later. The simulator loses messages now and then, which can swallow the caution.
@@ -73,8 +74,9 @@ The [published table](../verification/terrain-nuisance-rate.md) has the rate for
 The running backend counts as well, from its start on:
 
 ```bash
-curl -s 'http://localhost:8080/actuator/metrics/helitrack.terrain.alerts?tag=provenance:LIVE'
-curl -s 'http://localhost:8080/actuator/metrics/helitrack.terrain.hours.watched?tag=provenance:LIVE'
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.terrain.alerts?tag=provenance:LIVE'
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/actuator/metrics/helitrack.terrain.hours.watched?tag=provenance:LIVE'
 ```
 
 Divide the first by the second. Add `&tag=kind:SINK_RATE` or `&tag=level:WARNING` to see one kind or level. These are all alerts. Whether one needed action, only you can say. Wait for at least 20 flight hours before you compare: with few alerts, chance decides.

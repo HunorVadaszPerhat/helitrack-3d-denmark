@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api/generated/helitrack';
 import type { TrackIdentityView } from '../../api/generated/model';
@@ -16,18 +15,6 @@ const SUSPECT: TrackIdentityView = {
   since: '2026-12-30T10:05:00Z',
 };
 const headers = new Headers();
-
-function Harness({ onChanged }: { onChanged: () => void }) {
-  const [operatorId, setOperatorId] = useState('');
-  return (
-    <IdentityPanel
-      track={TRACK}
-      operatorId={operatorId}
-      onOperatorIdChange={setOperatorId}
-      onChanged={onChanged}
-    />
-  );
-}
 
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const type = (label: RegExp, value: string) =>
@@ -49,15 +36,14 @@ afterEach(() => {
 });
 
 describe('Identity panel (3.3.3)', () => {
-  it('sends a change only with a reason and an operator, then shows it', async () => {
+  it('sends a change only with a reason, then shows it', async () => {
     vi.mocked(api.setTrackIdentity).mockResolvedValue({ status: 200, data: SUSPECT, headers });
     const onChanged = vi.fn();
-    render(<Harness onChanged={onChanged} />);
+    render(<IdentityPanel track={TRACK} onChanged={onChanged} />);
     expect(screen.queryByRole('button', { name: 'Let rules decide' })).toBeNull();
 
     type(/New identity/, 'SUSPECT');
     type(/Reason/, '   ');
-    type(/Operator/, 'op-7');
     expect(button('Set identity').disabled).toBe(true);
     type(/Reason/, 'Ignores radio');
     fireEvent.click(button('Set identity'));
@@ -67,7 +53,6 @@ describe('Identity panel (3.3.3)', () => {
       icao24: TRACK.icao24,
       identity: 'SUSPECT',
       reason: 'Ignores radio',
-      operatorId: 'op-7',
     });
     expect(screen.getByText('Set by op-7: Ignores radio')).toBeDefined();
     expect(button('Let rules decide').disabled).toBe(true); // Needs a reason of its own
@@ -87,9 +72,8 @@ describe('Identity panel (3.3.3)', () => {
       headers,
     });
     const onChanged = vi.fn();
-    render(<Harness onChanged={onChanged} />);
+    render(<IdentityPanel track={TRACK} onChanged={onChanged} />);
     type(/Reason/, 'Ignores radio');
-    type(/Operator/, 'op-7');
     fireEvent.click(button('Set identity'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('could not be recorded');
@@ -98,7 +82,7 @@ describe('Identity panel (3.3.3)', () => {
   });
 
   it('lists the recorded changes, newest first', async () => {
-    render(<Harness onChanged={() => {}} />);
+    render(<IdentityPanel track={TRACK} onChanged={() => {}} />);
     await screen.findByText('Recorded changes (2)');
     const items = screen.getAllByRole('listitem', { hidden: true });
     expect(items[0]!.textContent).toContain('NEUTRAL → SUSPECT, Set by op-7: Ignores radio');

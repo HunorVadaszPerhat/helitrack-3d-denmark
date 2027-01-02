@@ -33,7 +33,8 @@ The server listens on this computer only.
 The page **Feed Status** shows the rule, the tracks that are released now, the connected clients and the received contacts. The same as JSON:
 
 ```bash
-curl -s http://localhost:8080/api/v1/tactical
+TOKEN=$(infra/scripts/get-token.sh)   # From the root of the repository, see sign-in.md
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/tactical
 ```
 
 The log tells when each track was released to which client, and when it was withdrawn:

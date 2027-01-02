@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 /**
  * HT-TWS-03, and no false safety: without terrain the running system says what it does not check

@@ -12,10 +12,12 @@ Run the idempotent generator before starting the stack on a clean clone:
 ./infra/scripts/init-local-secrets.sh
 ```
 
-This creates three random local-only password files (never overwriting existing ones):
+This creates five random local-only password files (never overwriting existing ones):
 - `postgres_superuser_password.secret`
 - `postgres_owner_password.secret`
 - `postgres_app_password.secret`
+- `keycloak_db_password.secret`
+- `keycloak_admin_password.secret`
 
 ## Optional Live Surveillance Secret (Feature 1.3)
 

@@ -1,16 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 /** An offshore flight from the plan to the arrival, with the real backend (Feature 3.5). */
 test('a flight departs only with endurance and a number on board, then arrives', async ({
   page,
+  api,
 }) => {
   const callsign = `E2E${Date.now() % 100_000}`;
   const utc = (minutes: number) =>
     new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 16).replace('T', ' ');
 
   await page.goto('/offshore');
-  await page.getByLabel(/Operator/).fill('e2e');
   await page.getByRole('button', { name: 'New plan' }).click();
   const form = page.getByRole('form', { name: 'New flight plan' });
   await form.getByLabel('Callsign').fill(callsign);
@@ -29,10 +29,10 @@ test('a flight departs only with endurance and a number on board, then arrives',
   await expect(flight.getByRole('button', { name: 'Record take-off' })).toBeDisabled();
 
   // The button is a help. The rule is in the backend, and holds for everybody.
-  const flights = await (await page.request.get('/api/v1/offshore-flights')).json();
+  const flights = await (await api.get('/api/v1/offshore-flights')).json();
   const { id } = flights.find((each: { callsign: string }) => each.callsign === callsign);
-  const refused = await page.request.post(`/api/v1/offshore-flights/${id}/depart`, {
-    data: { version: 1, at: new Date().toISOString(), operatorId: 'e2e' },
+  const refused = await api.post(`/api/v1/offshore-flights/${id}/depart`, {
+    data: { version: 1, at: new Date().toISOString() },
   });
   expect(refused.status()).toBe(409);
   expect((await refused.json()).detail).toContain('cannot depart without the endurance');
@@ -65,12 +65,10 @@ test('a flight departs only with endurance and a number on board, then arrives',
     .getByRole('listitem')
     .filter({ hasText: callsign });
   await expect(alarm).toContainText(`UNCERTAINTY (INCERFA) ${callsign} [SIMULATED] · 12 on board`);
-  await page.getByLabel(/to acknowledge/).first().fill('e2e');
   await alarm.getByRole('button', { name: /Acknowledge/ }).click();
   await expect(alarm).toContainText('· Acknowledged');
   await page.goto('/offshore');
 
-  await page.getByLabel(/Operator/).fill('e2e');
   await page.getByRole('button', { name: callsign, exact: true }).click();
 
   // 3.5.4: with the alarm comes a search area. A person drifts more slowly than a raft.
@@ -105,7 +103,6 @@ test('a flight departs only with endurance and a number on board, then arrives',
   );
   await page.goto('/offshore');
 
-  await page.getByLabel(/Operator/).fill('e2e');
   await page.getByRole('button', { name: callsign, exact: true }).click();
   await flight.getByLabel('What was heard').selectOption('ARRIVAL');
   await flight.getByRole('button', { name: 'Now' }).click();
@@ -131,11 +128,11 @@ test('a flight departs only with endurance and a number on board, then arrives',
   const handover = shift.getByRole('listitem').filter({ hasText: `e2e → next ${callsign}` });
   await expect(shift.getByRole('table')).not.toContainText(callsign);
   const saving = page.waitForEvent('download');
-  await handover.getByRole('link').click();
+  await handover.getByRole('button').click();
   const report = await saving;
-  expect(report.suggestedFilename()).toMatch(/^shift-handover-\d+\.pdf$/);
+  const number = /^shift-handover-(\d+)\.pdf$/.exec(report.suggestedFilename())![1];
   const pdf = await readFile(await report.path());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
-  const again = await page.request.get((await handover.getByRole('link').getAttribute('href'))!);
+  const again = await api.get(`/api/v1/offshore-log/handovers/${number}/report.pdf`);
   expect(pdf.equals(await again.body())).toBe(true);
 });

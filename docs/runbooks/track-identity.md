@@ -14,7 +14,7 @@ Which aircraft are yours may be sensitive, so never commit a real list. An inval
 
 ## Change an identity by hand
 1. Open <http://127.0.0.1:5173/traffic> and select the aircraft.
-2. Under **Identity**, choose the new identity, and enter a reason and your name.
+2. Under **Identity**, choose the new identity, and enter a reason. Your user name is recorded with it.
 3. Select **Set identity**. It stays until someone changes it.
 4. To hand over to the rules again, enter a reason and select **Let rules decide**. This is also how you clear a suspicion raised by squawk 7500.
 

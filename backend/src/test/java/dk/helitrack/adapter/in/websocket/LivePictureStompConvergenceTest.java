@@ -2,6 +2,7 @@ package dk.helitrack.adapter.in.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dk.helitrack.adapter.in.security.TestSignIn;
 import dk.helitrack.application.live.AirspaceRegion;
 import dk.helitrack.application.live.LiveAirspacePicture;
 import dk.helitrack.application.live.LiveTrackMessages.DeltaType;
@@ -33,6 +34,7 @@ import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 import org.testcontainers.junit.jupiter.Container;
@@ -79,6 +81,7 @@ class LivePictureStompConvergenceTest {
     registry.add("spring.flyway.user", POSTGRES::getUsername);
     registry.add("spring.flyway.password", POSTGRES::getPassword);
     registry.add("spring.flyway.create-schemas", () -> "true");
+    TestSignIn.register(registry);
   }
 
   @LocalServerPort private int port;
@@ -104,7 +107,11 @@ class LivePictureStompConvergenceTest {
     // 1. Connect Client A (early subscriber) at sequence 0.
     StompSession sessionA =
         stompClient
-            .connectAsync(wsUrl, new StompSessionHandlerAdapter() {})
+            .connectAsync(
+                wsUrl,
+                new WebSocketHttpHeaders(),
+                TestSignIn.stompHeaders(),
+                new StompSessionHandlerAdapter() {})
             .get(10, TimeUnit.SECONDS);
     ClientPictureState clientA = new ClientPictureState(10L);
     subscribeRegion(sessionA, region, clientA);
@@ -124,7 +131,11 @@ class LivePictureStompConvergenceTest {
     // 3. Connect Client B (late joiner) mid-stream while updates 7..10 follow.
     StompSession sessionB =
         stompClient
-            .connectAsync(wsUrl, new StompSessionHandlerAdapter() {})
+            .connectAsync(
+                wsUrl,
+                new WebSocketHttpHeaders(),
+                TestSignIn.stompHeaders(),
+                new StompSessionHandlerAdapter() {})
             .get(10, TimeUnit.SECONDS);
     ClientPictureState clientB = new ClientPictureState(10L);
     subscribeRegion(sessionB, region, clientB);

@@ -70,7 +70,7 @@ const answer = (...areas: SearchAreaView[]) =>
 const show = async () => {
   render(
     <MemoryRouter>
-      <SearchAreaPanel flightId="flight-1" operatorId="op-7" />
+      <SearchAreaPanel flightId="flight-1" />
     </MemoryRouter>
   );
   await act(async () => {});
@@ -137,7 +137,6 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
       wind: null,
       current: { towardsDegrees: 45, knots: 0.5 },
       position: null,
-      operatorId: 'op-7',
     });
   });
 
@@ -158,7 +157,6 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
       wind: null,
       current: ENTERED.current,
       position: ENTERED.position, // with its seconds
-      operatorId: 'op-7',
     });
     expect(screen.getByRole('alert').textContent).toContain('changed by somebody else');
   });

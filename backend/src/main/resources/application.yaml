@@ -1,5 +1,5 @@
 # HeliTrack 3D Denmark - Core Backend Configuration
-# Standing security rule: bind to localhost (127.0.0.1) only until Feature 3.6.
+# Standing security rule: bind to localhost (127.0.0.1) only until Feature 3.6 is complete.
 # No credentials are stored here (HT-PLT-02); database passwords are read from
 # file-mounted secrets via Spring Boot's configtree loader.
 
@@ -49,6 +49,17 @@ spring:
     properties:
       hibernate:
         default_schema: "${HELITRACK_SCHEMA:helitrack}"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Who may issue access tokens (Sub-Task 3.6.1). It has to be the same address that the browser
+          # uses, because it is in every token. See docs/runbooks/sign-in.md.
+          issuer-uri: "${HELITRACK_SIGN_IN_ISSUER:http://127.0.0.1:8081/realms/helitrack}"
+          # Read when the first token comes, so the backend starts without the sign-in service.
+          jwk-set-uri: "${HELITRACK_SIGN_IN_KEYS:${HELITRACK_SIGN_IN_ISSUER:http://127.0.0.1:8081/realms/helitrack}/protocol/openid-connect/certs}"
+          # A token for another system of the same organisation is not one for this.
+          audiences: helitrack-api
   kafka:
     bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:${KAFKA_PORT:9092}}"
 
@@ -65,13 +76,14 @@ management:
   endpoints:
     web:
       exposure:
-        # Expose only health, info, and metrics on localhost; never expose env or heapdump.
+        # Expose only health, info, and metrics; never expose env or heapdump.
         include: health,info,metrics
   endpoint:
     health:
       probes:
         enabled: true
-      show-details: always
+      # Names and states of the parts only with a token (HT-SEC-01).
+      show-details: when-authorized
       group:
         liveness:
           # Liveness checks only internal JVM/application state; a DB outage must NOT trigger restarts.
@@ -79,7 +91,6 @@ management:
         readiness:
           # Readiness checks both application state and live PostgreSQL connectivity.
           include: readinessState,db
-          show-details: always
 
 helitrack:
   traffic:

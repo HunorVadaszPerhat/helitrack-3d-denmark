@@ -6,14 +6,17 @@ Real-time 3D helicopter tracking, Danish airspace monitoring, and offshore fligh
 
 ## Quick Start
 
-Follow the [Local Infrastructure Start-Up Runbook](docs/runbooks/local-startup.md) to boot the verified PostgreSQL 17 / PostGIS 3.7 and Apache Kafka 4.4.0 (KRaft) stack from a clean clone in under 15 minutes:
+Follow the [Local Infrastructure Start-Up Runbook](docs/runbooks/local-startup.md) to boot the verified PostgreSQL 17 / PostGIS 3.7, Apache Kafka 4.4.0 (KRaft) and Keycloak stack from a clean clone in under 15 minutes:
 
 ```bash
 git config core.hooksPath .githooks
 ./infra/scripts/init-local-secrets.sh
 docker compose up --wait
 docker wait helitrack-kafka-init
+./infra/scripts/create-user.sh your-user-name
 ```
+
+Nothing answers without [signing in](docs/runbooks/sign-in.md).
 
 ## Repository Structure
 

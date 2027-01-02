@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
  * @param closedAt arrival or cancellation; null while the flight is open
  * @param progress how far it has come; null until it has departed (Sub-Task 3.5.2)
  * @param report what this version records, or null if it is not a report from the crew
- * @param changedBy who made this version, as typed; not proof before sign-in exists (Feature 3.6)
+ * @param changedBy who made this version: the user name from the access token (Sub-Task 3.6.1), typed before
  */
 public record OffshoreFlight(
     UUID id,

@@ -1,0 +1,134 @@
+package dk.helitrack.adapter.in.security;
+
+import dk.helitrack.adapter.in.websocket.StompWebSocketConfiguration;
+import dk.helitrack.domain.offshore.OffshoreFlight;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.Objects;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+/**
+ * Denies by default (Sub-Task 3.6.1, {@code HT-SEC-01}). Every request needs an access token from
+ * the sign-in service, also for addresses that do not exist, and for those that somebody adds later.
+ *
+ * <p>Spring Boot builds the decoder from {@code spring.security.oauth2.resourceserver.jwt}. It
+ * checks the signature, the times, the issuer and the audience.
+ */
+@Configuration
+class SecurityConfiguration {
+
+  private static final String NAME = "preferred_username";
+
+  /** They say only "up" or "down". Container platforms ask them, and cannot sign in. */
+  static final String[] WITHOUT_TOKEN = {
+    "/actuator/health/liveness", "/actuator/health/readiness"
+  };
+
+  @Bean
+  SecurityFilterChain denyByDefault(
+      HttpSecurity http,
+      AuthenticationManager accessTokens,
+      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver problems) {
+    return http.authorizeHttpRequests(
+            requests ->
+                requests
+                    .requestMatchers(HttpMethod.GET, WITHOUT_TOKEN)
+                    .permitAll()
+                    // A browser cannot send a token when it opens a WebSocket. Nothing is answered
+                    // there before the first frame with a token, see StompTokenGuard.
+                    .requestMatchers(HttpMethod.GET, StompWebSocketConfiguration.WS_ENDPOINT)
+                    .permitAll()
+                    .anyRequest()
+                    .authenticated())
+        // Not with oauth2ResourceServer(): that adds an address which answers without a token.
+        .addFilterAt(tokenFilter(accessTokens, problems), BasicAuthenticationFilter.class)
+        .exceptionHandling(
+            refused ->
+                refused.authenticationEntryPoint(
+                    (request, response, ex) -> refuse(problems, request, response, ex)))
+        .sessionManagement(
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        // Another site can make a browser send a cookie, but not this header. There are no cookies.
+        .csrf(AbstractHttpConfigurer::disable)
+        // Signing out is done at the sign-in service. This would answer without a token.
+        .logout(AbstractHttpConfigurer::disable)
+        .build();
+  }
+
+  /** For requests, and for the first frame of a WebSocket. */
+  @Bean
+  AuthenticationManager accessTokens(JwtDecoder decoder, JwtAuthenticationConverter names) {
+    JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
+    provider.setJwtAuthenticationConverter(names);
+    return new ProviderManager(provider);
+  }
+
+  /** The name goes into every record of what somebody did, so a token without one is of no use. */
+  @Bean
+  OAuth2TokenValidator<Jwt> tokenSaysWho() {
+    return new DelegatingOAuth2TokenValidator<>(
+        new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
+        new JwtClaimValidator<Object>(
+            NAME,
+            name ->
+                name instanceof String text
+                    && !text.isBlank()
+                    && text.length() <= OffshoreFlight.MAX_OPERATOR_LENGTH));
+  }
+
+  @Bean
+  JwtAuthenticationConverter namesInTokens() {
+    JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+    converter.setPrincipalClaimName(NAME);
+    return converter;
+  }
+
+  private static BearerTokenAuthenticationFilter tokenFilter(
+      AuthenticationManager accessTokens, HandlerExceptionResolver problems) {
+    BearerTokenAuthenticationFilter filter = new BearerTokenAuthenticationFilter(accessTokens);
+    filter.setAuthenticationFailureHandler(
+        (request, response, ex) -> {
+          if (ex instanceof AuthenticationServiceException) {
+            // The sign-in service is away. The client has done nothing wrong.
+            problems.resolveException(request, response, null, ex);
+          } else {
+            refuse(problems, request, response, ex);
+          }
+        });
+    return filter;
+  }
+
+  private static void refuse(
+      HandlerExceptionResolver problems,
+      HttpServletRequest request,
+      HttpServletResponse response,
+      AuthenticationException ex) {
+    BearerTokenAuthenticationEntryPoint header = new BearerTokenAuthenticationEntryPoint();
+    header.setResourceMetadataParameterResolver(any -> null);
+    header.commence(request, response, ex);
+    problems.resolveException(request, response, null, ex);
+  }
+}

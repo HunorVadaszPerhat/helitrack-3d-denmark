@@ -71,12 +71,10 @@ function optionsFor(flight: OffshoreFlightView): { options: Option[]; expected: 
 /** Records what was heard of an active flight, or that nobody answered (Feature 3.5). */
 export function ReportForm({
   flight,
-  operatorId,
   disabled,
   send,
 }: {
   flight: OffshoreFlightView;
-  operatorId: string;
   disabled: boolean;
   send: (action: Promise<Answer>) => void;
 }) {
@@ -90,7 +88,7 @@ export function ReportForm({
   const canEstimate = chosen.kind !== null && chosen.kind !== 'NO_CONTACT';
 
   const record = () => {
-    const common = { version: flight.version, at: fromUtcInput(time), operatorId };
+    const common = { version: flight.version, at: fromUtcInput(time) };
     send(
       chosen.kind === null
         ? arriveOffshoreFlight(flight.id, common)

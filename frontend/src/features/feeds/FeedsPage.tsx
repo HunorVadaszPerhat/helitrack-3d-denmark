@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchFromApi } from '../../auth/signIn';
 import { feedStatuses } from '../../api/generated/helitrack';
 import type { FeedHealthSnapshot } from '../../api/generated/model';
 import { formatUtcIso } from '../../shared/aviationFormat';
@@ -40,7 +41,7 @@ export function FeedsPage() {
         setError(err instanceof Error ? err.message : 'Unable to reach feed status API');
       });
 
-    fetch('/api/v1/diagnostics/pipeline-metrics')
+    fetchFromApi('/api/v1/diagnostics/pipeline-metrics')
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`Pipeline metrics API returned HTTP ${res.status}`);
@@ -59,7 +60,7 @@ export function FeedsPage() {
         );
       });
 
-    fetch('/api/v1/weather/regions')
+    fetchFromApi('/api/v1/weather/regions')
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`Weather API returned HTTP ${res.status}`);

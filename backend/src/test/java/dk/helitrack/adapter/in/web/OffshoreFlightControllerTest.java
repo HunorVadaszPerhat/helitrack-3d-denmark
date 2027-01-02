@@ -40,7 +40,7 @@ class OffshoreFlightControllerTest {
       """;
   private static final String COMPLETE = PLAN.replace("null", "12");
   private static final String TIME =
-      "{\"version\": %d, \"at\": \"2027-01-02T10:00:00Z\", \"operatorId\": \"op-7\"}";
+      "{\"version\": %d, \"at\": \"2027-01-02T10:00:00Z\"}";
 
   private final FakeOffshoreFlightLog log = new FakeOffshoreFlightLog();
   private final Clock clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC);
@@ -57,6 +57,7 @@ class OffshoreFlightControllerTest {
                   alerting,
                   "SIM-DECK 56.00 7.70"))
           .setControllerAdvice(new ApiProblemExceptionHandler())
+          .defaultRequest(get("/").principal(() -> "op-7"))
           .build();
 
   @Test
@@ -77,7 +78,7 @@ class OffshoreFlightControllerTest {
 
     send(
             flight + "/revise",
-            "{\"version\": 1, \"operatorId\": \"op-7\", \"plan\": " + COMPLETE + "}")
+            "{\"version\": 1, \"plan\": " + COMPLETE + "}")
         .andExpect(jsonPath("$.missing").isEmpty());
     send(flight + "/depart", TIME.formatted(2))
         .andExpect(status().isOk())
@@ -107,7 +108,7 @@ class OffshoreFlightControllerTest {
         .andExpect(jsonPath("$.progress.trackCheck").value("NO_TRACK"));
 
     String report =
-        "{\"version\": 2, \"at\": \"2027-01-02T10:00:00Z\", \"operatorId\": \"op-7\", \"kind\": ";
+        "{\"version\": 2, \"at\": \"2027-01-02T10:00:00Z\", \"kind\": ";
     send(flight + "/report", report + "\"OPERATIONS_NORMAL\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.version").value(3))
@@ -172,7 +173,7 @@ class OffshoreFlightControllerTest {
 
   @Test
   void refusalsSayWhy() throws Exception {
-    expectProblem(send("", "{\"operatorId\": \"op-7\"}"), 400, "HT_INVALID_FLIGHT_PLAN");
+    expectProblem(send("", "{}"), 400, "HT_INVALID_FLIGHT_PLAN");
     expectProblem(send("", file(PLAN.replace("55.7,", "null,"))), 400, "HT_INVALID_FLIGHT_PLAN")
         .andExpect(jsonPath("$.detail").value("Deck-A needs a position"));
     expectProblem(send("", file(PLAN.replace("64", "null"))), 400, "HT_INVALID_FLIGHT_PLAN");
@@ -188,8 +189,8 @@ class OffshoreFlightControllerTest {
     send("", file(PLAN));
     String cancel = "/" + log.versions.getFirst().id() + "/cancel";
     expectProblem(
-        send(cancel, "{\"version\": 7, \"operatorId\": \"op-7\"}"), 409, "HT_FLIGHT_CHANGED");
-    send(cancel, "{\"version\": 1, \"operatorId\": \"op-7\"}")
+        send(cancel, "{\"version\": 7}"), 409, "HT_FLIGHT_CHANGED");
+    send(cancel, "{\"version\": 1}")
         .andExpect(jsonPath("$.status").value("CANCELLED"));
     log.down = true;
     expectProblem(send("", file(PLAN)), 503, "HT_FLIGHT_LOG_UNAVAILABLE");
@@ -208,7 +209,7 @@ class OffshoreFlightControllerTest {
   }
 
   private static String file(String plan) {
-    return "{\"operatorId\": \"op-7\", \"plan\": " + plan + "}";
+    return "{\"plan\": " + plan + "}";
   }
 
   private ResultActions send(String path, String json) throws Exception {

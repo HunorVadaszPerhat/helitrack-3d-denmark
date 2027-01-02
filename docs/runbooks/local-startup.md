@@ -1,8 +1,8 @@
 # Local Infrastructure Start-Up Runbook
 
-This runbook takes a machine that has never seen **HeliTrack 3D Denmark** from a clean clone to a verified, healthy local infrastructure stack (PostgreSQL 17 + PostGIS 3.7 and Apache Kafka 4.4.0 in KRaft mode) in under 15 minutes.
+This runbook takes a machine that has never seen **HeliTrack 3D Denmark** from a clean clone to a verified, healthy local infrastructure stack (PostgreSQL 17 + PostGIS 3.7, Apache Kafka 4.4.0 in KRaft mode, and Keycloak 26.8.4 for sign-in) in under 15 minutes.
 
-> **Training project — not for navigation.** Until identity and access control are implemented in Feature 3.6, all published ports bind strictly to `127.0.0.1` (localhost only).
+> **Training project — not for navigation.** Until Feature 3.6 (identity, access control and audit) is complete, all published ports bind strictly to `127.0.0.1` (localhost only).
 
 ---
 
@@ -41,7 +41,7 @@ git config core.hooksPath .githooks
 
 ## 3. Start the Local Stack (~1–3 minutes including first image pull)
 
-Start PostgreSQL 17/PostGIS 3.7, Apache Kafka 4.4.0 (KRaft), and the one-shot topic bootstrapper with one command (`HT-PLT-01`):
+Start PostgreSQL 17/PostGIS 3.7, Apache Kafka 4.4.0 (KRaft), Keycloak, and the one-shot bootstrappers with one command (`HT-PLT-01`):
 
 ```bash
 docker compose up --wait
@@ -57,7 +57,10 @@ docker compose ps -a
 Expected status:
 - `helitrack-postgres` — `Up ... (healthy)` on `127.0.0.1:5432->5432/tcp`
 - `helitrack-kafka` — `Up ... (healthy)` on `127.0.0.1:9092->9092/tcp`
-- `helitrack-kafka-init` — `Exited (0)`
+- `helitrack-keycloak` — `Up ... (healthy)` on `127.0.0.1:8081->8080/tcp`
+- `helitrack-kafka-init` and `helitrack-keycloak-init` — `Exited (0)`
+
+Then create your user, see the [Sign-in Runbook](sign-in.md). Without one, nobody can open HeliTrack.
 
 ---
 
@@ -106,9 +109,9 @@ Expected volumes: `helitrack-postgres-data` and `helitrack-kafka-data`.
 | Stop containers (keep volumes and data) | `docker compose down` |
 | Start again against existing volumes | `docker compose up --wait` |
 | Re-run Kafka topic/key round-trip smoke test | `docker compose run --rm kafka-init` |
-| Full factory reset (wipes Postgres & Kafka volumes) | `docker compose down -v && docker compose up --wait` |
+| Full factory reset (wipes Postgres & Kafka volumes, and all users) | `docker compose down -v && docker compose up --wait` |
 | Validate a different environment profile | `HELITRACK_PROFILE=closed-site docker compose config --quiet` |
-| View service logs | `docker compose logs -f postgres kafka` |
+| View service logs | `docker compose logs -f postgres kafka keycloak` |
 
 ---
 
@@ -116,6 +119,7 @@ Expected volumes: `helitrack-postgres-data` and `helitrack-kafka-data`.
 
 | Symptom | Likely Cause | Fix |
 | --- | --- | --- |
+| `open .../infra/secrets/keycloak_db_password.secret: no such file or directory` after pulling a newer version | This version needs more secret files. | Run `./infra/scripts/init-local-secrets.sh` again. It keeps the files that exist. |
 | `open .../infra/secrets/postgres_app_password.secret: no such file or directory` | Local secret files were not generated yet. | Run `./infra/scripts/init-local-secrets.sh` and retry `docker compose up --wait`. |
 | `Bind for 127.0.0.1:5432 failed: port is already allocated` | Another local PostgreSQL instance is using port 5432. | Stop the conflicting service or copy `.env.example` to `.env` and set `POSTGRES_PORT=5433`. |
 | `postgres` fails to authenticate after regenerating secrets | Secret files changed after the Postgres volume was already initialized. | Run `docker compose down -v && docker compose up --wait` to re-initialize the local volume with the new secret files. |

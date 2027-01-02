@@ -15,8 +15,6 @@ import { IdentityBadge } from './IdentityBadge';
 
 interface IdentityPanelProps {
   track: TrackView;
-  operatorId: string;
-  onOperatorIdChange: (operatorId: string) => void;
   /** Called after a change, so that the page can load the tracks again. */
   onChanged: () => void;
 }
@@ -26,12 +24,7 @@ interface IdentityPanelProps {
  * (Sub-Task 3.3.3). Give it a key per track, so that a half-written reason never moves to another
  * aircraft.
  */
-export function IdentityPanel({
-  track,
-  operatorId,
-  onOperatorIdChange,
-  onChanged,
-}: IdentityPanelProps) {
+export function IdentityPanel({ track, onChanged }: IdentityPanelProps) {
   // Newer than the track until the page has loaded again.
   const [changed, setChanged] = useState<TrackIdentityView | null>(null);
   const [choice, setChoice] = useState<Identity>(track.identity.identity);
@@ -43,7 +36,7 @@ export function IdentityPanel({
   const current =
     changed && (changed.since ?? '') > (track.identity.since ?? '') ? changed : track.identity;
   const canRelease = current.setBy === 'OPERATOR' || current.identity === 'SUSPECT';
-  const complete = reason.trim() !== '' && operatorId.trim() !== '';
+  const complete = reason.trim() !== '';
 
   useEffect(() => {
     let active = true;
@@ -65,10 +58,10 @@ export function IdentityPanel({
     setBusy(true);
     setError(null);
     try {
-      const author = { icao24: track.icao24, reason, operatorId };
+      const change = { icao24: track.icao24, reason };
       const response = release
-        ? await releaseTrackIdentity(track.systemTrackNumber, author)
-        : await setTrackIdentity(track.systemTrackNumber, { ...author, identity: choice });
+        ? await releaseTrackIdentity(track.systemTrackNumber, change)
+        : await setTrackIdentity(track.systemTrackNumber, { ...change, identity: choice });
       if (response.status === 200) {
         setChanged(response.data);
         setChoice(response.data.identity);
@@ -110,14 +103,6 @@ export function IdentityPanel({
         <label className="ht-filter-field">
           <span>Reason (required)</span>
           <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-        </label>
-        <label className="ht-filter-field">
-          <span>Operator (required)</span>
-          <input
-            value={operatorId}
-            maxLength={64}
-            onChange={(e) => onOperatorIdChange(e.target.value)}
-          />
         </label>
         <button type="submit" className="ht-button" disabled={busy || !complete}>
           Set identity

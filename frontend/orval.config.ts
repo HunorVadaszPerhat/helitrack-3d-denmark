@@ -12,6 +12,8 @@ export default defineConfig({
       client: 'fetch',
       clean: true,
       prettier: false,
+      // Adds the access token (Sub-Task 3.6.1).
+      override: { mutator: { path: './src/auth/signIn.ts', name: 'callApi' } },
     },
   },
 });

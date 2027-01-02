@@ -12,6 +12,8 @@ SECRET_FILES=(
   "postgres_superuser_password.secret"
   "postgres_owner_password.secret"
   "postgres_app_password.secret"
+  "keycloak_db_password.secret"
+  "keycloak_admin_password.secret"
 )
 
 # Restrict directory traversal on the host to the current user only.

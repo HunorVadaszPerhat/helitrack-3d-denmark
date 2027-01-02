@@ -8,6 +8,7 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageryLayer, Viewer, type CesiumComponentRef } from 'resium';
+import { fetchFromApi } from '../../auth/signIn';
 import { interference, listTracks, offshoreSearchAreas } from '../../api/generated/helitrack';
 import type { InterferenceArea, SearchAreaView, TrackView } from '../../api/generated/model';
 import {
@@ -211,7 +212,7 @@ export default function GlobePage() {
     Promise.all(
       targetIcaos.map(async (icao24): Promise<AircraftTrailData | null> => {
         try {
-          const res = await fetch(`/api/v1/tracks/${encodeURIComponent(icao24)}/trail?format=json`);
+          const res = await fetchFromApi(`/api/v1/tracks/${encodeURIComponent(icao24)}/trail?format=json`);
           if (!res.ok) return null;
           const body = (await res.json()) as AircraftTrailData;
           return body.segments && body.segments.length > 0 ? body : null;
@@ -233,7 +234,7 @@ export default function GlobePage() {
   // Fetch regional DMI weather for the 3D globe weather layer (Sub-Task 2.4.5).
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/weather/regions')
+    fetchFromApi('/api/v1/weather/regions')
       .then(async (res) => {
         if (!res.ok) return null;
         return (await res.json()) as RegionalWeatherResponse;
@@ -254,7 +255,7 @@ export default function GlobePage() {
   // Fetch extruded 3D Danish airspace volumes with live activity status (Sub-Task 2.5.5).
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/airspace/volumes/3d')
+    fetchFromApi('/api/v1/airspace/volumes/3d')
       .then(async (res) => {
         if (!res.ok) return null;
         return (await res.json()) as AirspaceVolume3dDto[];
@@ -276,7 +277,7 @@ export default function GlobePage() {
   // Fetch offshore wind turbine geometry & DEA source/date metadata (Sub-Task 2.6.5, HT-OBS-02).
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/obstacles/turbines/geometry')
+    fetchFromApi('/api/v1/obstacles/turbines/geometry')
       .then(async (res) => {
         if (!res.ok) return null;
         return (await res.json()) as TurbineGeometryResponseDto;

@@ -14,6 +14,7 @@ import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.SearchConditions;
 import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchRules;
+import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -106,8 +107,7 @@ public class OffshoreSearchController {
       SearchObject object,
       SearchWind wind,
       SearchCurrent current,
-      SearchPosition position,
-      String operatorId) {}
+      SearchPosition position) {}
 
   public record SearchDriftView(double towardsDegrees, double knots) {}
 
@@ -215,13 +215,13 @@ public class OffshoreSearchController {
   /** What an operator knows better than the system. Replaces the last entry as a whole. */
   @PostMapping("/{id}/search")
   public SearchConditionsView enter(
-      @PathVariable UUID id, @RequestBody SearchConditionsRequest request) {
-    SearchConditions entered = conditions(request);
+      @PathVariable UUID id, @RequestBody SearchConditionsRequest request, Principal operator) {
+    SearchConditions entered = conditions(request, operator.getName());
     service.enter(id, entered);
     return SearchConditionsView.of(entered);
   }
 
-  private SearchConditions conditions(SearchConditionsRequest request) {
+  private SearchConditions conditions(SearchConditionsRequest request, String operator) {
     try {
       SearchWind wind = request.wind();
       SearchCurrent current = request.current();
@@ -247,7 +247,7 @@ public class OffshoreSearchController {
                       required(position.longitude(), "longitude")),
                   position.at() == null ? null : position.at().truncatedTo(ChronoUnit.MICROS),
                   required(position.errorNm(), "position error")),
-          request.operatorId(),
+          operator,
           clock.instant().truncatedTo(ChronoUnit.MICROS));
     } catch (IllegalArgumentException ex) {
       throw new OffshoreFlightException(

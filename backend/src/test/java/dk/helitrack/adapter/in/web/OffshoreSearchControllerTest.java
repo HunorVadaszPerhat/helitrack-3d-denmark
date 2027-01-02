@@ -53,6 +53,7 @@ class OffshoreSearchControllerTest {
       MockMvcBuilders.standaloneSetup(
               new OffshoreSearchController(service, Clock.fixed(NOW, ZoneOffset.UTC)))
           .setControllerAdvice(new ApiProblemExceptionHandler())
+          .defaultRequest(get("/").principal(() -> "op-7"))
           .build();
 
   @Test
@@ -103,8 +104,7 @@ class OffshoreSearchControllerTest {
             {"entry": 2, "object": "PERSON_IN_WATER", "wind": {"fromDegrees": 180, "knots": 30},
              "current": {"towardsDegrees": 90, "knots": 1.5},
              "position": {"latitude": 56, "longitude": 7, "at": "2027-01-02T10:10:00Z",
-                          "errorNm": 2},
-             "operatorId": " op-7 "}
+                          "errorNm": 2}}
             """)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.entry").value(3))
@@ -134,13 +134,10 @@ class OffshoreSearchControllerTest {
             "place and a time"
           }
         }) {
-      enter("{\"entry\": 0, \"operatorId\": \"op-7\", " + each[0] + "}")
+      enter("{\"entry\": 0, " + each[0] + "}")
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.detail").value(containsString(each[1])));
     }
-    enter("{\"entry\": 0, \"object\": \"LIFE_RAFT\"}")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.detail").value(containsString("operator")));
     verifyNoInteractions(service);
   }
 

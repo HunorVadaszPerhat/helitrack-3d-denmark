@@ -87,6 +87,12 @@
       <artifactId>protobuf-java</artifactId>
     </dependency>
 
+    <!-- Checks the access token of every request (Sub-Task 3.6.1, ADR-0026) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
+
     <!-- Writes the shift handover report (Apache 2.0, ADR-0025) -->
     <dependency>
       <groupId>org.apache.pdfbox</groupId>

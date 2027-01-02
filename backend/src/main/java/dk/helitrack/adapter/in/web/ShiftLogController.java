@@ -5,6 +5,7 @@ import dk.helitrack.application.offshore.ShiftLogService.RunningShift;
 import dk.helitrack.application.offshore.ShiftReport.Event;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.offshore.Handover;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -77,13 +78,13 @@ public class ShiftLogController {
     }
   }
 
-  public record ShiftNoteRequest(UUID flightId, String text, String operatorId) {}
+  public record ShiftNoteRequest(UUID flightId, String text) {}
 
   /**
    * @param lastHandover its number on the operator's screen, 0 if there is none
    */
   public record HandoverRequest(
-      int lastHandover, String operatorId, String takenOverBy, String remarks) {}
+      int lastHandover, String takenOverBy, String remarks) {}
 
   @GetMapping
   public ShiftLogView running() {
@@ -92,16 +93,16 @@ public class ShiftLogController {
 
   @PostMapping("/notes")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void note(@RequestBody ShiftNoteRequest request) {
-    service.note(request.flightId(), request.text(), request.operatorId());
+  public void note(@RequestBody ShiftNoteRequest request, Principal operator) {
+    service.note(request.flightId(), request.text(), operator.getName());
   }
 
   @PostMapping("/handovers")
-  public HandoverView handOver(@RequestBody HandoverRequest request) {
+  public HandoverView handOver(@RequestBody HandoverRequest request, Principal operator) {
     return HandoverView.of(
         service.handOver(
             request.lastHandover(),
-            request.operatorId(),
+            operator.getName(),
             request.takenOverBy(),
             request.remarks()));
   }

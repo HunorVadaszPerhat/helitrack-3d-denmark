@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import { SignedInAs, SignInEnded } from '../auth/SignInBar';
 import { OffshoreAlarms } from '../features/offshore/OffshoreAlarms';
 import { TerrainWarnings } from '../features/terrain/TerrainWarnings';
 
@@ -50,8 +51,11 @@ export function AppShell({ children }: AppShellProps) {
             Feed Status
           </NavLink>
         </nav>
+
+        <SignedInAs />
       </header>
 
+      <SignInEnded />
       <OffshoreAlarms />
       <TerrainWarnings />
 

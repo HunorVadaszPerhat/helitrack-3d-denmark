@@ -71,8 +71,7 @@ export function conditionsInput(entered: SearchConditionsView | null): Condition
  */
 export function conditionsRequest(
   input: ConditionsInput,
-  entered: SearchConditionsView | null,
-  operatorId: string
+  entered: SearchConditionsView | null
 ): SearchConditionsRequest {
   const before = entered?.position;
   return {
@@ -99,6 +98,5 @@ export function conditionsRequest(
                 : fromUtcInput(input.positionAt),
             errorNm: Number(input.positionError),
           },
-    operatorId,
   };
 }

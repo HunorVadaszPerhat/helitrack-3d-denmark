@@ -134,7 +134,7 @@ describe('Offshore alarms (3.5.3)', () => {
     expect(text()).not.toContain('blocks the alarm sound');
   });
 
-  it('polls, and acknowledges only with a name', async () => {
+  it('polls, and acknowledges', async () => {
     vi.mocked(api.offshoreAlerting).mockResolvedValue({
       status: 200,
       data: { ...STATUS, inPhase: [ALERT] },
@@ -146,13 +146,8 @@ describe('Offshore alarms (3.5.3)', () => {
         <OffshoreAlarms />
       </MemoryRouter>
     );
-    const button = (await screen.findByRole('button', {
-      name: 'Acknowledge alert of SIMSHU1',
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/to acknowledge/), { target: { value: 'op-7' } });
-    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge alert of SIMSHU1' }));
     await waitFor(() => expect(text()).toContain('may not have been acknowledged'));
-    expect(api.acknowledgeAlert).toHaveBeenCalledWith('ALT-1', { operatorId: 'op-7' });
+    expect(api.acknowledgeAlert).toHaveBeenCalledWith('ALT-1');
   });
 });

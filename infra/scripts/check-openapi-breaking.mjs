@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Detects breaking changes between two OpenAPI 3.0 YAML specifications (Sub-Task 1.5.2).
+ * Detects breaking changes between two OpenAPI 3.0 YAML specifications (Sub-Tasks 1.5.2 and 3.6.1).
  *
  * Usage:
  *   node infra/scripts/check-openapi-breaking.mjs <baseline.yaml> <candidate.yaml>
@@ -79,10 +79,15 @@ export function detectBreakingChanges(baseline, candidate) {
   // 2. Component schemas: removed schemas, removed/renamed properties, type changes, removed enum values.
   const baseSchemas = baseline?.components?.schemas ?? {};
   const candSchemas = candidate?.components?.schemas ?? {};
+  const baseUse = schemaUse(baseline);
+  const candUse = schemaUse(candidate);
 
   for (const [schemaName, baseSchema] of Object.entries(baseSchemas)) {
     const candSchema = candSchemas[schemaName];
+    // The server ignores what it does not know, so a request may still carry what nobody reads.
+    const onlySent = baseUse.sent.has(schemaName) && !baseUse.received.has(schemaName);
     if (!candSchema) {
+      if (onlySent) continue;
       issues.push(`Removed component schema '${schemaName}'`);
       continue;
     }
@@ -110,6 +115,7 @@ export function detectBreakingChanges(baseline, candidate) {
     for (const [propName, baseProp] of Object.entries(baseProps)) {
       const candProp = candProps[propName];
       if (!candProp) {
+        if (onlySent) continue;
         issues.push(`Removed or renamed property '${schemaName}.${propName}'`);
         continue;
       }
@@ -132,13 +138,48 @@ export function detectBreakingChanges(baseline, candidate) {
     const baseRequired = new Set(Array.isArray(baseSchema.required) ? baseSchema.required : []);
     const candRequired = new Set(Array.isArray(candSchema.required) ? candSchema.required : []);
     for (const reqField of baseRequired) {
-      if (!candRequired.has(reqField) && candProps[reqField]) {
+      if (!candRequired.has(reqField) && candProps[reqField] && !onlySent) {
         issues.push(`Required property '${schemaName}.${reqField}' became optional`);
+      }
+    }
+
+    // A client that exists does not send a field that is required only from now on.
+    if (candUse.sent.has(schemaName)) {
+      for (const reqField of candRequired) {
+        if (!baseRequired.has(reqField)) {
+          issues.push(`Requests now need the property '${schemaName}.${reqField}'`);
+        }
       }
     }
   }
 
   return issues;
+}
+
+/** Which schemas are in request bodies, and which ones are in responses, also through others. */
+function schemaUse(spec) {
+  const sent = new Set();
+  const received = new Set();
+  const visit = (node, found) => {
+    if (node === null || typeof node !== 'object') return;
+    if (typeof node.$ref === 'string') {
+      const [, kind, name] = /^#\/components\/(\w+)\/(.+)$/.exec(node.$ref) ?? [];
+      if (kind === 'schemas' && !found.has(name)) {
+        found.add(name);
+        visit(spec.components?.schemas?.[name], found);
+      } else if (kind && kind !== 'schemas') {
+        visit(spec.components?.[kind]?.[name], found);
+      }
+    }
+    Object.values(node).forEach((child) => visit(child, found));
+  };
+  for (const pathItem of Object.values(spec?.paths ?? {})) {
+    for (const operation of Object.values(pathItem ?? {})) {
+      visit(operation?.requestBody, sent);
+      visit(operation?.responses, received);
+    }
+  }
+  return { sent, received };
 }
 
 function indexParams(params) {

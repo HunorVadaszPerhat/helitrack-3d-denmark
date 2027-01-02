@@ -17,7 +17,6 @@ export function OffshoreAlarmsBar({
 }: {
   view: StatusView<OffshoreAlertingStatus> | undefined;
 }) {
-  const [operatorId, setOperatorId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const status = view?.status;
   const missing = status?.inPhase ?? [];
@@ -26,7 +25,7 @@ export function OffshoreAlarmsBar({
 
   const acknowledge = async (alertId: string) => {
     try {
-      const response = await acknowledgeAlert(alertId, { operatorId });
+      const response = await acknowledgeAlert(alertId);
       setError(response.status === 200 ? null : 'Not acknowledged. The phase may have changed.');
     } catch {
       setError('The server did not answer. The alarm may not have been acknowledged.');
@@ -85,7 +84,6 @@ export function OffshoreAlarmsBar({
                     type="button"
                     className="ht-button"
                     aria-label={`Acknowledge ${flight.phase.phase.toLowerCase()} of ${flight.callsign}`}
-                    disabled={operatorId.trim() === ''}
                     onClick={() => void acknowledge(flight.alertId)}
                   >
                     Acknowledge
@@ -107,16 +105,6 @@ export function OffshoreAlarmsBar({
           Acknowledging stops the sound, not the alarm. It ends with a report under{' '}
           <Link to="/offshore">Offshore</Link>. If the flight is real, call the rescue service.
         </p>
-      )}
-      {unseen && (
-        <label className="ht-filter-field">
-          <span>Your name or number, to acknowledge</span>
-          <input
-            value={operatorId}
-            maxLength={64}
-            onChange={(event) => setOperatorId(event.target.value)}
-          />
-        </label>
       )}
     </section>
   );

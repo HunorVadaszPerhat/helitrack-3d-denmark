@@ -71,7 +71,7 @@ class HeliTrackApplicationTests {
 
   @Test
   void readinessTurnsDownWhenDatabaseStopsAndRecoversWithoutRestart() throws Exception {
-    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    MockMvc mockMvc = signedIn();
 
     // 1. Both probes start UP with a reachable database.
     mockMvc
@@ -111,7 +111,7 @@ class HeliTrackApplicationTests {
 
   @Test
   void feedStaleStatusIsVisibleToOperatorsWhileServiceProbesStayUp() throws Exception {
-    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    MockMvc mockMvc = signedIn();
     java.time.Instant now = java.time.Instant.now();
 
     // Record 3 consecutive failed polls (HT-ING-02) -> feed becomes STALE.
@@ -149,6 +149,13 @@ class HeliTrackApplicationTests {
         .perform(get("/actuator/health"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.components.openskyFeed.status").value("UP"));
+  }
+
+  /** Only somebody who is signed in sees the parts (Sub-Task 3.6.1). */
+  private MockMvc signedIn() {
+    return MockMvcBuilders.webAppContextSetup(webApplicationContext)
+        .defaultRequest(get("/").principal(() -> "op-7"))
+        .build();
   }
 
   @TestConfiguration
