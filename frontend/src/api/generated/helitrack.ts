@@ -12,6 +12,7 @@ import type {
   FeedHealthSnapshot,
   FileFlightRequest,
   FlightPlace,
+  FlightReportRequest,
   FlightTimeRequest,
   IdentityChangeView,
   InterferenceResponse,
@@ -851,6 +852,71 @@ export const departOffshoreFlight = async (flightId: string,
 
   const data: departOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as departOffshoreFlightResponse
+}
+
+
+
+export type reportOffshoreFlightResponse200 = {
+  data: OffshoreFlightView
+  status: 200
+}
+
+export type reportOffshoreFlightResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type reportOffshoreFlightResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type reportOffshoreFlightResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type reportOffshoreFlightResponse503 = {
+  data: ProblemDetail
+  status: 503
+}
+
+export type reportOffshoreFlightResponseSuccess = (reportOffshoreFlightResponse200) & {
+  headers: Headers;
+};
+export type reportOffshoreFlightResponseError = (reportOffshoreFlightResponse400 | reportOffshoreFlightResponse404 | reportOffshoreFlightResponse409 | reportOffshoreFlightResponse503) & {
+  headers: Headers;
+};
+
+export type reportOffshoreFlightResponse = (reportOffshoreFlightResponseSuccess | reportOffshoreFlightResponseError)
+
+export const getReportOffshoreFlightUrl = (flightId: string,) => {
+
+
+
+
+  return `/api/v1/offshore-flights/${flightId}/report`
+}
+
+/**
+ * Position, landing, take-off, operations normal, or start and end of radar service. Moves the time of the next expected call.
+ * @summary Record what the crew reported on the way
+ */
+export const reportOffshoreFlight = async (flightId: string,
+    flightReportRequest: FlightReportRequest, options?: RequestInit): Promise<reportOffshoreFlightResponse> => {
+
+  const res = await fetch(getReportOffshoreFlightUrl(flightId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', flightReportRequest, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reportOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as reportOffshoreFlightResponse
 }
 
 

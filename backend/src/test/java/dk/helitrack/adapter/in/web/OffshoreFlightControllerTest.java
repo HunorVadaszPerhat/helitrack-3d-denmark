@@ -10,6 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
 import dk.helitrack.application.offshore.OffshoreFlightService;
+import dk.helitrack.application.offshore.OffshoreProgressService;
+import dk.helitrack.application.traffic.InMemoryTrackStore;
+import dk.helitrack.domain.offshore.FlightMonitor;
+import dk.helitrack.domain.offshore.MonitoringRules;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,11 +40,15 @@ class OffshoreFlightControllerTest {
       "{\"version\": %d, \"at\": \"2027-01-02T10:00:00Z\", \"operatorId\": \"op-7\"}";
 
   private final FakeOffshoreFlightLog log = new FakeOffshoreFlightLog();
+  private final Clock clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC);
   private final MockMvc mockMvc =
       MockMvcBuilders.standaloneSetup(
               new OffshoreFlightController(
-                  new OffshoreFlightService(
-                      log, Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC)),
+                  new OffshoreFlightService(log, clock),
+                  new OffshoreProgressService(
+                      new InMemoryTrackStore(clock),
+                      new FlightMonitor(MonitoringRules.DENMARK),
+                      clock),
                   "SIM-DECK 56.00 7.70"))
           .setControllerAdvice(new ApiProblemExceptionHandler())
           .build();
@@ -77,6 +85,37 @@ class OffshoreFlightControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].version").value(4));
+  }
+
+  @Test
+  @DisplayName("3.5.2: each answer says which call is expected next, and reports move it")
+  void reports() throws Exception {
+    send("", file(COMPLETE.replace("\"peopleOnBoard\"", "\"cruiseKnots\": 130, \"peopleOnBoard\"")))
+        .andExpect(jsonPath("$.progress").isEmpty())
+        .andExpect(jsonPath("$.pointOfNoReturn.returnTo").value("EKEB"));
+    String flight = "/" + log.versions.getFirst().id();
+    send(flight + "/depart", TIME.formatted(1).replace("10:00", "09:30"))
+        .andExpect(jsonPath("$.progress.nextCall.kind").value("OPERATIONS_NORMAL"))
+        .andExpect(jsonPath("$.progress.nextCall.expectedAt").value("2027-01-02T09:45:00Z"))
+        .andExpect(jsonPath("$.progress.nextCall.secondsLeft").value(-900))
+        .andExpect(jsonPath("$.progress.trackCheck").value("NO_TRACK"));
+
+    String report =
+        "{\"version\": 2, \"at\": \"2027-01-02T10:00:00Z\", \"operatorId\": \"op-7\", \"kind\": ";
+    send(flight + "/report", report + "\"OPERATIONS_NORMAL\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(3))
+        .andExpect(jsonPath("$.progress.nextCall.secondsLeft").value(900));
+
+    report = report.replace("2,", "3,");
+    expectProblem(send(flight + "/report", report + "\"HELLO\"}"), 400, "HT_INVALID_PARAMETER");
+    expectProblem(send(flight + "/report", report + "null}"), 400, "HT_INVALID_FLIGHT_PLAN");
+    expectProblem(
+        send(flight + "/report", report + "\"LANDING\", \"stop\": 1}"),
+        400,
+        "HT_INVALID_FLIGHT_PLAN");
+    expectProblem(
+        send(flight + "/report", report + "\"TAKE_OFF\"}"), 409, "HT_FLIGHT_STEP_REFUSED");
   }
 
   @Test

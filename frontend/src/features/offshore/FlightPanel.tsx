@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import {
-  arriveOffshoreFlight,
-  cancelOffshoreFlight,
-  departOffshoreFlight,
-} from '../../api/generated/helitrack';
+import { cancelOffshoreFlight, departOffshoreFlight } from '../../api/generated/helitrack';
 import type {
   FlightRequirement,
   OffshoreFlightView,
   ProblemDetail,
 } from '../../api/generated/model';
 import { Field, UtcInput } from './FlightPlanForm';
+import { FlightProgress, PointOfNoReturn } from './FlightProgress';
+import { ReportForm } from './ReportForm';
 import { beyondFuel, formatUtcMinute, fromUtcInput, toUtcInput } from './flightPlanModel';
 
 const REQUIREMENT_TEXT: Record<FlightRequirement, string> = {
@@ -24,10 +22,10 @@ interface FlightPanelProps {
   onEdit: () => void;
 }
 
-type Answer = { status: 200; data: OffshoreFlightView } | { status: number; data: ProblemDetail };
+export type Answer = { status: 200; data: OffshoreFlightView } | { status: number; data: ProblemDetail };
 
 /**
- * One offshore flight with its next step (Sub-Task 3.5.1). Give it a key per flight and version, so
+ * One offshore flight with its progress and its next step (Sub-Tasks 3.5.1 and 3.5.2). Give it a key per flight and version, so
  * that a time typed for one step is never used for the next.
  */
 export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPanelProps) {
@@ -56,14 +54,10 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
     setBusy(false);
   };
 
-  const record = () => {
-    const request = { version: flight.version, at: fromUtcInput(time), operatorId };
+  const depart = () =>
     void send(
-      planned
-        ? departOffshoreFlight(flight.id, request)
-        : arriveOffshoreFlight(flight.id, request)
+      departOffshoreFlight(flight.id, { version: flight.version, at: fromUtcInput(time), operatorId })
     );
-  };
 
   return (
     <section className="ht-detail-panel" aria-label={`Flight ${flight.callsign}`}>
@@ -76,6 +70,7 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
           Cannot depart. Missing: {flight.missing.map((item) => REQUIREMENT_TEXT[item]).join(', ')}
         </p>
       )}
+      <FlightProgress flight={flight} />
       <dl className="ht-detail-grid">
         <div>
           <dt>Aircraft is</dt>
@@ -93,6 +88,14 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
           <dt>Fuel until</dt>
           <dd>{flight.fuelUntil ? formatUtcMinute(flight.fuelUntil) : 'unknown'}</dd>
         </div>
+        {open && (
+          <div>
+            <dt>Point of no return</dt>
+            <dd>
+              <PointOfNoReturn flight={flight} />
+            </dd>
+          </div>
+        )}
         {flight.closedAt && (
           <div>
             <dt>{flight.status === 'ARRIVED' ? 'Arrived' : 'Cancelled'}</dt>
@@ -108,10 +111,14 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
       </dl>
       <h3>Route from {flight.departure.name}</h3>
       <ol aria-label="Route">
-        {flight.stops.map((stop) => (
+        {flight.stops.map((stop, index) => (
           <li key={stop.minutesFromDeparture}>
-            <strong>{stop.place.name}</strong> ({stop.place.kind.toLowerCase()}) ETA{' '}
-            {formatUtcMinute(stop.eta)}
+            <strong>{stop.place.name}</strong> ({stop.place.kind.toLowerCase()}){' '}
+            {stop.reachedAt
+              ? `reached ${formatUtcMinute(stop.reachedAt)}`
+              : index < (flight.progress?.reachedStops ?? 0)
+                ? 'left out or not reported'
+                : `ETA ${formatUtcMinute(stop.eta)}`}
           </li>
         ))}
       </ol>
@@ -122,15 +129,23 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
         </p>
       )}
 
-      {open && (
+      {flight.status === 'ACTIVE' && (
+        <ReportForm
+          flight={flight}
+          operatorId={operatorId}
+          disabled={busy || noOperator}
+          send={(action) => void send(action)}
+        />
+      )}
+      {planned && (
         <form
           className="ht-identity-form"
           onSubmit={(event) => {
             event.preventDefault();
-            record();
+            depart();
           }}
         >
-          <Field label={planned ? 'Take-off (UTC)' : 'Arrival (UTC)'}>
+          <Field label="Take-off (UTC)">
             <UtcInput value={time} onChange={setTime} />
           </Field>
           <button type="button" className="ht-button" onClick={() => setTime(toUtcInput(new Date()))}>
@@ -139,9 +154,9 @@ export function FlightPanel({ flight, operatorId, onChanged, onEdit }: FlightPan
           <button
             type="submit"
             className="ht-button"
-            disabled={busy || noOperator || time === '' || (planned && flight.missing.length > 0)}
+            disabled={busy || noOperator || time === '' || flight.missing.length > 0}
           >
-            {planned ? 'Record take-off' : 'Record arrival'}
+            Record take-off
           </button>
         </form>
       )}

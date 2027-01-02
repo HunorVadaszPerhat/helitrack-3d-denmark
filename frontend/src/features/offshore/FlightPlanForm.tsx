@@ -38,6 +38,7 @@ export function FlightPlanForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const active = flight?.status === 'ACTIVE' ? flight : null;
+  const reached = active?.progress?.reachedStops ?? 0;
 
   const change = (part: Partial<PlanInput>) => setPlan((before) => ({ ...before, ...part }));
   const changeStop = (key: number, part: Partial<StopInput>) =>
@@ -107,9 +108,10 @@ export function FlightPlanForm({
       </fieldset>
 
       {plan.stops.map((stop, index) => (
-        <fieldset key={stop.key}>
+        <fieldset key={stop.key} disabled={index < reached}>
           <legend>
             {index === plan.stops.length - 1 ? 'Destination' : `Stop ${index + 1}`}
+            {index < reached && ' (reached)'}
           </legend>
           <PlaceFields
             label="Place"
@@ -138,6 +140,12 @@ export function FlightPlanForm({
           )}
         </fieldset>
       ))}
+      {active && (
+        <p className="ht-muted">
+          Minutes as in the plan: the present delay is added to them. If only the estimate has
+          changed, record a report instead.
+        </p>
+      )}
       <button
         type="button"
         className="ht-button"
@@ -165,6 +173,15 @@ export function FlightPlanForm({
             required={active !== null}
             value={plan.peopleOnBoard}
             onChange={(e) => change({ peopleOnBoard: e.target.value })}
+          />
+        </Field>
+        <Field label="Cruise airspeed (kt, for the point of no return)">
+          <input
+            type="number"
+            min={50}
+            max={200}
+            value={plan.cruiseKnots}
+            onChange={(e) => change({ cruiseKnots: e.target.value })}
           />
         </Field>
         <p className="ht-muted">
@@ -279,13 +296,15 @@ function PlaceFields({
 export function UtcInput({
   value,
   onChange,
+  required = true,
 }: {
   value: string;
   onChange: (value: string) => void;
+  required?: boolean;
 }) {
   return (
     <input
-      required
+      required={required}
       pattern="\d{4}-\d{2}-\d{2} [0-2]\d:[0-5]\d"
       title="Year-month-day hour:minute in UTC, for example 2027-01-02 14:30"
       placeholder="YYYY-MM-DD HH:MM"

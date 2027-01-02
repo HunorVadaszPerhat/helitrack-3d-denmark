@@ -645,3 +645,28 @@ body {
 .ht-plan-form fieldset + .ht-button {
   margin-bottom: 0.75rem;
 }
+
+.ht-flight-progress {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ht-border);
+  border-radius: 0.35rem;
+}
+
+.ht-flight-progress dt {
+  color: var(--ht-text-muted);
+}
+
+.ht-flight-progress dd {
+  margin: 0;
+}
+
+.ht-call-overdue {
+  padding: 0 0.3rem;
+  border: 2px solid var(--ht-danger);
+  border-radius: 0.25rem;
+  white-space: nowrap;
+}

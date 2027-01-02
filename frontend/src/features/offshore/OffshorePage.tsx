@@ -4,9 +4,10 @@ import type { FlightPlace, OffshoreFlightView } from '../../api/generated/model'
 import { FlightPanel } from './FlightPanel';
 import { Field, FlightPlanForm } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
+import { NextCall } from './NextCall';
 import { useOffshoreFlights } from './useOffshoreFlights';
 
-/** Plans, departures and arrivals of offshore flights (Sub-Task 3.5.1). */
+/** Offshore flights from the plan to the arrival (Sub-Tasks 3.5.1 and 3.5.2). */
 export function OffshorePage() {
   const { flights, error, reload } = useOffshoreFlights();
   const [places, setPlaces] = useState<FlightPlace[]>([]);
@@ -30,7 +31,7 @@ export function OffshorePage() {
   }, []);
 
   const listed = flights?.find(({ id }) => id === selected?.id);
-  const shown = listed && selected && listed.version > selected.version ? listed : selected;
+  const shown = listed && selected && listed.version >= selected.version ? listed : selected;
 
   const show = (flight: OffshoreFlightView) => {
     setSelected(flight);
@@ -114,6 +115,7 @@ function FlightTable({
           <tr>
             <th scope="col">Callsign</th>
             <th scope="col">Status</th>
+            <th scope="col">Next call</th>
             <th scope="col">Route</th>
             <th scope="col">Departure</th>
             <th scope="col">Last ETA</th>
@@ -124,7 +126,7 @@ function FlightTable({
         <tbody>
           {!flights?.length && (
             <tr>
-              <td colSpan={7} className="ht-empty-row">
+              <td colSpan={8} className="ht-empty-row">
                 {flights ? 'There are no offshore flights.' : 'No answer from the server yet.'}
               </td>
             </tr>
@@ -148,6 +150,9 @@ function FlightTable({
               </td>
               <td>
                 <strong>{flight.status}</strong>
+              </td>
+              <td>
+                <NextCall flight={flight} />
               </td>
               <td>
                 {[flight.departure, ...flight.stops.map(({ place }) => place)]

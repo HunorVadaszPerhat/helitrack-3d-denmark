@@ -5,18 +5,23 @@ import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.OffshoreFlight.Status;
 import dk.helitrack.domain.offshore.Place;
+import dk.helitrack.domain.offshore.Progress;
 import dk.helitrack.domain.offshore.RouteStop;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -30,7 +35,9 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
       """
       f.flight_id, f.version, f.status, f.callsign, f.provenance, f.planned_departure,
       f.endurance_minutes, f.people_on_board, f.departed_at, f.closed_at, f.changed_by,
-      f.changed_at, s.kind, s.name, s.latitude, s.longitude, s.minutes_from_departure
+      f.changed_at, f.cruise_knots, f.report, f.last_report_at, f.took_off_at, f.on_deck,
+      f.radar_service, f.delay_seconds, s.stop, s.kind, s.name, s.latitude, s.longitude,
+      s.minutes_from_departure, s.reached_at
       """;
 
   private final JdbcTemplate jdbcTemplate;
@@ -43,13 +50,16 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
   @Transactional
   public boolean append(OffshoreFlight flight) {
     FlightPlan plan = flight.plan();
+    Progress progress = flight.progress();
     int added =
         jdbcTemplate.update(
             """
             INSERT INTO offshore_flight (
               flight_id, version, status, callsign, provenance, planned_departure,
-              endurance_minutes, people_on_board, departed_at, closed_at, changed_by, changed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              endurance_minutes, people_on_board, departed_at, closed_at, changed_by, changed_at,
+              cruise_knots, report, last_report_at, took_off_at, on_deck, radar_service,
+              delay_seconds
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (flight_id, version) DO NOTHING
             """,
             flight.id(),
@@ -63,7 +73,14 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
             utc(flight.departedAt()),
             utc(flight.closedAt()),
             flight.changedBy(),
-            utc(flight.changedAt()));
+            utc(flight.changedAt()),
+            plan.cruiseKnots(),
+            flight.report() == null ? null : flight.report().name(),
+            progress == null ? null : utc(progress.lastReportAt()),
+            progress == null ? null : utc(progress.tookOffAt()),
+            progress != null && progress.onDeck(),
+            progress != null && progress.radarService(),
+            progress == null ? 0 : progress.delay().toSeconds());
     if (added == 0) {
       return false;
     }
@@ -81,14 +98,16 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
             place.name(),
             place.position().latitudeDegrees(),
             place.position().longitudeDegrees(),
-            stop.minutesFromDeparture()
+            stop.minutesFromDeparture(),
+            progress == null ? null : utc(progress.reachedAt().get(rows.size()))
           });
     }
     jdbcTemplate.batchUpdate(
         """
         INSERT INTO offshore_flight_stop (
-          flight_id, version, stop, kind, name, latitude, longitude, minutes_from_departure
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          flight_id, version, stop, kind, name, latitude, longitude, minutes_from_departure,
+          reached_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         rows);
     return true;
@@ -138,11 +157,16 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
           while (more) {
             Head head = Head.of(rs);
             List<RouteStop> route = new ArrayList<>();
+            SortedMap<Integer, Instant> reached = new TreeMap<>();
             do {
               route.add(stop(rs));
+              Instant reachedAt = instant(rs, "reached_at");
+              if (reachedAt != null) {
+                reached.put(rs.getInt("stop"), reachedAt);
+              }
               more = rs.next();
             } while (more && rs.getObject("flight_id", UUID.class).equals(head.id));
-            flights.add(head.withRoute(route));
+            flights.add(head.with(route, reached));
           }
           return flights;
         },
@@ -161,7 +185,14 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
       Instant departedAt,
       Instant closedAt,
       String changedBy,
-      Instant changedAt) {
+      Instant changedAt,
+      Integer cruiseKnots,
+      FlightReport.Kind report,
+      Instant lastReportAt,
+      Instant tookOffAt,
+      boolean onDeck,
+      boolean radarService,
+      Duration delay) {
 
     static Head of(ResultSet rs) throws SQLException {
       return new Head(
@@ -176,10 +207,19 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
           instant(rs, "departed_at"),
           instant(rs, "closed_at"),
           rs.getString("changed_by"),
-          instant(rs, "changed_at"));
+          instant(rs, "changed_at"),
+          rs.getObject("cruise_knots", Integer.class),
+          rs.getString("report") == null
+              ? null
+              : FlightReport.Kind.valueOf(rs.getString("report")),
+          instant(rs, "last_report_at"),
+          instant(rs, "took_off_at"),
+          rs.getBoolean("on_deck"),
+          rs.getBoolean("radar_service"),
+          Duration.ofSeconds(rs.getInt("delay_seconds")));
     }
 
-    OffshoreFlight withRoute(List<RouteStop> route) {
+    OffshoreFlight with(List<RouteStop> route, SortedMap<Integer, Instant> reached) {
       return new OffshoreFlight(
           id,
           version,
@@ -191,9 +231,21 @@ public class JdbcOffshoreFlightLog implements OffshoreFlightLog {
               route.getFirst().place(),
               route.subList(1, route.size()),
               enduranceMinutes,
-              peopleOnBoard),
+              peopleOnBoard,
+              cruiseKnots),
           departedAt,
           closedAt,
+          // Flights from before V9 have no times of their own.
+          departedAt == null
+              ? null
+              : new Progress(
+                  reached,
+                  tookOffAt == null ? departedAt : tookOffAt,
+                  lastReportAt == null ? departedAt : lastReportAt,
+                  onDeck,
+                  radarService,
+                  delay),
+          report,
           changedBy,
           changedAt);
     }

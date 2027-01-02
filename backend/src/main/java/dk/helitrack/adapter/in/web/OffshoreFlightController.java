@@ -2,15 +2,19 @@ package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.offshore.OffshoreFlightService;
+import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.domain.altimetry.Aerodrome;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.obstacle.Utm32Projection;
+import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
+import dk.helitrack.domain.offshore.Progress;
 import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.terrain.Helideck;
 import java.time.Instant;
@@ -18,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Plans, departures and arrivals of offshore flights (Sub-Task 3.5.1).
+ * Plans, departures, reports and arrivals of offshore flights (Sub-Tasks 3.5.1 and 3.5.2).
  *
  * <p>The number of people on board is a count. Names are not part of the contract, so the backend
  * drops them if somebody sends them ({@code HT-OFF-03}).
@@ -38,11 +43,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class OffshoreFlightController {
 
   private final OffshoreFlightService service;
+  private final OffshoreProgressService progress;
   private final List<FlightPlace> knownPlaces;
 
   public OffshoreFlightController(
-      OffshoreFlightService service, @Value("${helitrack.terrain.helidecks}") String helidecks) {
+      OffshoreFlightService service,
+      OffshoreProgressService progress,
+      @Value("${helitrack.terrain.helidecks}") String helidecks) {
     this.service = Objects.requireNonNull(service, "service must not be null");
+    this.progress = Objects.requireNonNull(progress, "progress must not be null");
     this.knownPlaces =
         Stream.concat(
                 Aerodrome.DANISH.stream()
@@ -68,7 +77,8 @@ public class OffshoreFlightController {
       FlightPlace departure,
       List<FlightStop> stops,
       Integer enduranceMinutes,
-      Integer peopleOnBoard) {}
+      Integer peopleOnBoard,
+      Integer cruiseKnots) {}
 
   public record FileFlightRequest(FlightPlanRequest plan, String operatorId) {}
 
@@ -77,9 +87,76 @@ public class OffshoreFlightController {
 
   public record FlightTimeRequest(int version, Instant at, String operatorId) {}
 
+  /**
+   * @param stop number on the route, from 1; for POSITION and LANDING
+   * @param nextEstimate for the next stop; null if the crew gave no new one
+   */
+  public record FlightReportRequest(
+      int version,
+      FlightReport.Kind kind,
+      Instant at,
+      Integer stop,
+      Instant nextEstimate,
+      String operatorId) {}
+
   public record CancelFlightRequest(int version, String operatorId) {}
 
-  public record FlightStopView(FlightPlace place, int minutesFromDeparture, Instant eta) {}
+  public record FlightStopView(
+      FlightPlace place, int minutesFromDeparture, Instant eta, Instant reachedAt) {}
+
+  /** The seconds come from the clock of the server. The one of the browser may be wrong. */
+  public record ExpectedCallView(
+      FlightMonitor.CallKind kind, int stop, Instant expectedAt, long secondsLeft) {}
+
+  public record FlightProgressView(
+      ExpectedCallView nextCall,
+      Instant lastReportAt,
+      int reachedStops,
+      boolean onDeck,
+      boolean radarService,
+      long delaySeconds,
+      OffshoreProgressService.TrackCheck trackCheck,
+      Instant trackEta,
+      Long trackLaterSeconds,
+      boolean newEstimateNeeded) {
+
+    static FlightProgressView of(OffshoreFlight flight, OffshoreProgressService.View view) {
+      if (view.nextCall() == null) {
+        return null;
+      }
+      Progress progress = flight.progress();
+      FlightMonitor.TrackEstimate track = view.trackEstimate();
+      return new FlightProgressView(
+          new ExpectedCallView(
+              view.nextCall().kind(),
+              view.nextCall().stop(),
+              view.nextCall().at(),
+              view.untilCall().toSeconds()),
+          progress.lastReportAt(),
+          progress.reached(),
+          progress.onDeck(),
+          progress.radarService(),
+          progress.delay().toSeconds(),
+          view.trackCheck(),
+          track == null ? null : track.eta(),
+          track == null ? null : track.later().toSeconds(),
+          track != null && track.newEstimateNeeded());
+    }
+  }
+
+  public record PointOfNoReturnView(
+      FlightMonitor.ReturnState state, String returnTo, Instant at, Double nauticalMiles) {
+
+    static PointOfNoReturnView of(FlightMonitor.PointOfNoReturn point) {
+      return point == null
+          ? null
+          : new PointOfNoReturnView(
+              point.state(),
+              point.returnTo().name(),
+              point.at(),
+              point.nauticalMiles() == null ? null : Math.round(point.nauticalMiles() * 10) / 10.0);
+    }
+  }
 
   public record OffshoreFlightView(
       UUID id,
@@ -95,11 +172,14 @@ public class OffshoreFlightController {
       Integer enduranceMinutes,
       Instant fuelUntil,
       Integer peopleOnBoard,
+      Integer cruiseKnots,
+      FlightProgressView progress,
+      PointOfNoReturnView pointOfNoReturn,
       Set<FlightPlan.Required> missing,
       String changedBy,
       Instant changedAt) {
 
-    static OffshoreFlightView of(OffshoreFlight flight) {
+    static OffshoreFlightView of(OffshoreFlight flight, OffshoreProgressService.View view) {
       FlightPlan plan = flight.plan();
       return new OffshoreFlightView(
           flight.id(),
@@ -111,15 +191,23 @@ public class OffshoreFlightController {
           flight.departedAt(),
           flight.closedAt(),
           place(plan.departure()),
-          plan.stops().stream()
-              .map(
-                  stop ->
+          IntStream.rangeClosed(1, plan.stops().size())
+              .mapToObj(
+                  number ->
                       new FlightStopView(
-                          place(stop.place()), stop.minutesFromDeparture(), flight.eta(stop)))
+                          place(flight.place(number)),
+                          plan.stops().get(number - 1).minutesFromDeparture(),
+                          flight.eta(number),
+                          flight.progress() == null
+                              ? null
+                              : flight.progress().reachedAt().get(number)))
               .toList(),
           plan.enduranceMinutes(),
           flight.fuelUntil(),
           plan.peopleOnBoard(),
+          plan.cruiseKnots(),
+          FlightProgressView.of(flight, view),
+          PointOfNoReturnView.of(view.pointOfNoReturn()),
           plan.missing(),
           flight.changedBy(),
           flight.changedAt());
@@ -128,7 +216,7 @@ public class OffshoreFlightController {
 
   @GetMapping
   public List<OffshoreFlightView> list() {
-    return service.list().stream().map(OffshoreFlightView::of).toList();
+    return service.list().stream().map(this::view).toList();
   }
 
   /** Aerodromes, and the helidecks from the settings, so that nobody has to type positions. */
@@ -139,32 +227,54 @@ public class OffshoreFlightController {
 
   @PostMapping
   public OffshoreFlightView file(@RequestBody FileFlightRequest request) {
-    return OffshoreFlightView.of(service.file(plan(request.plan()), request.operatorId()));
+    return view(service.file(plan(request.plan()), request.operatorId()));
   }
 
   @PostMapping("/{id}/revise")
   public OffshoreFlightView revise(
       @PathVariable UUID id, @RequestBody ReviseFlightRequest request) {
-    return OffshoreFlightView.of(
+    return view(
         service.revise(id, request.version(), plan(request.plan()), request.operatorId()));
   }
 
   @PostMapping("/{id}/depart")
   public OffshoreFlightView depart(@PathVariable UUID id, @RequestBody FlightTimeRequest request) {
-    return OffshoreFlightView.of(
+    return view(
         service.depart(id, request.version(), request.at(), request.operatorId()));
+  }
+
+  /** What the crew reported on the way (Sub-Task 3.5.2). */
+  @PostMapping("/{id}/report")
+  public OffshoreFlightView report(
+      @PathVariable UUID id, @RequestBody FlightReportRequest request) {
+    return view(
+        service.report(id, request.version(), report(request), request.operatorId()));
   }
 
   @PostMapping("/{id}/arrive")
   public OffshoreFlightView arrive(@PathVariable UUID id, @RequestBody FlightTimeRequest request) {
-    return OffshoreFlightView.of(
+    return view(
         service.arrive(id, request.version(), request.at(), request.operatorId()));
   }
 
   @PostMapping("/{id}/cancel")
   public OffshoreFlightView cancel(
       @PathVariable UUID id, @RequestBody CancelFlightRequest request) {
-    return OffshoreFlightView.of(service.cancel(id, request.version(), request.operatorId()));
+    return view(service.cancel(id, request.version(), request.operatorId()));
+  }
+
+  private OffshoreFlightView view(OffshoreFlight flight) {
+    return OffshoreFlightView.of(flight, progress.view(flight));
+  }
+
+  private static FlightReport report(FlightReportRequest request) {
+    try {
+      return new FlightReport(
+          request.kind(), request.at(), request.stop(), request.nextEstimate());
+    } catch (IllegalArgumentException ex) {
+      throw new OffshoreFlightException(
+          ApiErrorCode.HT_INVALID_FLIGHT_PLAN, ex.getMessage(), ex);
+    }
   }
 
   private static FlightPlan plan(FlightPlanRequest request) {
@@ -181,7 +291,8 @@ public class OffshoreFlightController {
               ? null
               : request.stops().stream().map(OffshoreFlightController::stop).toList(),
           request.enduranceMinutes(),
-          request.peopleOnBoard());
+          request.peopleOnBoard(),
+          request.cruiseKnots());
     } catch (IllegalArgumentException ex) {
       throw new OffshoreFlightException(
           ApiErrorCode.HT_INVALID_FLIGHT_PLAN, ex.getMessage(), ex);

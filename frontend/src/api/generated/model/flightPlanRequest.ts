@@ -42,4 +42,11 @@ export interface FlightPlanRequest {
      * @nullable
      */
   peopleOnBoard: number | null;
+  /**
+     * True airspeed, for the point of no return. Null if not known.
+     * @minimum 50
+     * @maximum 200
+     * @nullable
+     */
+  cruiseKnots?: number | null;
 }

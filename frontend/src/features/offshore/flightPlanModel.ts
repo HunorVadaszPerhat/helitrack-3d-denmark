@@ -29,6 +29,7 @@ export interface PlanInput {
   stops: StopInput[];
   enduranceMinutes: string;
   peopleOnBoard: string;
+  cruiseKnots: string;
 }
 
 export const emptyPlace = (kind: PlaceKind): PlaceInput => ({
@@ -53,6 +54,7 @@ export const emptyPlan = (): PlanInput => ({
   stops: [emptyStop()],
   enduranceMinutes: '',
   peopleOnBoard: '',
+  cruiseKnots: '',
 });
 
 export const placeInput = (place: FlightPlace): PlaceInput => ({
@@ -74,6 +76,7 @@ export function planOf(flight: OffshoreFlightView): PlanInput {
     })),
     enduranceMinutes: String(flight.enduranceMinutes ?? ''),
     peopleOnBoard: String(flight.peopleOnBoard ?? ''),
+    cruiseKnots: String(flight.cruiseKnots ?? ''),
   };
 }
 
@@ -96,6 +99,7 @@ export function toRequest(plan: PlanInput, active: OffshoreFlightView | null): F
     })),
     enduranceMinutes: optionalNumber(plan.enduranceMinutes),
     peopleOnBoard: optionalNumber(plan.peopleOnBoard),
+    cruiseKnots: optionalNumber(plan.cruiseKnots),
   };
 }
 
@@ -119,11 +123,12 @@ export function formatUtcMinute(time: string | null, now: Date = new Date()): st
   return text.slice(0, 10) === toUtcInput(now).slice(0, 10) ? clock : `${DAY.format(new Date(time))} ${clock}`;
 }
 
-/** Landings that the fuel on board at the take-off does not reach. */
+/** Landings ahead that the fuel does not reach, by the present estimates. */
 export function beyondFuel(flight: OffshoreFlightView): string[] {
-  const endurance = flight.enduranceMinutes;
-  if (endurance === null) return [];
+  const fuelUntil = flight.fuelUntil;
+  if (fuelUntil === null) return [];
   return flight.stops
-    .filter((stop) => stop.place.kind !== 'POINT' && stop.minutesFromDeparture > endurance)
+    .slice(flight.progress?.reachedStops ?? 0)
+    .filter((stop) => stop.place.kind !== 'POINT' && Date.parse(stop.eta) > Date.parse(fuelUntil))
     .map((stop) => stop.place.name);
 }

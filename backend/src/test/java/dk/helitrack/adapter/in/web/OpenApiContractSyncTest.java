@@ -11,6 +11,7 @@ import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
 import dk.helitrack.application.interference.InterferenceService;
 import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
 import dk.helitrack.application.offshore.OffshoreFlightService;
+import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.tactical.ExternalContact;
 import dk.helitrack.application.tactical.ReleasePolicy;
 import dk.helitrack.application.tactical.TacticalExchangeService;
@@ -43,7 +44,10 @@ import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
+import dk.helitrack.domain.offshore.MonitoringRules;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
@@ -351,11 +355,18 @@ class OpenApiContractSyncTest {
             List.of(
                 new RouteStop(
                     new Place(Place.Kind.HELIDECK, "Deck-A", Wgs84Position.of(55.7, 4.8)), 64)),
-            null,
-            null),
+            200,
+            12,
+            130),
         "op-7");
+    service.depart(service.list().getFirst().id(), 1, NOW, "op-7");
+    OffshoreProgressService progress =
+        new OffshoreProgressService(
+            new InMemoryTrackStore(Clock.fixed(NOW, ZoneOffset.UTC)),
+            new FlightMonitor(MonitoringRules.DENMARK),
+            Clock.fixed(NOW, ZoneOffset.UTC));
     String body =
-        MockMvcBuilders.standaloneSetup(new OffshoreFlightController(service, ""))
+        MockMvcBuilders.standaloneSetup(new OffshoreFlightController(service, progress, ""))
             .build()
             .perform(get("/api/v1/offshore-flights"))
             .andExpect(status().isOk())
@@ -365,6 +376,12 @@ class OpenApiContractSyncTest {
 
     JsonNode flight = JSON.readTree(body).get(0);
     assertThat(fieldNames(flight)).isEqualTo(schemaPropertyNames("OffshoreFlightView"));
+    JsonNode following = flight.path("progress");
+    assertThat(fieldNames(following)).isEqualTo(schemaPropertyNames("FlightProgressView"));
+    assertThat(fieldNames(following.path("nextCall")))
+        .isEqualTo(schemaPropertyNames("ExpectedCallView"));
+    assertThat(fieldNames(flight.path("pointOfNoReturn")))
+        .isEqualTo(schemaPropertyNames("PointOfNoReturnView"));
     JsonNode stop = flight.path("stops").get(0);
     assertThat(fieldNames(stop)).isEqualTo(schemaPropertyNames("FlightStopView"));
     assertThat(fieldNames(stop.path("place"))).isEqualTo(schemaPropertyNames("FlightPlace"));
@@ -375,6 +392,7 @@ class OpenApiContractSyncTest {
             OffshoreFlightController.FileFlightRequest.class,
             OffshoreFlightController.ReviseFlightRequest.class,
             OffshoreFlightController.FlightTimeRequest.class,
+            OffshoreFlightController.FlightReportRequest.class,
             OffshoreFlightController.CancelFlightRequest.class)) {
       assertThat(
               Arrays.stream(request.getRecordComponents())
@@ -403,6 +421,10 @@ class OpenApiContractSyncTest {
     assertEnumSync("PlaceKind", Place.Kind.values());
     assertEnumSync("OffshoreFlightStatus", OffshoreFlight.Status.values());
     assertEnumSync("FlightRequirement", FlightPlan.Required.values());
+    assertEnumSync("FlightReportKind", FlightReport.Kind.values());
+    assertEnumSync("ExpectedCallKind", FlightMonitor.CallKind.values());
+    assertEnumSync("TrackCheck", OffshoreProgressService.TrackCheck.values());
+    assertEnumSync("ReturnState", FlightMonitor.ReturnState.values());
     assertEnumSync("TerrainWarningState", TerrainWarningService.WarningState.values());
   }
 

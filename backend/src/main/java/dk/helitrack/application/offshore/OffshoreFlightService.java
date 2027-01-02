@@ -2,6 +2,7 @@ package dk.helitrack.application.offshore;
 
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.OffshoreFlight.Status;
 import java.time.Clock;
@@ -76,6 +77,11 @@ public final class OffshoreFlightService {
         });
   }
 
+  /** What the crew reported on the way (Sub-Task 3.5.2). */
+  public OffshoreFlight report(UUID id, int version, FlightReport report, String operator) {
+    return change(id, version, flight -> flight.report(report, operator, now()));
+  }
+
   public OffshoreFlight arrive(UUID id, int version, Instant arrival, String operator) {
     return change(id, version, flight -> flight.arrive(arrival, operator, now()));
   }
@@ -126,11 +132,12 @@ public final class OffshoreFlightService {
       throw changedByOther(next);
     }
     log.info(
-        "Offshore flight {} [{}] is {}, version {}, by {}",
+        "Offshore flight {} [{}] is {}, version {}{}, by {}",
         next.plan().callsign().value(),
         next.plan().provenance(),
         next.status(),
         next.version(),
+        next.report() == null ? "" : ", reported " + next.report(),
         next.changedBy().replaceAll("\\p{Cntrl}", " "));
     return next;
   }

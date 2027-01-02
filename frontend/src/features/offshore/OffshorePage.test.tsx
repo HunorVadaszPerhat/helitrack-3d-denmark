@@ -1,7 +1,12 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api/generated/helitrack';
-import type { FlightPlace, OffshoreFlightView, ProblemDetail } from '../../api/generated/model';
+import type {
+  FlightPlace,
+  FlightProgressView,
+  OffshoreFlightView,
+  ProblemDetail,
+} from '../../api/generated/model';
 import { beyondFuel, formatUtcMinute, planOf, toRequest } from './flightPlanModel';
 import { OffshorePage } from './OffshorePage';
 
@@ -26,12 +31,15 @@ const PLANNED: OffshoreFlightView = {
   closedAt: null,
   departure: EKEB,
   stops: [
-    { place: DECK, minutesFromDeparture: 64, eta: '2027-01-02T11:34:00Z' },
-    { place: EKEB, minutesFromDeparture: 140, eta: '2027-01-02T12:50:00Z' },
+    { place: DECK, minutesFromDeparture: 64, eta: '2027-01-02T11:34:00Z', reachedAt: null },
+    { place: EKEB, minutesFromDeparture: 140, eta: '2027-01-02T12:50:00Z', reachedAt: null },
   ],
   enduranceMinutes: 200,
   fuelUntil: '2027-01-02T13:50:00Z',
   peopleOnBoard: null,
+  cruiseKnots: null,
+  progress: null,
+  pointOfNoReturn: null,
   missing: ['PEOPLE_ON_BOARD'],
   changedBy: 'op-7',
   changedAt: '2027-01-02T10:00:00Z',
@@ -42,6 +50,23 @@ const ACTIVE: OffshoreFlightView = {
   version: 3,
   status: 'ACTIVE',
   departedAt: '2027-01-02T10:40:30Z',
+  progress: {
+    nextCall: {
+      kind: 'OPERATIONS_NORMAL',
+      stop: 1,
+      expectedAt: '2027-01-02T10:55:30Z',
+      secondsLeft: 725,
+    },
+    lastReportAt: '2027-01-02T10:40:30Z',
+    reachedStops: 0,
+    onDeck: false,
+    radarService: false,
+    delaySeconds: 0,
+    trackCheck: 'NO_TRACK',
+    trackEta: null,
+    trackLaterSeconds: null,
+    newEstimateNeeded: false,
+  },
 };
 const problem = (status: 409, detail: string) => ({
   status,
@@ -94,14 +119,14 @@ describe('Offshore flights (3.5.1)', () => {
     type(/Take-off/, '2027-01-02 10:40');
     fireEvent.click(button('Record take-off'));
 
-    await screen.findByText('Record arrival');
+    await screen.findByRole('form', { name: 'Report' });
     expect(api.departOffshoreFlight).toHaveBeenCalledWith(COMPLETE.id, {
       version: 2,
       at: '2027-01-02T10:40:00Z',
       operatorId: 'op-7',
     });
     // The time of the take-off is gone, and an active flight cannot be cancelled.
-    expect((screen.getByLabelText(/Arrival/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/Time of the report/) as HTMLInputElement).value).toBe('');
     expect(screen.queryByRole('button', { name: 'Cancel flight' })).toBeNull();
   });
 
@@ -134,6 +159,7 @@ describe('Offshore flights (3.5.1)', () => {
         stops: [{ place: DECK, minutesFromDeparture: 64 }],
         enduranceMinutes: null,
         peopleOnBoard: null,
+        cruiseKnots: null,
       },
     });
   });
@@ -162,6 +188,91 @@ describe('Offshore flights (3.5.1)', () => {
   });
 });
 
+describe('Progress (3.5.2)', () => {
+  afterEach(() => vi.useRealTimers());
+  const withProgress = (part: Partial<FlightProgressView>): OffshoreFlightView => ({
+    ...ACTIVE,
+    progress: { ...ACTIVE.progress!, ...part },
+  });
+  const overview = () => screen.getByRole('table').textContent;
+
+  it('counts down by the clock of the server, and goes on without it', async () => {
+    vi.useFakeTimers({ now: new Date('2001-01-01T00:00:00Z') }); // A very wrong clock
+    listIs(structuredClone(ACTIVE));
+    render(<OffshorePage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(overview()).toContain('in 12:05 Operations normal');
+    vi.mocked(api.listOffshoreFlights).mockRejectedValue(new Error('down'));
+    await act(() => vi.advanceTimersByTimeAsync(725_000));
+    expect(overview()).toContain('in 0:00');
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(overview()).toContain('[!] OVERDUE 1:01 Operations normal');
+    // Opening the flight now must not start the countdown again.
+    fireEvent.click(button('SIMSHU1'));
+    expect(screen.getByLabelText('Progress').textContent).toContain('OVERDUE 1:01');
+  });
+
+  it('suggests the expected report, and sends an estimate only if there is one', async () => {
+    vi.mocked(api.reportOffshoreFlight).mockResolvedValue({
+      status: 200,
+      data: { ...ACTIVE, version: 4 },
+      headers,
+    });
+    await select(ACTIVE);
+    type(/Time of the report/, '2027-01-02 10:55');
+    fireEvent.click(button('Record report'));
+    await waitFor(() => expect(api.reportOffshoreFlight).toHaveBeenCalledTimes(1));
+    expect(api.reportOffshoreFlight).toHaveBeenCalledWith(ACTIVE.id, {
+      version: 3,
+      at: '2027-01-02T10:55:00Z',
+      operatorId: 'op-7',
+      kind: 'OPERATIONS_NORMAL',
+      stop: null,
+      nextEstimate: null,
+    });
+  });
+
+  it('offers landings by name, and on deck only the take-off or the end of the flight', async () => {
+    await select(ACTIVE);
+    const choices = () =>
+      within(screen.getByLabelText(/Report from the crew/))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    expect(choices()).toContain('Landed at Deck-A');
+    type(/Report from the crew/, 'ARRIVAL');
+    expect(button('Record arrival')).toBeDefined();
+    cleanup();
+
+    await select(withProgress({ onDeck: true, reachedStops: 1, trackCheck: 'ON_DECK' }));
+    expect(choices()).toEqual(['Took off from Deck-A', 'Arrived at EKEB (ends the flight)']);
+    expect((screen.getByLabelText(/New estimate for EKEB/) as HTMLInputElement).required).toBe(
+      true
+    );
+  });
+
+  it('says in words how late the flight is, and when to ask the crew', async () => {
+    await select({
+      ...withProgress({
+        delaySeconds: 360,
+        trackCheck: 'ESTIMATED',
+        trackEta: '2027-01-02T11:53:00Z',
+        trackLaterSeconds: 250,
+        newEstimateNeeded: true,
+      }),
+      pointOfNoReturn: {
+        state: 'POSSIBLE',
+        returnTo: 'EKEB',
+        at: '2027-01-02T11:30:00Z',
+        nauticalMiles: 116.7,
+      },
+    });
+    const progress = screen.getByLabelText('Progress').textContent;
+    expect(progress).toContain('6 min later than the plan');
+    expect(progress).toContain('4 min later than the crew estimate. [!] Ask for a new estimate');
+    expect(screen.getByRole('region').textContent).toContain('117 NM from EKEB');
+  });
+});
+
 describe('Flight plan model (3.5.1)', () => {
   it('sends an unchanged active flight back exactly as it was', () => {
     const active = { ...ACTIVE, plannedDeparture: '2027-01-02T10:30:15.5Z' };
@@ -173,7 +284,7 @@ describe('Flight plan model (3.5.1)', () => {
 
   it('finds landings beyond the fuel, and adds the date to times of another day', () => {
     expect(beyondFuel(ACTIVE)).toEqual([]);
-    expect(beyondFuel({ ...ACTIVE, enduranceMinutes: 100 })).toEqual(['EKEB']);
+    expect(beyondFuel({ ...ACTIVE, fuelUntil: '2027-01-02T12:00:00Z' })).toEqual(['EKEB']);
     const now = new Date('2027-01-02T09:00:00Z');
     expect(formatUtcMinute('2027-01-02T10:30:59Z', now)).toBe('10:30Z');
     expect(formatUtcMinute('2027-01-03T00:10:00Z', now)).toBe('3 Jan 00:10Z');

@@ -163,6 +163,7 @@ class OffshoreFlightServiceTest {
             new RouteStop(
                 new Place(Place.Kind.HELIDECK, "Deck-A", Wgs84Position.of(55.7, 4.8)), 64)),
         200,
-        people);
+        people,
+        null);
   }
 }

@@ -32,11 +32,11 @@ The next sub-tasks watch the clock of every active flight, also after a restart 
 
 ## Consequences
 - The database must be up to record a step. If not, the operator gets `503` and nothing has changed.
-- A wrong take-off time cannot be corrected after the departure. Change the minutes of the stops instead.
+- A wrong take-off time cannot be corrected after the departure. Record a report with a new estimate instead.
 - The operator is typed, not proven, until sign-in exists (Feature 3.6).
 - Nothing stops an operator from typing a name as the name of a place or as the operator. The runbook forbids it.
 - "One active flight per callsign" is checked before the write, which is safe for a single backend only.
-- The flight is not yet linked to its track, and nobody is alerted yet: 3.5.2 and 3.5.3.
+- Nobody is alerted yet: 3.5.3. Following the flight is [ADR-0021](0021-offshore-progress-monitoring.md).
 
 ## Traceability
 - Feature 3.5, Sub-task 3.5.1

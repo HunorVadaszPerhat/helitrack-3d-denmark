@@ -46,9 +46,18 @@ test('a flight departs only with endurance and a number on board, then arrives',
   await flight.getByRole('button', { name: 'Record take-off' }).click();
   await expect(flight).toContainText('ACTIVE');
 
+  // 3.5.2: 30 minutes to the deck, so a call is expected 15 minutes after the take-off.
+  const progress = flight.getByLabel('Progress');
+  await expect(progress).toContainText(/in 1[45]:\d\d Operations normal/);
+  await flight.getByLabel(/Report from the crew/).selectOption('RADAR_SERVICE_ON');
+  await flight.getByRole('button', { name: 'Now' }).click();
+  await flight.getByRole('button', { name: 'Record report' }).click();
+  await expect(progress).toContainText(/in (29|30):\d\d Landing at SIM-DECK/);
+
   await page.reload();
   await page.getByLabel(/Operator/).fill('e2e');
   await page.getByRole('button', { name: callsign }).click();
+  await flight.getByLabel(/Report from the crew/).selectOption('ARRIVAL');
   await flight.getByRole('button', { name: 'Now' }).click();
   await flight.getByRole('button', { name: 'Record arrival' }).click();
   await expect(flight).toContainText('ARRIVED');

@@ -19,6 +19,8 @@ import java.util.Set;
  * @param stops after the departure, in order; the last one is the destination
  * @param enduranceMinutes how long the fuel lasts from the first take-off, or null if unknown
  * @param peopleOnBoard crew and passengers, or null if unknown
+ * @param cruiseKnots true airspeed, or null if unknown. Only the point of no return needs it: the
+ *     difference to the planned speed over the ground is the expected wind (Sub-Task 3.5.2)
  */
 public record FlightPlan(
     Callsign callsign,
@@ -27,7 +29,8 @@ public record FlightPlan(
     Place departure,
     List<RouteStop> stops,
     Integer enduranceMinutes,
-    Integer peopleOnBoard) {
+    Integer peopleOnBoard,
+    Integer cruiseKnots) {
 
   /** What an active flight must have. */
   public enum Required {
@@ -48,6 +51,9 @@ public record FlightPlan(
   static final int MAX_STOPS = 30;
   static final int MAX_MINUTES = 24 * 60;
   static final int MAX_PEOPLE = 99;
+
+  static final int MIN_CRUISE_KNOTS = 50;
+  static final int MAX_CRUISE_KNOTS = 200;
 
   /** Faster than any helicopter with a strong wind behind it, so a mistake. */
   static final double MAX_KNOTS = 250;
@@ -88,6 +94,9 @@ public record FlightPlan(
     check(
         peopleOnBoard == null || peopleOnBoard >= 1 && peopleOnBoard <= MAX_PEOPLE,
         "The number on board must be 1 to " + MAX_PEOPLE + ", crew included");
+    check(
+        cruiseKnots == null || cruiseKnots >= MIN_CRUISE_KNOTS && cruiseKnots <= MAX_CRUISE_KNOTS,
+        "The cruise airspeed must be " + MIN_CRUISE_KNOTS + " to " + MAX_CRUISE_KNOTS + " kt");
   }
 
   /** What is still unknown. The flight can go only if this is empty. */
@@ -123,13 +132,16 @@ public record FlightPlan(
     }
   }
 
-  private static double nauticalMiles(Wgs84Position from, Wgs84Position to) {
+  static double nauticalMiles(Wgs84Position from, Wgs84Position to) {
+    return metres(from, to) / METRES_PER_NAUTICAL_MILE;
+  }
+
+  static double metres(Wgs84Position from, Wgs84Position to) {
     return Wgs84Ellipsoid.distanceMetres(
-            from.latitudeDegrees(),
-            from.longitudeDegrees(),
-            to.latitudeDegrees(),
-            to.longitudeDegrees())
-        / METRES_PER_NAUTICAL_MILE;
+        from.latitudeDegrees(),
+        from.longitudeDegrees(),
+        to.latitudeDegrees(),
+        to.longitudeDegrees());
   }
 
   /** The message is shown to the operator. */

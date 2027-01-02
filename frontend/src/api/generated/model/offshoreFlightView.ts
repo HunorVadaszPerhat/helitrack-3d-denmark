@@ -8,9 +8,11 @@
  */
 import type { DataProvenance } from './dataProvenance';
 import type { FlightPlace } from './flightPlace';
+import type { FlightProgressView } from './flightProgressView';
 import type { FlightRequirement } from './flightRequirement';
 import type { FlightStopView } from './flightStopView';
 import type { OffshoreFlightStatus } from './offshoreFlightStatus';
+import type { PointOfNoReturnView } from './pointOfNoReturnView';
 
 export interface OffshoreFlightView {
   id: string;
@@ -45,6 +47,17 @@ export interface OffshoreFlightView {
      * @nullable
      */
   peopleOnBoard: number | null;
+  /**
+     * True airspeed, for the point of no return. Null if not known.
+     * @minimum 50
+     * @maximum 200
+     * @nullable
+     */
+  cruiseKnots: number | null;
+  /** Null unless the flight is active. */
+  progress: FlightProgressView | null;
+  /** Null if airspeed or endurance is unknown, on deck, and after the flight. */
+  pointOfNoReturn: PointOfNoReturnView | null;
   /** The flight cannot depart before this is empty. */
   missing: FlightRequirement[];
   changedBy: string;

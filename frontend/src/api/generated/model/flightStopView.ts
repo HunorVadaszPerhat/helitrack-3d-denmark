@@ -17,4 +17,9 @@ export interface FlightStopView {
      */
   minutesFromDeparture: number;
   eta: string;
+  /**
+     * As reported. Null if not reached yet, or never reported.
+     * @nullable
+     */
+  reachedAt: string | null;
 }

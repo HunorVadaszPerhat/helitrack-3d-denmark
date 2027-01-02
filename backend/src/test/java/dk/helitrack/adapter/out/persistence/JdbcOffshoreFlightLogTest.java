@@ -8,6 +8,8 @@ import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.offshore.FlightPlan;
+import dk.helitrack.domain.offshore.FlightReport;
+import dk.helitrack.domain.offshore.FlightReport.Kind;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
@@ -84,6 +86,51 @@ class JdbcOffshoreFlightLogTest {
   }
 
   @Test
+  @DisplayName("3.5.2: after a restart, the progress is as it was")
+  void progress() {
+    Instant later = NOW.plusSeconds(10_000);
+    OffshoreFlight flight = OffshoreFlight.file(plan(200, 12), "op-7", NOW);
+    flights.append(flight);
+    flight = flight.depart(NOW, "op-7", NOW);
+    flights.append(flight);
+    for (FlightReport report :
+        List.of(
+            new FlightReport(Kind.RADAR_SERVICE_ON, NOW.plusSeconds(60), null, null),
+            new FlightReport(Kind.RADAR_SERVICE_OFF, NOW.plusSeconds(600), null, null),
+            new FlightReport(
+                Kind.OPERATIONS_NORMAL, NOW.plusSeconds(1_500), null, NOW.plusSeconds(1_700)),
+            new FlightReport(Kind.POSITION, NOW.plusSeconds(1_860), 1, null),
+            new FlightReport(Kind.LANDING, NOW.plusSeconds(3_900), 2, null),
+            new FlightReport(
+                Kind.TAKE_OFF, NOW.plusSeconds(4_800), null, NOW.plusSeconds(8_700)))) {
+      flight = flight.report(report, "op-7", later);
+      flights.append(flight);
+      assertThat(flights.findNewest(flight.id())).as("%s", report).contains(flight);
+    }
+  }
+
+  @Test
+  @DisplayName("3.5.2: a flight that was active before the migration can be followed")
+  void flightFromBeforeTheMigration() {
+    insertActive("200, 12");
+    UUID id =
+        jdbcTemplate.queryForObject(
+            "SELECT flight_id FROM offshore_flight WHERE changed_by = 'op-old' LIMIT 1", UUID.class);
+    jdbcTemplate.update(
+        """
+        INSERT INTO offshore_flight_stop (
+          flight_id, version, stop, kind, name, latitude, longitude, minutes_from_departure
+        ) VALUES (?, 1, 0, 'AERODROME', 'EKEB', 55.5259, 8.5534, 0),
+                 (?, 1, 1, 'HELIDECK', 'Deck-A', 55.7, 4.8, 64)
+        """,
+        id,
+        id);
+    OffshoreFlight flight = flights.findNewest(id).orElseThrow();
+    assertThat(flight.progress().lastReportAt()).isEqualTo(flight.departedAt());
+    assertThat(flight.progress().reached()).isZero();
+  }
+
+  @Test
   @DisplayName("Of two operators, only the first one makes the next version")
   void sameVersionTwice() {
     OffshoreFlight planned = OffshoreFlight.file(plan(200, 12), "op-7", NOW);
@@ -140,7 +187,14 @@ class JdbcOffshoreFlightLogTest {
             "closed_at",
             "changed_by", // the operator, not somebody on board
             "changed_at",
-            "recorded_at");
+            "recorded_at",
+            "cruise_knots",
+            "report",
+            "last_report_at",
+            "took_off_at",
+            "on_deck",
+            "radar_service",
+            "delay_seconds");
     assertThat(columns("offshore_flight_stop"))
         .containsExactlyInAnyOrder(
             "flight_id",
@@ -150,7 +204,8 @@ class JdbcOffshoreFlightLogTest {
             "name", // of the place
             "latitude",
             "longitude",
-            "minutes_from_departure");
+            "minutes_from_departure",
+            "reached_at");
     assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT data_type FROM information_schema.columns"
@@ -166,7 +221,7 @@ class JdbcOffshoreFlightLogTest {
           flight_id, version, status, callsign, provenance, planned_departure, departed_at,
           changed_by, changed_at, endurance_minutes, people_on_board
         ) VALUES (gen_random_uuid(), 1, 'ACTIVE', 'SIMSHU1', 'SIMULATED', now(), now(),
-          'op-7', now(), %s)
+          'op-old', now(), %s)
         """
             .formatted(enduranceAndPeople));
   }
@@ -192,6 +247,7 @@ class JdbcOffshoreFlightLogTest {
             new RouteStop(
                 new Place(Place.Kind.AERODROME, "EKEB", Wgs84Position.of(55.5259, 8.5534)), 140)),
         endurance,
-        people);
+        people,
+        125);
   }
 }

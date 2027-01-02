@@ -48,6 +48,8 @@ class OffshoreFlightTest {
                       planned.plan(),
                       NOW,
                       status == Status.ARRIVED ? NOW : null,
+                      Progress.start(NOW),
+                      null,
                       "op-7",
                       NOW))
           .hasMessage(message);
@@ -68,7 +70,7 @@ class OffshoreFlightTest {
 
     OffshoreFlight complete = planned.revise(plan(200, 12), "op-7", NOW);
     assertThat(complete.status()).isEqualTo(Status.PLANNED);
-    assertThat(complete.eta(ROUTE.get(1))).isEqualTo("2027-01-02T11:34:00Z");
+    assertThat(complete.eta(2)).isEqualTo("2027-01-02T11:34:00Z");
     assertThat(complete.fuelUntil()).isEqualTo("2027-01-02T13:50:00Z");
 
     // Ten minutes late: every ETA and the end of the fuel move with it.
@@ -76,7 +78,7 @@ class OffshoreFlightTest {
     OffshoreFlight active = complete.depart(takeOff, "op-8", takeOff.plusSeconds(60));
     assertThat(active.status()).isEqualTo(Status.ACTIVE);
     assertThat(active.departedAt()).isEqualTo(takeOff);
-    assertThat(active.eta(ROUTE.get(1))).isEqualTo("2027-01-02T11:44:00Z");
+    assertThat(active.eta(2)).isEqualTo("2027-01-02T11:44:00Z");
     assertThat(active.fuelUntil()).isEqualTo("2027-01-02T14:00:00Z");
 
     OffshoreFlight fewer = active.revise(plan(200, 5), "op-8", takeOff.plusSeconds(4_000));
@@ -221,7 +223,7 @@ class OffshoreFlightTest {
       Integer endurance,
       Integer people) {
     return new FlightPlan(
-        Callsign.of(callsign), provenance, departure, from, stops, endurance, people);
+        Callsign.of(callsign), provenance, departure, from, stops, endurance, people, null);
   }
 
   private static Place place(Place.Kind kind, String name, double latitude, double longitude) {

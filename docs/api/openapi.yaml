@@ -498,6 +498,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/report:
+    post:
+      operationId: reportOffshoreFlight
+      summary: Record what the crew reported on the way
+      description: >
+        Position, landing, take-off, operations normal, or start and end of radar service. Moves the time of the next expected call.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlightReportRequest'
+      responses:
+        '200':
+          description: The new version of the flight. It has been recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OffshoreFlightView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: There is no such flight.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Somebody else changed the flight first, it is not active, or the report does not fit, such as a position while on deck.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The record does not answer. Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/v1/offshore-flights/{flightId}/arrive:
     post:
       operationId: arriveOffshoreFlight
@@ -670,6 +717,7 @@ components:
         - place
         - minutesFromDeparture
         - eta
+        - reachedAt
       properties:
         place:
           $ref: '#/components/schemas/FlightPlace'
@@ -682,6 +730,11 @@ components:
         eta:
           type: string
           format: date-time
+        reachedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: As reported. Null if not reached yet, or never reported.
     FlightPlanRequest:
       type: object
       description: There is no field for names, on purpose (HT-OFF-03).
@@ -727,6 +780,13 @@ components:
           maximum: 99
           nullable: true
           description: Crew and passengers, as a count (HT-OFF-03). Null if not known yet.
+        cruiseKnots:
+          type: integer
+          format: int32
+          minimum: 50
+          maximum: 200
+          nullable: true
+          description: True airspeed, for the point of no return. Null if not known.
     FileFlightRequest:
       type: object
       additionalProperties: false
@@ -761,6 +821,172 @@ components:
           minLength: 1
           maxLength: 64
           description: As typed by the operator; not verified before sign-in exists (Feature 3.6).
+    FlightReportKind:
+      type: string
+      enum:
+        - POSITION
+        - LANDING
+        - TAKE_OFF
+        - OPERATIONS_NORMAL
+        - RADAR_SERVICE_ON
+        - RADAR_SERVICE_OFF
+    ExpectedCallKind:
+      type: string
+      enum:
+        - POSITION
+        - ARRIVAL
+        - TAKE_OFF
+        - OPERATIONS_NORMAL
+    TrackCheck:
+      type: string
+      description: >
+        Whether the air picture can check the estimate of the crew. NO_TRACK also if several aircraft
+        use the callsign. NOT_APPROACHING if the aircraft is slow or flies somewhere else.
+      enum:
+        - ESTIMATED
+        - NO_TRACK
+        - NOT_APPROACHING
+        - ON_DECK
+    ReturnState:
+      type: string
+      description: >
+        ALWAYS if the fuel reaches back from everywhere up to the next landing. NO_LONGER if the
+        aircraft has to go on, or land somewhere else.
+      enum:
+        - POSSIBLE
+        - ALWAYS
+        - NO_LONGER
+    FlightReportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - kind
+        - at
+        - operatorId
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The version on the screen. If there is a newer one, the step is refused.
+        kind:
+          $ref: '#/components/schemas/FlightReportKind'
+        at:
+          type: string
+          format: date-time
+          description: When it happened, not when it was entered.
+        stop:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+          description: Number of the stop on the route, from 1. Only for POSITION and LANDING.
+        nextEstimate:
+          type: string
+          format: date-time
+          nullable: true
+          description: For the next stop. Required for TAKE_OFF. Null keeps the present delay.
+        operatorId:
+          type: string
+          minLength: 1
+          maxLength: 64
+    ExpectedCallView:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - stop
+        - expectedAt
+        - secondsLeft
+      properties:
+        kind:
+          $ref: '#/components/schemas/ExpectedCallKind'
+        stop:
+          type: integer
+          format: int32
+          description: Number of the stop it is about, or that the aircraft is flying to.
+        expectedAt:
+          type: string
+          format: date-time
+        secondsLeft:
+          type: integer
+          format: int64
+          description: By the clock of the server. Negative if the call is overdue.
+    FlightProgressView:
+      type: object
+      additionalProperties: false
+      required:
+        - nextCall
+        - lastReportAt
+        - reachedStops
+        - onDeck
+        - radarService
+        - delaySeconds
+        - trackCheck
+        - trackEta
+        - trackLaterSeconds
+        - newEstimateNeeded
+      properties:
+        nextCall:
+          $ref: '#/components/schemas/ExpectedCallView'
+        lastReportAt:
+          type: string
+          format: date-time
+        reachedStops:
+          type: integer
+          format: int32
+          description: Number of the last stop that was reached, 0 before the first one.
+        onDeck:
+          type: boolean
+        radarService:
+          type: boolean
+          description: Position reports are not required then. The arrival message still is.
+        delaySeconds:
+          type: integer
+          format: int64
+          description: By the last report, against the plan. Negative if early.
+        trackCheck:
+          $ref: '#/components/schemas/TrackCheck'
+        trackEta:
+          type: string
+          format: date-time
+          nullable: true
+          description: At the next stop, if the aircraft goes on as in the air picture.
+        trackLaterSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: trackEta against the estimate of the crew. Negative if earlier.
+        newEstimateNeeded:
+          type: boolean
+          description: The estimate of the crew is wrong by more than the tolerance.
+    PointOfNoReturnView:
+      type: object
+      description: >
+        Until when the aircraft can fly back to its last take-off and land there with the final
+        reserve. A tailwind on the way back is not counted on.
+      additionalProperties: false
+      required:
+        - state
+        - returnTo
+        - at
+        - nauticalMiles
+      properties:
+        state:
+          $ref: '#/components/schemas/ReturnState'
+        returnTo:
+          type: string
+        at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null if ALWAYS, or if it was before the last report.
+        nauticalMiles:
+          type: number
+          format: double
+          nullable: true
+          description: Distance from there along the route at this time.
     FlightTimeRequest:
       type: object
       additionalProperties: false
@@ -817,6 +1043,9 @@ components:
         - enduranceMinutes
         - fuelUntil
         - peopleOnBoard
+        - cruiseKnots
+        - progress
+        - pointOfNoReturn
         - missing
         - changedBy
         - changedAt
@@ -870,6 +1099,23 @@ components:
           maximum: 99
           nullable: true
           description: Crew and passengers, as a count (HT-OFF-03). Null if not known yet.
+        cruiseKnots:
+          type: integer
+          format: int32
+          minimum: 50
+          maximum: 200
+          nullable: true
+          description: True airspeed, for the point of no return. Null if not known.
+        progress:
+          nullable: true
+          description: Null unless the flight is active.
+          allOf:
+            - $ref: '#/components/schemas/FlightProgressView'
+        pointOfNoReturn:
+          nullable: true
+          description: Null if airspeed or endurance is unknown, on deck, and after the flight.
+          allOf:
+            - $ref: '#/components/schemas/PointOfNoReturnView'
         missing:
           type: array
           description: The flight cannot depart before this is empty.

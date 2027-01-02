@@ -115,6 +115,16 @@ helitrack:
     # them, a loss of airspeed before the final approach is noticed earlier. They are also offered as
     # places for offshore flight plans (Sub-Task 3.5.1).
     helidecks: "${HELITRACK_HELIDECKS:}"
+  offshore:
+    # Following offshore flights (Sub-Task 3.5.2). The first two are from AIP Denmark ENR 1.1, 8.3.1:
+    # with more time than this between two reporting points, an operations-normal call is due this
+    # long after the last report. See docs/runbooks/offshore-flights.md.
+    long-leg: "${HELITRACK_OFFSHORE_LONG_LEG:PT20M}"
+    operations-normal-after: "${HELITRACK_OFFSHORE_OPERATIONS_NORMAL_AFTER:PT15M}"
+    # Fuel left after the landing, for the point of no return.
+    final-reserve: "${HELITRACK_OFFSHORE_FINAL_RESERVE:PT30M}"
+    # If the air picture differs from the estimate by more than this, ask the crew for a new one.
+    estimate-tolerance: "${HELITRACK_OFFSHORE_ESTIMATE_TOLERANCE:PT2M}"
   simulator:
     # Comma-separated scenario ids; empty runs all five built-in Danish scenarios.
     scenarios: "${HELITRACK_SIMULATOR_SCENARIOS:}"
