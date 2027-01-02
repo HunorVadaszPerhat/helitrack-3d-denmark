@@ -57,6 +57,7 @@ import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.offshore.SearchObject;
+import dk.helitrack.domain.offshore.SearchPattern;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -450,7 +451,10 @@ class OpenApiContractSyncTest {
             OffshoreSearchController.SearchConditionsView.class,
             OffshoreSearchController.SearchDriftView.class,
             OffshoreSearchController.SearchCircleView.class,
-            OffshoreSearchController.HelicopterInRangeView.class)) {
+            OffshoreSearchController.HelicopterInRangeView.class,
+            SearchPatternController.SearchPatternView.class,
+            SearchPatternController.SearchLegView.class,
+            SearchPatternController.SearchPointView.class)) {
       assertThat(
               Arrays.stream(payload.getRecordComponents())
                   .map(component -> component.getName())
@@ -463,6 +467,7 @@ class OpenApiContractSyncTest {
   @Test
   void openApiEnumsStaySynchronizedWithJavaDomainAndApiEnums() {
     assertEnumSync("SearchObject", SearchObject.values());
+    assertEnumSync("SearchPatternKind", SearchPattern.Kind.values());
     assertEnumSync("LastPositionSource", LastPosition.Source.values());
     assertEnumSync("DataProvenance", DataProvenance.values());
     assertEnumSync("TrackFreshness", TrackFreshness.values());

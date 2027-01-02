@@ -1,6 +1,6 @@
 # Offshore Flights Runbook
 
-File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), react when it is missing (Sub-Task 3.5.3), and see where to search (Sub-Task 3.5.4). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md), [ADR-0022](../adr/0022-offshore-alerting-phases.md) and [ADR-0023](../adr/0023-search-area.md).
+File the plan of an offshore flight, record its take-off and arrival (Sub-Task 3.5.1), follow it on the way (Sub-Task 3.5.2), react when it is missing (Sub-Task 3.5.3), and see where and how to search (Sub-Tasks 3.5.4 and 3.5.5). Why it works this way: [ADR-0020](../adr/0020-offshore-flight-record.md), [ADR-0021](../adr/0021-offshore-progress-monitoring.md), [ADR-0022](../adr/0022-offshore-alerting-phases.md), [ADR-0023](../adr/0023-search-area.md) and [ADR-0024](../adr/0024-search-patterns.md).
 
 > **Training only. It does not call a rescue service.** If a real flight is missing, follow the real procedures.
 
@@ -78,6 +78,30 @@ By design, the first search finds them in about half of the cases. If it does no
 
 With `HELITRACK_SIM_SPEED_MULTIPLIER` above 1, simulated aircraft are ahead of the clock, and so is their last position. Use 1 to practise a search.
 
+## How to search
+Under the search area, choose a **search pattern** for the helicopter.
+
+| Pattern | Use it when |
+|---|---|
+| Expanding square | The area is small, and the position is known within close limits |
+| Parallel track | The area is large, and the position is only approximate |
+| Sector search | The area is small, and the position is known well |
+
+1. **Start of the search:** when the helicopter will be there. Look at its minutes under **Helicopters in range**.
+2. **Track spacing:** ask the crew. It is how wide a strip they can search in one pass. For a helicopter at 500 ft with 10 NM visibility, the US National SAR Supplement, Table G-6, has 2.7 NM for a raft for six, and only 0.1 NM for a person in the water, or four times as much with a life jacket. Wind, waves and tired eyes make it smaller (G.5 and G.6).
+3. **Search speed:** over the ground.
+4. **Calculate pattern.** Compare the minutes with the fuel. The larger number includes turns and a closer look at something.
+5. **Download GPX** and send the file to the crew. Most navigation programs read it as a route. `CSP` is the start, and point `03` is the end of leg 3. Courses are true, not magnetic.
+
+| Message | Do |
+|---|---|
+| `[!] It reaches … NM from the centre` | The sector search is too small for the area. Take a larger track spacing if the crew can see that far, or another pattern |
+| `[!] The last position or the conditions have changed` | Calculate again, and tell the crew that the old file is not valid |
+| `This track spacing needs … legs` | No helicopter can fly that. Take a larger one |
+| `There is no search area` | The flight is not missing any more, or the wind is unknown |
+
+The program does not know wind turbines, airspace or the other helicopters in the area. The crew checks the pattern before it flies.
+
 ## Metrics
 
 ```bash
@@ -150,5 +174,5 @@ docker compose exec postgres psql -U postgres -d helitrack \
 
 ## Check the rule
 ```bash
-cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,SearchRulesTest,JdbcOffshoreFlightLogTest' -Djacoco.skip=true
+cd backend && ./mvnw test -Dtest='Offshore*Test,FlightMonitorTest,Search*Test,JdbcOffshoreFlightLogTest' -Djacoco.skip=true
 ```

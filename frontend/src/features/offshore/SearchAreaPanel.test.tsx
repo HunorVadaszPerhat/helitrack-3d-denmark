@@ -129,7 +129,7 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Current speed (kt)').required).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Wind speed (kt)').required).toBe(false);
     fireEvent.change(screen.getByLabelText('Current speed (kt)'), { target: { value: '0.5' } });
-    fireEvent.submit(screen.getByRole('form'));
+    fireEvent.submit(screen.getByRole('form', { name: 'Search conditions' }));
     await act(async () => {});
     expect(api.enterOffshoreSearch).toHaveBeenCalledWith('flight-1', {
       entry: 0,
@@ -150,7 +150,7 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
     });
     await show();
     expect(screen.getByText(/towards 090° with 1\.5 kt, entered by op-8/)).toBeTruthy();
-    fireEvent.submit(screen.getByRole('form'));
+    fireEvent.submit(screen.getByRole('form', { name: 'Search conditions' }));
     await act(async () => {});
     expect(api.enterOffshoreSearch).toHaveBeenCalledWith('flight-1', {
       entry: 2,

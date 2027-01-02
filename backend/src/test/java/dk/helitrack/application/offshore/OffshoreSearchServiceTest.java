@@ -40,6 +40,7 @@ import dk.helitrack.domain.offshore.SearchConditions.Current;
 import dk.helitrack.domain.offshore.SearchConditions.Position;
 import dk.helitrack.domain.offshore.SearchConditions.Wind;
 import dk.helitrack.domain.offshore.SearchObject;
+import dk.helitrack.domain.offshore.SearchPattern.Kind;
 import dk.helitrack.domain.offshore.SearchRules;
 import dk.helitrack.domain.offshore.SearchRules.Leeway;
 import dk.helitrack.domain.weather.WeatherObservation;
@@ -271,6 +272,46 @@ class OffshoreSearchServiceTest {
   }
 
   /** As after a start of the application: the air picture and the memory are empty. */
+  @Test
+  @DisplayName("3.5.5: a pattern covers the circle of its time and starts along the drift")
+  void pattern() {
+    OffshoreFlight flight = active(DataProvenance.SIMULATED);
+    see(SIMULATOR, "458801", "SIMSHU1", 6.5, 120.0, HELICOPTER);
+    SearchArea area = areaAt("10:20");
+    OffshoreSearchService.PlannedPattern planned =
+        service.pattern(flight.id(), Kind.EXPANDING_SQUARE, Duration.ofMinutes(30), 1, 90);
+    assertThat(planned.circle()).isEqualTo(area.circles().get(2));
+    assertThat(planned.pattern().start()).isEqualTo(planned.circle().centre());
+    assertThat(planned.pattern().legs().getFirst().courseDegrees()).as("the drift").isEqualTo(107);
+    // 1+1+2+2+3+3+4+4+5 NM at 90 kt, and 15 % of the time on scene for other things
+    assertThat(planned.pattern().lengthNm()).isEqualTo(25);
+    assertThat(planned.flightTime()).isEqualTo(Duration.ofSeconds(1_000));
+    assertThat(planned.onScene()).isEqualTo(Duration.ofMillis(1_176_471));
+    assertThat(planned.driftMeanwhileNm()).as("at 0.998 kt").isCloseTo(0.2773, within(0.0001));
+  }
+
+  @Test
+  @DisplayName("No pattern without an area, or with a speed or time that does not fit")
+  void refusedPatterns() {
+    OffshoreFlight flight = active(DataProvenance.SIMULATED);
+    round(at("10:01"));
+    assertRefused(flight, Duration.ZERO, 1, 90, "not missing");
+    round(at("10:20"));
+    assertRefused(flight, Duration.ofMinutes(20), 1, 90, "for this time");
+    assertRefused(flight, Duration.ZERO, 1, 0.5, "search speed");
+    assertRefused(flight, Duration.ZERO, 1, Double.NaN, "search speed");
+    assertRefused(flight, Duration.ZERO, 0, 90, "track spacing");
+    weather(station(null, null, true));
+    assertRefused(flight, Duration.ZERO, 1, 90, "wind is unknown");
+  }
+
+  private void assertRefused(
+      OffshoreFlight flight, Duration ahead, double spacing, double knots, String why) {
+    assertThatThrownBy(() -> service.pattern(flight.id(), Kind.SECTOR, ahead, spacing, knots))
+        .isInstanceOf(OffshoreFlightException.class)
+        .hasMessageContaining(why);
+  }
+
   private void start() {
     tracks = new InMemoryTrackStore(clock);
     alerting =

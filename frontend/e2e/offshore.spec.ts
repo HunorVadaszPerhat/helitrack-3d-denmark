@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 /** An offshore flight from the plan to the arrival, with the real backend (Sub-Task 3.5.1). */
@@ -82,6 +83,22 @@ test('a flight departs only with endurance and a number on board, then arrives',
   await search.getByLabel('Current speed (kt)').fill('0.5');
   await search.getByRole('button', { name: 'Record conditions' }).click();
   await expect(search).toContainText('towards 090° with 0.5 kt, entered by e2e');
+
+  // 3.5.5: a pattern over this area, and the same pattern as a file for the crew.
+  await search.getByRole('combobox', { name: 'Pattern' }).selectOption('EXPANDING_SQUARE');
+  await search.getByLabel('Track spacing (NM)').fill('1');
+  await search.getByRole('button', { name: 'Calculate pattern' }).click();
+  const legs = search.getByRole('table', { name: 'Search legs' }).getByRole('row');
+  await expect(legs.nth(1)).toContainText('1.00 NM');
+  await expect(legs.nth(3)).toContainText(/right 90°.*2\.00 NM/);
+  const downloading = page.waitForEvent('download');
+  await search.getByRole('button', { name: 'Download GPX' }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe(`${callsign}-expanding-square-SIMULATED.gpx`);
+  const gpx = await readFile(await file.path(), 'utf8');
+  // The start, and the end of each leg. The first row of the table is its head.
+  expect(gpx.match(/<rtept /g)).toHaveLength(await legs.count());
+
   await page.goto('/globe');
   await expect(page.getByRole('list', { name: 'Search areas' })).toContainText(
     `SEARCH AREA ${callsign} [SIMULATED] · 12 on board · Person in the water`

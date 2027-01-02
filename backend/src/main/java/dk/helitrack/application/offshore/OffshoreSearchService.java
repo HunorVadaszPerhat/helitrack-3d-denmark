@@ -19,6 +19,7 @@ import dk.helitrack.domain.offshore.Progress;
 import dk.helitrack.domain.offshore.SearchConditions;
 import dk.helitrack.domain.offshore.SearchConditions.Wind;
 import dk.helitrack.domain.offshore.SearchObject;
+import dk.helitrack.domain.offshore.SearchPattern;
 import dk.helitrack.domain.offshore.SearchRules;
 import dk.helitrack.domain.offshore.SearchRules.Circle;
 import dk.helitrack.domain.offshore.SearchRules.Drift;
@@ -121,6 +122,27 @@ public final class OffshoreSearchService {
   /** Everything in it is as of the same time. */
   public record Areas(Instant evaluatedAt, List<SearchArea> areas) {}
 
+  /**
+   * @param area what it was calculated from
+   * @param circle the part of the area that is searched
+   * @param flightTime at the search speed, without turns
+   * @param onScene with the usual allowance for turns and for a closer look at something
+   * @param driftMeanwhileNm how far the search object moves during the flight time
+   */
+  public record PlannedPattern(
+      SearchArea area,
+      Circle circle,
+      SearchPattern pattern,
+      double knots,
+      Duration flightTime,
+      Duration onScene,
+      double driftMeanwhileNm) {}
+
+  /** US National SAR Supplement, "search endurance": 85 % of the time on scene is searching. */
+  private static final double SEARCHING_SHARE = 0.85;
+
+  private static final double MAX_SEARCH_KNOTS = 200;
+
   private final OffshoreAlertingService alerting;
   private final OffshoreFlightLog flights;
   private final SearchLog searches;
@@ -195,6 +217,57 @@ public final class OffshoreSearchService {
     Instant now = clock.instant();
     return new Areas(
         now, alerting.status().inPhase().stream().map(flight -> area(flight, now)).toList());
+  }
+
+  /**
+   * A way to fly over the area of a missing flight (Sub-Task 3.5.5). Nothing is stored.
+   *
+   * @param ahead one of {@link #AHEAD}: when the helicopter will be there
+   * @param trackSpacingNm what the crew can see to both sides, decided by people
+   */
+  public PlannedPattern pattern(
+      UUID flightId, SearchPattern.Kind kind, Duration ahead, double trackSpacingNm, double knots) {
+    SearchArea area =
+        areas().areas().stream()
+            .filter(each -> each.flight().flight().id().equals(flightId))
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new OffshoreFlightException(
+                        ApiErrorCode.HT_FLIGHT_STEP_REFUSED,
+                        "There is no search area. The flight is not missing",
+                        null));
+    if (area.circles().isEmpty()) {
+      throw new OffshoreFlightException(
+          ApiErrorCode.HT_FLIGHT_STEP_REFUSED,
+          "There is no search area, because the wind is unknown. Enter it first",
+          null);
+    }
+    int index = AHEAD.indexOf(ahead);
+    try {
+      if (index < 0) {
+        throw new IllegalArgumentException("There is no search area for this time");
+      }
+      if (!(knots >= 1) || !(knots <= MAX_SEARCH_KNOTS)) {
+        throw new IllegalArgumentException("The search speed must be between 1 and 200 kt");
+      }
+      Circle circle = area.circles().get(index);
+      SearchPattern pattern =
+          SearchPattern.of(
+              kind, circle, Math.round(area.drift().towardsDegrees()) % 360, trackSpacingNm);
+      Duration flightTime = pattern.flightTime(knots);
+      return new PlannedPattern(
+          area,
+          circle,
+          pattern,
+          knots,
+          flightTime,
+          Duration.ofMillis(Math.round(flightTime.toMillis() / SEARCHING_SHARE)),
+          area.drift().knots() * flightTime.toMillis() / 3_600_000.0);
+    } catch (IllegalArgumentException ex) {
+      throw new OffshoreFlightException(
+          ApiErrorCode.HT_INVALID_FLIGHT_PLAN, ex.getMessage(), ex);
+    }
   }
 
   /**

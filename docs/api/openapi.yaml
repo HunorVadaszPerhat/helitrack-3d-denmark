@@ -623,6 +623,67 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/offshore-flights/{flightId}/search-pattern:
+    get:
+      operationId: offshoreSearchPattern
+      summary: A way to fly over the search area of a missing flight
+      description: >
+        Calculated from the area of this moment, and not stored. The first leg goes in the direction
+        of the drift. For training and planning only.
+      tags:
+        - Offshore
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/SearchPatternKind'
+        - name: minutesAhead
+          in: query
+          required: true
+          description: When the helicopter starts to search. One of the times of the area.
+          schema:
+            type: integer
+            format: int32
+            enum: [0, 10, 30, 60]
+        - name: trackSpacingNm
+          in: query
+          required: true
+          description: Distance between two tracks side by side. In a sector search, the length of each leg.
+          schema:
+            type: number
+            format: double
+            minimum: 0.1
+            maximum: 50
+        - name: knots
+          in: query
+          required: true
+          description: Search speed over the ground.
+          schema:
+            type: number
+            format: double
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: The pattern, and the same pattern as a GPX file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchPatternView'
+        '400':
+          description: The input is wrong. The detail says what to check.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: There is no search area. The flight is not missing, or the wind is unknown.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /api/v1/offshore-flights/{flightId}/search:
     post:
       operationId: enterOffshoreSearch
@@ -1382,6 +1443,130 @@ components:
           type: number
           format: double
           description: From the last position.
+    SearchPatternKind:
+      type: string
+      enum:
+        - EXPANDING_SQUARE
+        - PARALLEL_TRACK
+        - SECTOR
+    SearchPointView:
+      type: object
+      description: A place in WGS-84 decimal degrees.
+      additionalProperties: false
+      required:
+        - latitude
+        - longitude
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    SearchLegView:
+      type: object
+      description: One straight part of a search pattern.
+      additionalProperties: false
+      required:
+        - number
+        - courseDegrees
+        - turnDegrees
+        - lengthNm
+        - end
+      properties:
+        number:
+          type: integer
+          format: int32
+        courseDegrees:
+          type: integer
+          format: int32
+          description: True course.
+        turnDegrees:
+          type: integer
+          format: int32
+          description: Before this leg. Positive to the right.
+        lengthNm:
+          type: number
+          format: double
+        end:
+          $ref: '#/components/schemas/SearchPointView'
+    SearchPatternView:
+      type: object
+      description: A way to fly over a search area.
+      additionalProperties: false
+      required:
+        - kind
+        - calculatedAt
+        - at
+        - trackSpacingNm
+        - knots
+        - centre
+        - radiusNm
+        - reachNm
+        - coversArea
+        - start
+        - legs
+        - lengthNm
+        - flightMinutes
+        - onSceneMinutes
+        - driftMeanwhileNm
+        - fileName
+        - gpx
+      properties:
+        kind:
+          $ref: '#/components/schemas/SearchPatternKind'
+        calculatedAt:
+          type: string
+          format: date-time
+        at:
+          type: string
+          format: date-time
+          description: The area is the one of this time.
+        trackSpacingNm:
+          type: number
+          format: double
+        knots:
+          type: number
+          format: double
+        centre:
+          $ref: '#/components/schemas/SearchPointView'
+        radiusNm:
+          type: number
+          format: double
+          description: Of the search area. Rounded up.
+        reachNm:
+          type: number
+          format: double
+          description: The whole circle with this radius around the centre is searched.
+        coversArea:
+          type: boolean
+          description: False if a part of the area is out of reach.
+        start:
+          $ref: '#/components/schemas/SearchPointView'
+        legs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchLegView'
+        lengthNm:
+          type: number
+          format: double
+        flightMinutes:
+          type: integer
+          format: int32
+          description: Without turns.
+        onSceneMinutes:
+          type: integer
+          format: int32
+          description: With 15 % of the time for turns and sightings.
+        driftMeanwhileNm:
+          type: number
+          format: double
+          description: How far the search object moves while the pattern is flown.
+        fileName:
+          type: string
+        gpx:
+          type: string
+          description: The same pattern as a GPX 1.1 route.
     HelicopterInRangeView:
       type: object
       description: Seen in the air picture. Nobody knows its fuel, or whether it can help.

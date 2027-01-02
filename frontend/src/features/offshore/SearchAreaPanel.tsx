@@ -20,6 +20,7 @@ import {
   OBJECT_TEXT,
   type ConditionsInput,
 } from './searchAreaModel';
+import { SearchPatternPanel } from './SearchPatternPanel';
 
 /** Where to search for a flight that is in an alerting phase (Sub-Task 3.5.4). */
 export function SearchAreaPanel({
@@ -44,6 +45,7 @@ export function SearchAreaPanel({
           <SearchAreaFacts area={area} />
           {/* A new form for each entry, so that it never shows what a colleague has replaced. */}
           <ConditionsForm key={area.conditions?.entry ?? 0} area={area} operatorId={operatorId} />
+          {area.circles.length > 0 && <SearchPatternPanel area={area} />}
         </>
       ) : (
         view?.current && <p className="ht-muted">It appears with the alarm.</p>

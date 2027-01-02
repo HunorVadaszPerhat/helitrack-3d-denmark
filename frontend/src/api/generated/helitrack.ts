@@ -20,11 +20,13 @@ import type {
   OffshoreAlertingStatus,
   OffshoreFlightView,
   OffshoreSearchAreas,
+  OffshoreSearchPatternParams,
   ProblemDetail,
   ReleaseIdentityRequest,
   ReviseFlightRequest,
   SearchConditionsRequest,
   SearchConditionsView,
+  SearchPatternView,
   SetIdentityRequest,
   TacticalExchangeStatus,
   TerrainWarningStatus,
@@ -1074,6 +1076,71 @@ export const arriveOffshoreFlight = async (flightId: string,
 
   const data: arriveOffshoreFlightResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as arriveOffshoreFlightResponse
+}
+
+
+
+export type offshoreSearchPatternResponse200 = {
+  data: SearchPatternView
+  status: 200
+}
+
+export type offshoreSearchPatternResponse400 = {
+  data: ProblemDetail
+  status: 400
+}
+
+export type offshoreSearchPatternResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type offshoreSearchPatternResponseSuccess = (offshoreSearchPatternResponse200) & {
+  headers: Headers;
+};
+export type offshoreSearchPatternResponseError = (offshoreSearchPatternResponse400 | offshoreSearchPatternResponse409) & {
+  headers: Headers;
+};
+
+export type offshoreSearchPatternResponse = (offshoreSearchPatternResponseSuccess | offshoreSearchPatternResponseError)
+
+export const getOffshoreSearchPatternUrl = (flightId: string,
+    params: OffshoreSearchPatternParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/offshore-flights/${flightId}/search-pattern?${stringifiedParams}` : `/api/v1/offshore-flights/${flightId}/search-pattern`
+}
+
+/**
+ * Calculated from the area of this moment, and not stored. The first leg goes in the direction of the drift. For training and planning only.
+ * @summary A way to fly over the search area of a missing flight
+ */
+export const offshoreSearchPattern = async (flightId: string,
+    params: OffshoreSearchPatternParams, options?: RequestInit): Promise<offshoreSearchPatternResponse> => {
+
+  const res = await fetch(getOffshoreSearchPatternUrl(flightId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: offshoreSearchPatternResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as offshoreSearchPatternResponse
 }
 
 

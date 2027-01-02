@@ -379,6 +379,8 @@ body {
 }
 
 .ht-detail-panel {
+  /* A wide table scrolls in its own frame, and does not widen the page. */
+  min-width: 0;
   background: var(--ht-surface-alt);
   border: 1px solid var(--ht-border);
   border-radius: 0.4rem;
@@ -678,4 +680,37 @@ body {
 .ht-search-entry summary {
   cursor: pointer;
   margin-bottom: 0.5rem;
+}
+
+.ht-pattern-sketch {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--ht-border);
+  background: var(--ht-bg);
+}
+
+.ht-pattern-sketch circle {
+  fill: rgb(251 146 60 / 15%);
+  stroke: #fb923c;
+  stroke-dasharray: 6 4;
+}
+
+.ht-pattern-sketch polyline,
+.ht-pattern-sketch line {
+  fill: none;
+  stroke: var(--ht-text);
+  stroke-width: 1.5;
+}
+
+.ht-pattern-sketch rect,
+.ht-pattern-sketch path,
+.ht-pattern-sketch text {
+  fill: var(--ht-text);
+  font-size: 12px;
+}
+
+.ht-pattern-sketch ~ .ht-button {
+  margin: 0.75rem 0;
 }
