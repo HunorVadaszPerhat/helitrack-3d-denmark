@@ -1,5 +1,6 @@
 import type { SearchAreaView, SearchCircleView } from '../../api/generated/model';
 import { describeFlownOn, OBJECT_TEXT } from '../offshore/searchAreaModel';
+import { withLabel } from '../../shared/releaseLabel';
 
 /**
  * Points of the circle as longitude, latitude, longitude, ... One minute of latitude is a nautical
@@ -32,7 +33,7 @@ export function describeSearchArea(area: SearchAreaView): string {
       : 'no area, the wind is unknown';
   const flownOn = describeFlownOn(area);
   return (
-    `SEARCH AREA ${area.callsign} [${area.provenance}] · ${area.peopleOnBoard} on board · ` +
+    `SEARCH AREA ${withLabel(area.callsign, area.label)} [${area.provenance}] · ${area.peopleOnBoard} on board · ` +
     `${OBJECT_TEXT[area.object]} · ${size}${flownOn ? `. ${flownOn}` : ''}`
   );
 }

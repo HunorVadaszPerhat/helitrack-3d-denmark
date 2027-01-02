@@ -55,6 +55,7 @@ import {
   buildLinkedInspectorState,
   type TrackMotionSample,
 } from '../attitude/linkedViewSync';
+import { withLabel } from '../../shared/releaseLabel';
 
 // Explicitly clear any default Ion access token so Cesium never contacts Cesium Ion cloud APIs
 // (Sub-Task 1.6.1: no access token in code, no third-party calls except configured imagery).
@@ -481,7 +482,7 @@ export default function GlobePage() {
                     font: 'inherit',
                   }}
                 >
-                  <strong>{track.callsign ?? track.icao24}</strong>
+                  <strong>{withLabel(track.callsign ?? track.icao24, track.label)}</strong>
                   <span className="ht-sub-meta"> [{track.provenance}]</span>
                   <span> · {track.identity.identity}</span>
                   <span> · {formatAltitudeFeet(track.pressureAltitudeFeet)}</span>

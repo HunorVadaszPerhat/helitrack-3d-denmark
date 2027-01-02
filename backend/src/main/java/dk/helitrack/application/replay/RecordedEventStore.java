@@ -12,7 +12,8 @@ public interface RecordedEventStore {
 
   /**
    * Returns all recorded events with {@code occurredAt} in {@code [fromInclusive, toExclusive)},
-   * strictly ordered by {@code occurredAt ASC, eventId ASC}.
+   * strictly ordered by {@code occurredAt ASC, eventId ASC}. {@link ReplayEngineService} takes out
+   * what is not for the person who asks.
    */
   List<RecordedSurveillanceEvent> findByTimeRange(Instant fromInclusive, Instant toExclusive);
 }

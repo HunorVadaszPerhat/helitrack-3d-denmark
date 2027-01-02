@@ -1,5 +1,6 @@
 package dk.helitrack.application.offshore;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
@@ -43,6 +44,8 @@ import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchPattern.Kind;
 import dk.helitrack.domain.offshore.SearchRules;
 import dk.helitrack.domain.offshore.SearchRules.Leeway;
+import dk.helitrack.domain.release.AircraftLabels;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.weather.WeatherObservation;
 import java.time.Clock;
 import java.time.Duration;
@@ -50,6 +53,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,6 +78,7 @@ class OffshoreSearchServiceTest {
   private InMemoryTrackStore tracks;
   private OffshoreAlertingService alerting;
   private OffshoreSearchService service;
+  private AircraftLabels labels = new AircraftLabels(Set.of());
 
   OffshoreSearchServiceTest() {
     when(clock.instant()).thenAnswer(call -> now);
@@ -88,7 +93,7 @@ class OffshoreSearchServiceTest {
     see(SIMULATOR, "458801", "SIMSHU1", 6.5, 120.0, HELICOPTER);
     round(at("10:00"));
     round(at("10:10"));
-    assertThat(service.areas().areas()).as("nobody is missing yet").isEmpty();
+    assertThat(service.areas(RESTRICTED).areas()).as("nobody is missing yet").isEmpty();
 
     SearchArea area = areaAt("10:20");
     assertThat(area.last().source()).isEqualTo(Source.TRACK);
@@ -157,6 +162,26 @@ class OffshoreSearchServiceTest {
   }
 
   @Test
+  @DisplayName("3.6.3: nor does a restart open a restricted position")
+  void restrictedAfterRestart() {
+    labels = new AircraftLabels(Set.of(Icao24.of("458806")));
+    start();
+    active(DataProvenance.SIMULATED);
+    see(SIMULATOR, "458806", "SIMSHU1", 6.5, 120.0, HELICOPTER);
+    for (boolean restarted : new boolean[] {false, true}) {
+      if (restarted) {
+        start();
+      }
+      SearchArea restricted = areaAt("10:20");
+      assertThat(restricted.last().source()).isEqualTo(Source.TRACK);
+      assertThat(restricted.label()).isEqualTo(RESTRICTED);
+      SearchArea open = service.areas(ReleaseLabel.OPEN).areas().getFirst();
+      assertThat(open.last().source()).isEqualTo(Source.REPORT);
+      assertThat(open.label()).isEqualTo(ReleaseLabel.OPEN);
+    }
+  }
+
+  @Test
   @DisplayName("Without the database the last position still moves, and is stored later")
   void databaseDown() {
     OffshoreFlight flight = active(DataProvenance.SIMULATED);
@@ -167,7 +192,7 @@ class OffshoreSearchServiceTest {
     assertThatThrownBy(service::synchronize).isInstanceOf(IllegalStateException.class);
     now = at("10:20");
     alerting.evaluate();
-    assertThat(service.areas().areas().getFirst().last().position().longitudeDegrees())
+    assertThat(service.areas(RESTRICTED).areas().getFirst().last().position().longitudeDegrees())
         .isEqualTo(6.7);
     assertThatThrownBy(() -> service.enter(flight.id(), entry(1, null, null, null)))
         .hasMessageContaining("could not be recorded");
@@ -189,9 +214,9 @@ class OffshoreSearchServiceTest {
     assertThat(area.circles()).as("no wind, no drift").isEmpty();
     assertThat(area.drift()).isNull();
     weather(station(270.0, 20.0, false));
-    assertThat(service.areas().areas().getFirst().circles()).hasSize(4);
+    assertThat(service.areas(RESTRICTED).areas().getFirst().circles()).hasSize(4);
     weather(station(null, 20.0, false));
-    assertThat(service.areas().areas().getFirst().wind()).as("no direction").isNull();
+    assertThat(service.areas(RESTRICTED).areas().getFirst().wind()).as("no direction").isNull();
   }
 
   @Test
@@ -217,11 +242,11 @@ class OffshoreSearchServiceTest {
     assertThat(first.flightTime()).isBetween(Duration.ofMinutes(7), Duration.ofMinutes(8));
     service.enter(
         flight.id(), entry(1, null, null, new Position(Wgs84Position.of(56, 6), at("10:19"), 1)));
-    assertThat(service.areas().areas().getFirst().helicopters())
+    assertThat(service.areas(RESTRICTED).areas().getFirst().helicopters())
         .as("a beacon position does not turn the missing one into a helper")
         .hasSize(2);
     now = at("10:22");
-    assertThat(service.areas().areas().getFirst().helicopters()).as("too old").isEmpty();
+    assertThat(service.areas(RESTRICTED).areas().getFirst().helicopters()).as("too old").isEmpty();
   }
 
   @Test
@@ -232,7 +257,7 @@ class OffshoreSearchServiceTest {
     Position beacon = new Position(Wgs84Position.of(56.1, 6.8), at("10:19"), 2);
     service.enter(
         flight.id(), entry(1, new Wind(180, 30), new Current(90, 1), beacon));
-    SearchArea area = service.areas().areas().getFirst();
+    SearchArea area = service.areas(RESTRICTED).areas().getFirst();
     assertThat(area.last().source()).isEqualTo(Source.ENTERED);
     assertThat(area.last().errorNm()).isEqualTo(2);
     assertThat(area.flownOn()).isNull();
@@ -244,7 +269,7 @@ class OffshoreSearchServiceTest {
     see(SIMULATOR, "458801", "SIMSHU1", 7.0, 120.0, HELICOPTER);
     round(at("10:20"));
     service.enter(flight.id(), entry(2, null, null, beacon));
-    assertThat(service.areas().areas().getFirst().last().source()).isEqualTo(Source.TRACK);
+    assertThat(service.areas(RESTRICTED).areas().getFirst().last().source()).isEqualTo(Source.TRACK);
     Position older = new Position(beacon.position(), at("10:18"), 2);
     assertThatThrownBy(() -> service.enter(flight.id(), entry(3, null, null, older)))
         .hasMessageContaining("newer position from 2027-01-02T10:20:00Z");
@@ -268,7 +293,7 @@ class OffshoreSearchServiceTest {
     assertThatThrownBy(() -> service.enter(flight.id(), entry(2, null, null, null)))
         .hasMessageContaining("ARRIVED");
     round(at("10:21"));
-    assertThat(service.areas().areas()).as("found").isEmpty();
+    assertThat(service.areas(RESTRICTED).areas()).as("found").isEmpty();
   }
 
   /** As after a start of the application: the air picture and the memory are empty. */
@@ -279,7 +304,8 @@ class OffshoreSearchServiceTest {
     see(SIMULATOR, "458801", "SIMSHU1", 6.5, 120.0, HELICOPTER);
     SearchArea area = areaAt("10:20");
     OffshoreSearchService.PlannedPattern planned =
-        service.pattern(flight.id(), Kind.EXPANDING_SQUARE, Duration.ofMinutes(30), 1, 90);
+        service.pattern(
+            RESTRICTED, flight.id(), Kind.EXPANDING_SQUARE, Duration.ofMinutes(30), 1, 90);
     assertThat(planned.circle()).isEqualTo(area.circles().get(2));
     assertThat(planned.pattern().start()).isEqualTo(planned.circle().centre());
     assertThat(planned.pattern().legs().getFirst().courseDegrees()).as("the drift").isEqualTo(107);
@@ -307,13 +333,14 @@ class OffshoreSearchServiceTest {
 
   private void assertRefused(
       OffshoreFlight flight, Duration ahead, double spacing, double knots, String why) {
-    assertThatThrownBy(() -> service.pattern(flight.id(), Kind.SECTOR, ahead, spacing, knots))
+    assertThatThrownBy(
+            () -> service.pattern(RESTRICTED, flight.id(), Kind.SECTOR, ahead, spacing, knots))
         .isInstanceOf(OffshoreFlightException.class)
         .hasMessageContaining(why);
   }
 
   private void start() {
-    tracks = new InMemoryTrackStore(clock);
+    tracks = new InMemoryTrackStore(clock, labels);
     alerting =
         new OffshoreAlertingService(
             flights, monitor, AlertingRules.DENMARK, new AlertLifecycleService(), clock);
@@ -323,6 +350,7 @@ class OffshoreSearchServiceTest {
             flights,
             searches,
             tracks,
+            labels,
             weather,
             new SearchRules(
                 Map.of(
@@ -345,7 +373,7 @@ class OffshoreSearchServiceTest {
   private SearchArea areaAt(String time) {
     round(now);
     round(at(time));
-    return service.areas().areas().getFirst();
+    return service.areas(RESTRICTED).areas().getFirst();
   }
 
   private OffshoreFlight active(DataProvenance provenance) {

@@ -20,7 +20,7 @@ export interface TerrainWarningStatus {
   /** False if the wind turbines could not be read. None is checked then. */
   obstaclesKnown: boolean;
   /**
-     * Number of airborne aircraft that are fully watched.
+     * Number of airborne aircraft that are fully watched, of those that the user may see.
      * @minimum 0
      */
   watched: number;

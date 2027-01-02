@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TrackView } from '../../api/generated/model';
@@ -37,6 +37,7 @@ const FRESH_SIM: TrackView = {
   timeOfReceipt: '2026-12-30T09:59:56Z',
   dataAgeSeconds: 5,
   freshness: 'FRESH',
+  label: 'OPEN',
   fused: null,
   identity: {
     identity: 'NEUTRAL',
@@ -68,6 +69,7 @@ const STALE_SIM: TrackView = {
   timeOfReceipt: '2026-12-30T09:57:56Z',
   dataAgeSeconds: 125,
   freshness: 'STALE',
+  label: 'OPEN',
   fused: null,
   identity: {
     identity: 'NEUTRAL',
@@ -99,6 +101,7 @@ const FRESH_LIVE_EMERG: TrackView = {
   timeOfReceipt: '2026-12-30T09:59:51Z',
   dataAgeSeconds: 10,
   freshness: 'FRESH',
+  label: 'OPEN',
   fused: null,
   identity: {
     identity: 'NEUTRAL',
@@ -142,6 +145,13 @@ function InteractiveTrafficHarness({ tracks }: { tracks: readonly TrackView[] })
 }
 
 describe('Traffic list and detail panel (1.5.4, HT-HMI-01, HT-HMI-02)', () => {
+  it('3.6.3: shows the label of an aircraft', () => {
+    const restricted: TrackView = { ...FRESH_SIM, label: 'RESTRICTED' };
+    render(<InteractiveTrafficHarness tracks={[restricted, STALE_SIM]} />);
+    expect(screen.getAllByText(/LABEL RESTRICTED/)).toHaveLength(1);
+    expect(screen.getByText('Label (training)').nextSibling?.textContent).toBe('RESTRICTED');
+  });
+
   it('marks tracks older than 60 s as stale with both an icon and explicit text, not colour alone', () => {
     expect(isTrackStale(FRESH_SIM)).toBe(false);
     expect(isTrackStale(STALE_SIM)).toBe(true);

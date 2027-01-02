@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dk.helitrack.adapter.in.opensky.FeedHealthState;
 import dk.helitrack.adapter.in.opensky.OpenSkyFeedHealthMonitor;
-import dk.helitrack.application.interference.InterferenceService;
 import dk.helitrack.application.alert.AlertLifecycleService;
+import dk.helitrack.application.interference.InterferenceService;
 import dk.helitrack.application.offshore.FakeOffshoreFlightLog;
 import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightService;
@@ -17,6 +17,7 @@ import dk.helitrack.application.offshore.OffshoreProgressService;
 import dk.helitrack.application.tactical.ExternalContact;
 import dk.helitrack.application.tactical.ReleasePolicy;
 import dk.helitrack.application.tactical.TacticalExchangeService;
+import dk.helitrack.application.terrain.TerrainWarningService;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.FakeIdentityLog;
 import dk.helitrack.application.traffic.IdentityService;
@@ -28,9 +29,7 @@ import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.classification.ClassificationReason;
-import dk.helitrack.application.terrain.TerrainWarningService;
 import dk.helitrack.domain.interference.InterferenceArea;
-import dk.helitrack.domain.terrain.TerrainRule;
 import dk.helitrack.domain.model.AltitudeUnit;
 import dk.helitrack.domain.model.Callsign;
 import dk.helitrack.domain.model.DataProvenance;
@@ -51,13 +50,15 @@ import dk.helitrack.domain.offshore.AlertingRules;
 import dk.helitrack.domain.offshore.FlightMonitor;
 import dk.helitrack.domain.offshore.FlightPlan;
 import dk.helitrack.domain.offshore.FlightReport;
-import dk.helitrack.domain.offshore.MonitoringRules;
 import dk.helitrack.domain.offshore.LastPosition;
+import dk.helitrack.domain.offshore.MonitoringRules;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchPattern;
+import dk.helitrack.domain.release.ReleaseLabel;
+import dk.helitrack.domain.terrain.TerrainRule;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -303,7 +304,7 @@ class OpenApiContractSyncTest {
   @Test
   void terrainWarningsPayloadMatchesPublishedOpenApiSchemasExactly() throws Exception {
     TerrainWarningService service = mock(TerrainWarningService.class);
-    when(service.status())
+    when(service.status(ReleaseLabel.OPEN))
         .thenReturn(
             new TerrainWarningService.Status(
                 NOW,
@@ -315,6 +316,7 @@ class OpenApiContractSyncTest {
                         "458802",
                         null,
                         DataProvenance.SIMULATED,
+                        ReleaseLabel.OPEN,
                         TerrainWarningService.Gap.NO_HEIGHT)),
                 List.of(
                     new TerrainWarningService.Warning(
@@ -323,6 +325,7 @@ class OpenApiContractSyncTest {
                         "458801",
                         "SIMTWS1",
                         DataProvenance.SIMULATED,
+                        ReleaseLabel.OPEN,
                         TerrainRule.Kind.TERRAIN,
                         TerrainRule.Level.WARNING,
                         TerrainWarningService.WarningState.ACTIVE,

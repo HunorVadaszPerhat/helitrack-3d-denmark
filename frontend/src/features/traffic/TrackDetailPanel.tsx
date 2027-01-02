@@ -65,6 +65,10 @@ export function TrackDetailPanel({ track, onIdentityChanged }: TrackDetailPanelP
           </dd>
         </div>
         <div>
+          <dt>Label (training)</dt>
+          <dd>{track.label}</dd>
+        </div>
+        <div>
           <dt>Squawk</dt>
           <dd>
             <code>{track.squawk ?? '—'}</code>

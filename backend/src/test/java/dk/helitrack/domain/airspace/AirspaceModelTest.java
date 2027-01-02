@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dk.helitrack.adapter.out.airspace.AirspaceDatasetLoader;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -92,5 +94,34 @@ class AirspaceModelTest {
     assertThatThrownBy(() -> loader.parseString(missingDatumJson))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("datum");
+  }
+
+  @Test
+  @DisplayName("3.6.3: a dataset that does not say who may see it is refused")
+  void refusesVolumeWithoutLabel() {
+    String dataset =
+        """
+        {"airacCycle": "2026-13", "effectiveFrom": "2026-12-24", "synthetic": true, %s "volumes": [
+          {"designator": "EKX-TEST", "name": "Invented", "type": "RESTRICTED",
+           "airspaceClass": "UNCLASSIFIED", %s
+           "lowerLimit": {"value": 0, "datum": "SFC"}, "upperLimit": {"value": 1500, "datum": "AMSL"},
+           "activity": {"alwaysActive": true, "notes": "H24"},
+           "polygon": [[55.5, 12.4], [55.5, 12.8], [55.7, 12.8], [55.7, 12.4], [55.5, 12.4]]}]}
+        """;
+    String open = "\"label\": \"OPEN\",";
+    String restricted = "\"label\": \"RESTRICTED\",";
+    assertThatThrownBy(() -> loader.parseString(dataset.formatted("", "")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("EKX-TEST.label is missing. Expected one of [OPEN, RESTRICTED]");
+    assertThatThrownBy(() -> loader.parseString(dataset.formatted(open, "\"label\": \"x\",")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("EKX-TEST.label is invalid: 'x'");
+    assertThat(loader.parseString(dataset.formatted("", open)))
+        .extracting(AirspaceVolume::label)
+        .containsExactly(ReleaseLabel.OPEN);
+    // The more exact one counts.
+    assertThat(loader.parseString(dataset.formatted(open, restricted)))
+        .extracting(AirspaceVolume::label)
+        .containsExactly(ReleaseLabel.RESTRICTED);
   }
 }

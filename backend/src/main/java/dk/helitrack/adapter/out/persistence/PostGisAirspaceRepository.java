@@ -9,6 +9,7 @@ import dk.helitrack.domain.airspace.PolygonRing;
 import dk.helitrack.domain.airspace.ValidityWindow;
 import dk.helitrack.domain.airspace.VerticalDatum;
 import dk.helitrack.domain.airspace.VerticalLimit;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -49,14 +50,14 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
         lower_limit_value, lower_limit_datum,
         upper_limit_value, upper_limit_datum,
         always_active, active_from_utc, active_until_utc, active_days, activity_notes,
-        airac_cycle, effective_from, effective_until, synthetic
+        airac_cycle, effective_from, effective_until, synthetic, label
       ) VALUES (
         ?, ?, ?, ?,
         ST_GeomFromText(?, 4326),
         ?, ?,
         ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?
+        ?, ?, ?, ?, ?
       )
       ON CONFLICT (designator, airac_cycle) DO UPDATE SET
         name              = EXCLUDED.name,
@@ -74,7 +75,8 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
         activity_notes    = EXCLUDED.activity_notes,
         effective_from    = EXCLUDED.effective_from,
         effective_until   = EXCLUDED.effective_until,
-        synthetic         = EXCLUDED.synthetic
+        synthetic         = EXCLUDED.synthetic,
+        label             = EXCLUDED.label
       """;
 
   private static final String SELECT_VALID_ON_SQL =
@@ -85,10 +87,11 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
         lower_limit_value, lower_limit_datum,
         upper_limit_value, upper_limit_datum,
         always_active, active_from_utc, active_until_utc, active_days, activity_notes,
-        airac_cycle, effective_from, effective_until, synthetic
+        airac_cycle, effective_from, effective_until, synthetic, label
       FROM airspace_volume
       WHERE effective_from <= ?
         AND (effective_until IS NULL OR effective_until > ?)
+        AND label = ANY (?)
       ORDER BY designator ASC
       """;
 
@@ -96,6 +99,7 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
       """
       SELECT airac_cycle
       FROM airspace_volume
+      WHERE label = ANY (?)
       GROUP BY airac_cycle
       ORDER BY MIN(effective_from) ASC, airac_cycle ASC
       """;
@@ -151,21 +155,35 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
           v.validity().airacCycle(),
           effectiveFrom,
           effectiveUntil,
-          v.synthetic());
+          v.synthetic(),
+          v.label().name());
       count++;
     }
     return count;
   }
 
   @Override
-  public List<AirspaceVolume> findValidOn(LocalDate date) {
+  public List<AirspaceVolume> findValidOn(LocalDate date, ReleaseLabel clearance) {
     Date sqlDate = Date.valueOf(date);
-    return jdbcTemplate.query(SELECT_VALID_ON_SQL, PostGisAirspaceRepository::mapRow, sqlDate, sqlDate);
+    return jdbcTemplate.query(
+        SELECT_VALID_ON_SQL,
+        PostGisAirspaceRepository::mapRow,
+        sqlDate,
+        sqlDate,
+        releasedTo(clearance));
   }
 
   @Override
-  public List<String> listLoadedCycles() {
-    return jdbcTemplate.queryForList(SELECT_CYCLES_SQL, String.class);
+  public List<String> listLoadedCycles(ReleaseLabel clearance) {
+    return jdbcTemplate.queryForList(
+        SELECT_CYCLES_SQL, String.class, (Object) releasedTo(clearance));
+  }
+
+  private static String[] releasedTo(ReleaseLabel clearance) {
+    return Arrays.stream(ReleaseLabel.values())
+        .filter(label -> label.isReleasedTo(clearance))
+        .map(Enum::name)
+        .toArray(String[]::new);
   }
 
   private static AirspaceVolume mapRow(ResultSet rs, int rowNum) throws SQLException {
@@ -213,7 +231,8 @@ public class PostGisAirspaceRepository implements AirspaceRepository {
         upperLimit,
         activity,
         validity,
-        synthetic);
+        synthetic,
+        ReleaseLabel.valueOf(rs.getString("label")));
   }
 
   private static Set<DayOfWeek> parseDays(String csv) {

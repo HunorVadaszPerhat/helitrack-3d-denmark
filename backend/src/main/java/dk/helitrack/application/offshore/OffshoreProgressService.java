@@ -11,6 +11,7 @@ import dk.helitrack.domain.offshore.FlightMonitor.PointOfNoReturn;
 import dk.helitrack.domain.offshore.FlightMonitor.TrackEstimate;
 import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.OffshoreFlight.Status;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,7 +60,11 @@ public final class OffshoreProgressService {
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
 
-  public View view(OffshoreFlight flight) {
+  /**
+   * @param clearance of the person who asks; decides which tracks can check the estimate. An aircraft
+   *     above it is {@link TrackCheck#NO_TRACK}, as if nobody had seen it
+   */
+  public View view(OffshoreFlight flight, ReleaseLabel clearance) {
     Instant now = clock.instant();
     PointOfNoReturn noReturn = monitor.pointOfNoReturn(flight, now).orElse(null);
     if (flight.status() != Status.ACTIVE) {
@@ -71,7 +76,7 @@ public final class OffshoreProgressService {
     if (flight.progress().onDeck()) {
       return new View(call, left, phases, TrackCheck.ON_DECK, null, noReturn);
     }
-    Optional<PositionReport> seen = FlightTracks.lastSeen(tracks, flight, now);
+    Optional<PositionReport> seen = FlightTracks.lastSeen(tracks, clearance, flight, now);
     TrackEstimate estimate =
         seen.filter(report -> report.groundSpeed() != null && report.trueTrack() != null)
             .flatMap(

@@ -6,6 +6,7 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+import type { ReleaseLabel } from './releaseLabel';
 
 /**
  * Seen in the air picture. Nobody knows its fuel, or whether it can help.
@@ -14,6 +15,7 @@ export interface HelicopterInRangeView {
   /** @nullable */
   callsign: string | null;
   icao24: string;
+  label: ReleaseLabel;
   /** To the centre of the area now. */
   nauticalMiles: number;
   /** At the assumed speed in the settings. */

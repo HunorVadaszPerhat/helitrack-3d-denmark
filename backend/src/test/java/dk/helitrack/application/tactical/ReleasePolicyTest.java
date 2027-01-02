@@ -14,6 +14,7 @@ import dk.helitrack.domain.classification.ClassificationConfidence;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.TrackFreshness;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,6 +102,28 @@ class ReleasePolicyTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  @DisplayName("3.6.3, HT-RAP-03: a restricted track is never released, whatever else allows it")
+  void restrictedIsRefused() {
+    ReleasePolicy policy =
+        new ReleasePolicy(DataProvenance.LIVE, Set.of(Identity.values()), Set.of());
+    TrackSnapshot open = live(1, Identity.FRIEND, 1);
+    TrackSnapshot restricted =
+        track(
+            2,
+            DataProvenance.LIVE,
+            Identity.FRIEND,
+            "458806",
+            TrackFreshness.FRESH,
+            true,
+            true,
+            1,
+            ReleaseLabel.RESTRICTED);
+    assertThat(policy.release(List.of(open, restricted)))
+        .extracting(ReleasedTrack::systemTrackNumber)
+        .containsExactly(1);
+  }
+
   private static TrackSnapshot live(int number, Identity identity, long age) {
     return track(
         number, DataProvenance.LIVE, identity, "458801", TrackFreshness.FRESH, true, true, age);
@@ -115,6 +138,20 @@ class ReleasePolicyTest {
       boolean assessed,
       boolean tracked,
       long age) {
+    return track(
+        number, provenance, identity, address, freshness, assessed, tracked, age, ReleaseLabel.OPEN);
+  }
+
+  private static TrackSnapshot track(
+      int number,
+      DataProvenance provenance,
+      Identity identity,
+      String address,
+      TrackFreshness freshness,
+      boolean assessed,
+      boolean tracked,
+      long age,
+      ReleaseLabel label) {
     FusedEstimate estimate =
         new FusedEstimate(55, 12, 50, 90, 0, 20, 2, 0, Map.of(FlightPhase.values()[0], 1.0), NOW);
     return new TrackSnapshot(
@@ -142,6 +179,7 @@ class ReleasePolicyTest {
             ? new SystemTrack(number, Optional.of(Icao24.of(address)), Set.of(), estimate, false)
             : null,
         new TrackIdentity(
-            identity, TrackIdentity.SetBy.RULE, "test", null, assessed ? NOW : null));
+            identity, TrackIdentity.SetBy.RULE, "test", null, assessed ? NOW : null),
+        label);
   }
 }

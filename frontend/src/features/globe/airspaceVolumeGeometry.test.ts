@@ -32,6 +32,7 @@ describe('Airspace 3D extruded volumes (2.5.5)', () => {
     activityNotes: 'H24',
     airacCycle: '2026-13',
     synthetic: true,
+    label: 'OPEN',
   };
 
   const bornholmRestrictedInactive: AirspaceVolume3dDto = {
@@ -54,6 +55,7 @@ describe('Airspace 3D extruded volumes (2.5.5)', () => {
     activityNotes: 'MON-FRI 0700-1700 UTC',
     airacCycle: '2026-13',
     synthetic: true,
+    label: 'OPEN',
   };
 
   it('matches exact source WGS-84 coordinates and converts vertical limits to ellipsoid metres', () => {
@@ -101,5 +103,12 @@ describe('Airspace 3D extruded volumes (2.5.5)', () => {
     expect(activeDesc.labelText).toContain('[ACTIVE]');
     expect(inactiveDesc.labelText).toContain('[INACTIVE]');
     expect(inactiveDesc.labelText).toContain('MON-FRI 0700-1700 UTC');
+  });
+
+  it('3.6.3: says who may see it, apart from the type RESTRICTED', () => {
+    const open = buildAirspaceExtrusion(bornholmRestrictedInactive);
+    expect(open.labelText).toContain('EKR-101-SYN [RESTRICTED]\n');
+    const restricted = buildAirspaceExtrusion({ ...kastrupCtrActive, label: 'RESTRICTED' });
+    expect(restricted.labelText).toContain('[CTR · Class D] [LABEL RESTRICTED]\n');
   });
 });

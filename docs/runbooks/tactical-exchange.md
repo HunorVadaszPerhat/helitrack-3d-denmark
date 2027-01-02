@@ -11,14 +11,14 @@ By default the exchange is off and releases nothing. This releases all simulated
 cd backend
 HELITRACK_TACTICAL_ENABLED=true \
 HELITRACK_TACTICAL_RELEASE_IDENTITIES=NEUTRAL \
-HELITRACK_TACTICAL_WITHHELD_ADDRESSES=458806 \
+HELITRACK_TACTICAL_WITHHELD_ADDRESSES=458801 \
   java -jar target/helitrack-backend-0.1.0-SNAPSHOT.jar
 ```
 
 | Setting | Values |
 |---|---|
 | `HELITRACK_TACTICAL_RELEASE_IDENTITIES` | `FRIEND`, `NEUTRAL`, `UNKNOWN`, `SUSPECT`, separated by commas. Empty releases nothing. |
-| `HELITRACK_TACTICAL_WITHHELD_ADDRESSES` | ICAO addresses that never leave. May be sensitive: never commit a real list. |
+| `HELITRACK_TACTICAL_WITHHELD_ADDRESSES` | ICAO addresses that never leave. May be sensitive: never commit a real list. Restricted aircraft never leave anyway ([Labels Runbook](labels.md)). |
 | `HELITRACK_TACTICAL_PROVENANCE` | `SIMULATED` or `LIVE`, never both. |
 | `HELITRACK_TACTICAL_PORT` | 8087 |
 

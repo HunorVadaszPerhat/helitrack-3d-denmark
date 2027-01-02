@@ -29,6 +29,7 @@ import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchPattern;
 import dk.helitrack.domain.offshore.SearchPattern.Kind;
 import dk.helitrack.domain.offshore.SearchRules.Circle;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.io.StringReader;
 import java.time.Clock;
 import java.time.Duration;
@@ -139,7 +140,7 @@ class SearchPatternControllerTest {
 
   @Test
   void refused() throws Exception {
-    when(service.pattern(eq(ID), any(), any(), anyDouble(), anyDouble()))
+    when(service.pattern(eq(ReleaseLabel.OPEN), eq(ID), any(), any(), anyDouble(), anyDouble()))
         .thenThrow(
             new OffshoreFlightException(
                 ApiErrorCode.HT_FLIGHT_STEP_REFUSED, "There is no search area", null));
@@ -158,6 +159,7 @@ class SearchPatternControllerTest {
     SearchArea area =
         new SearchArea(
             new FlightInPhase("a", false, flight(), null, null),
+            ReleaseLabel.OPEN,
             null,
             null,
             SearchObject.LIFE_RAFT,
@@ -167,7 +169,7 @@ class SearchPatternControllerTest {
             List.of(circle),
             List.of());
     SearchPattern pattern = SearchPattern.of(kind, circle, 0, 1);
-    when(service.pattern(ID, kind, Duration.ofMinutes(10), 1, 90))
+    when(service.pattern(ReleaseLabel.OPEN, ID, kind, Duration.ofMinutes(10), 1, 90))
         .thenReturn(
             new PlannedPattern(
                 area,

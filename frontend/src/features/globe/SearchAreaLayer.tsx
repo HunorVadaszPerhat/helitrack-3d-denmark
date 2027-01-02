@@ -18,6 +18,7 @@ import {
 } from 'resium';
 import type { SearchAreaView, SearchCircleView } from '../../api/generated/model';
 import { formatUtcMinute } from '../offshore/flightPlanModel';
+import { withLabel } from '../../shared/releaseLabel';
 import { circlePoints } from './searchCircles';
 
 const LINE = Color.fromCssColorString('#fb923c');
@@ -32,7 +33,7 @@ const METRES_PER_NM = 1852;
 export function SearchAreaLayer({ areas }: { areas: SearchAreaView[] }) {
   return (
     <>
-      {areas.map(({ flightId, callsign, provenance, circles, lastPosition }) => (
+      {areas.map(({ flightId, callsign, provenance, label, circles, lastPosition }) => (
         <Fragment key={flightId}>
           <Entity
             position={Cartesian3.fromDegrees(lastPosition.longitude, lastPosition.latitude)}
@@ -44,7 +45,7 @@ export function SearchAreaLayer({ areas }: { areas: SearchAreaView[] }) {
               outlineWidth={3}
             />
             <LabelGraphics
-              text={`LAST POSITION ${callsign}\n${formatUtcMinute(lastPosition.at)} [${provenance}]`}
+              text={`LAST POSITION ${withLabel(callsign, label)}\n${formatUtcMinute(lastPosition.at)} [${provenance}]`}
               font="700 12px ui-monospace, SFMono-Regular, Menlo, monospace"
               style={LabelStyle.FILL_AND_OUTLINE}
               fillColor={Color.WHITE}

@@ -18,6 +18,7 @@ import {
   formatPositionQuality,
   formatSpeedKnots,
 } from '../../shared/aviationFormat';
+import { withLabel } from '../../shared/releaseLabel';
 import { isTrackStale } from '../traffic/trackSorting';
 import { heightReferenceService } from './heightReferenceService';
 
@@ -81,7 +82,7 @@ export function computeTrackOrientation(
  * (Sub-Tasks 1.6.3, 3.3.2 & 3.3.3, HT-HMI-01, HT-HMI-02, HT-RAP-02).
  */
 export function formatTrackDataBlock(track: TrackView): string {
-  const ident = track.callsign ?? track.icao24;
+  const ident = withLabel(track.callsign ?? track.icao24, track.label);
   const provTag =
     track.provenance === 'SIMULATED' ? 'SIM' : track.provenance === 'LIVE' ? 'LIVE' : 'RPL';
   const staleSuffix = isTrackStale(track) ? ' [!] STALE' : '';
@@ -127,6 +128,7 @@ export const ESBJERG_WESTBOUND_CLIMBOUT_SAMPLE: TrackView = {
   timeOfReceipt: '2026-12-30T10:00:01Z',
   dataAgeSeconds: 2,
   freshness: 'FRESH',
+  label: 'OPEN',
   fused: null,
   identity: {
     identity: 'NEUTRAL',

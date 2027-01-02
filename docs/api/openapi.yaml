@@ -1707,6 +1707,7 @@ components:
       required:
         - callsign
         - icao24
+        - label
         - nauticalMiles
         - minutes
         - onGround
@@ -1716,6 +1717,8 @@ components:
           nullable: true
         icao24:
           type: string
+        label:
+          $ref: '#/components/schemas/ReleaseLabel'
         nauticalMiles:
           type: number
           format: double
@@ -1734,6 +1737,7 @@ components:
         - callsign
         - provenance
         - peopleOnBoard
+        - label
         - lastPosition
         - flownOn
         - object
@@ -1753,6 +1757,10 @@ components:
         peopleOnBoard:
           type: integer
           format: int32
+        label:
+          description: Of the last position, and of everything that is calculated from it.
+          allOf:
+            - $ref: '#/components/schemas/ReleaseLabel'
         lastPosition:
           $ref: '#/components/schemas/LastPositionView'
         flownOn:
@@ -2162,7 +2170,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-          description: Number of airborne aircraft that are fully watched.
+          description: Number of airborne aircraft that are fully watched, of those that the user may see.
         gaps:
           type: array
           description: Airborne aircraft that are not watched, or only in part.
@@ -2180,6 +2188,7 @@ components:
         - icao24
         - callsign
         - provenance
+        - label
         - gap
       properties:
         icao24:
@@ -2189,6 +2198,8 @@ components:
           nullable: true
         provenance:
           $ref: '#/components/schemas/DataProvenance'
+        label:
+          $ref: '#/components/schemas/ReleaseLabel'
         gap:
           $ref: '#/components/schemas/TerrainWarningGapReason'
     TerrainWarningGapReason:
@@ -2230,6 +2241,7 @@ components:
         - icao24
         - callsign
         - provenance
+        - label
         - kind
         - level
         - state
@@ -2250,6 +2262,8 @@ components:
           nullable: true
         provenance:
           $ref: '#/components/schemas/DataProvenance'
+        label:
+          $ref: '#/components/schemas/ReleaseLabel'
         kind:
           $ref: '#/components/schemas/TerrainWarningKind'
         level:
@@ -2511,11 +2525,21 @@ components:
       type: string
       enum:
         - SEE_PICTURE
+        - SEE_RESTRICTED
         - SEE_RECORDS
         - SEE_FEEDS
         - HANDLE_TRAFFIC
         - APPROVE_EXCEPTIONS
         - RUN_SYSTEM
+    ReleaseLabel:
+      type: string
+      description: >-
+        Who may see it. Invented for training (Sub-Task 3.6.3). Only users with the permission
+        SEE_RESTRICTED get anything that is RESTRICTED. Every answer of this API is calculated as if
+        the rest did not exist, and does not say that something is missing.
+      enum:
+        - OPEN
+        - RESTRICTED
     TracksResponse:
       type: object
       additionalProperties: false
@@ -2562,6 +2586,7 @@ components:
         - freshness
         - fused
         - identity
+        - label
       properties:
         systemTrackNumber:
           type: integer
@@ -2637,6 +2662,8 @@ components:
             - $ref: '#/components/schemas/FusedPositionView'
         identity:
           $ref: '#/components/schemas/TrackIdentityView'
+        label:
+          $ref: '#/components/schemas/ReleaseLabel'
     FusedPositionView:
       type: object
       additionalProperties: false

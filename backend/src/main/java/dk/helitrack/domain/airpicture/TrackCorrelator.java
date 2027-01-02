@@ -66,6 +66,12 @@ public final class TrackCorrelator {
   /** Highest number that fits the 16 bits of ASTERIX item I062/040. */
   public static final int MAX_TRACK_NUMBER = 65_535;
 
+  /**
+   * The numbers after it are for aircraft that not everybody may know of, and for those that were
+   * found without an address.
+   */
+  public static final int LAST_OPEN_NUMBER = 32_767;
+
   /** A prediction across a longer gap is too uncertain to recognise an aircraft by. */
   private static final double MAX_PREDICTION_SECONDS = 60.0;
 
@@ -113,20 +119,34 @@ public final class TrackCorrelator {
   private final Set<Integer> numbersInUse = new HashSet<>();
   private final Map<SurveillanceSource, RadarBiasEstimator> radarBiases = new HashMap<>();
   private final Function<SurveillanceSource, SensorProfile> profiles;
-  private int lastNumber = 0;
+  private final Predicate<Icao24> open;
+  private int lastOpenNumber = 0;
+  private int lastOtherNumber = LAST_OPEN_NUMBER;
 
   /** Treats every sensor as ADS-B. */
   public TrackCorrelator(Clock clock) {
     this(clock, sensor -> SensorProfile.adsb());
   }
 
+  /** With open aircraft only. */
+  public TrackCorrelator(Clock clock, Function<SurveillanceSource, SensorProfile> profiles) {
+    this(clock, profiles, address -> true);
+  }
+
   /**
    * @param clock decides when a silent track is dropped; matching uses the times in the plots
    * @param profiles describes the errors of each sensor; must always give the same answer
+   * @param open whether everybody may know of the aircraft. All others get their numbers from
+   *     another series. In a common one, 1, 2, 4 would tell that there is a number 3 (Sub-Task
+   *     3.6.3)
    */
-  public TrackCorrelator(Clock clock, Function<SurveillanceSource, SensorProfile> profiles) {
+  public TrackCorrelator(
+      Clock clock,
+      Function<SurveillanceSource, SensorProfile> profiles,
+      Predicate<Icao24> open) {
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
     this.profiles = Objects.requireNonNull(profiles, "profiles must not be null");
+    this.open = Objects.requireNonNull(open, "open must not be null");
   }
 
   /** Correlates a single plot. See {@link #correlate(List)}. */
@@ -213,7 +233,7 @@ public final class TrackCorrelator {
       }
       boolean isNew = !track.isNumbered();
       if (isNew) {
-        track.number = nextNumber();
+        track.number = nextNumber(open.test(track.icao24));
       }
       results[candidate.index] =
           CorrelationResult.of(
@@ -236,7 +256,7 @@ public final class TrackCorrelator {
             Track track = match.track;
             track.accept(candidate, now);
             if (!numbered && track.plots >= PLOTS_TO_CONFIRM) {
-              track.number = nextNumber();
+              track.number = nextNumber(false);
             }
             results[candidate.index] =
                 track.isNumbered()
@@ -341,14 +361,22 @@ public final class TrackCorrelator {
   }
 
   /** Counts up and wraps around, so that a freed number comes back as late as possible. */
-  private int nextNumber() {
-    if (numbersInUse.size() >= MAX_TRACK_NUMBER) {
-      throw new IllegalStateException("All system track numbers are in use");
+  private int nextNumber(boolean isOpen) {
+    int first = isOpen ? 1 : LAST_OPEN_NUMBER + 1;
+    int last = isOpen ? LAST_OPEN_NUMBER : MAX_TRACK_NUMBER;
+    int number = isOpen ? lastOpenNumber : lastOtherNumber;
+    for (int i = first; i <= last; i++) {
+      number = number == last ? first : number + 1;
+      if (numbersInUse.add(number)) {
+        if (isOpen) {
+          lastOpenNumber = number;
+        } else {
+          lastOtherNumber = number;
+        }
+        return number;
+      }
     }
-    do {
-      lastNumber = lastNumber % MAX_TRACK_NUMBER + 1;
-    } while (!numbersInUse.add(lastNumber));
-    return lastNumber;
+    throw new IllegalStateException("All system track numbers of this series are in use");
   }
 
   /** Translates a plot into map coordinates and removes the bias known so far. */

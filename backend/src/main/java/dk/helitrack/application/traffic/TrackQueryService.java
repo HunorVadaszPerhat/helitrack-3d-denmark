@@ -9,6 +9,7 @@ import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrackState;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -39,16 +40,19 @@ public final class TrackQueryService {
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
   }
 
-  /** Evaluates {@code query} against the current track store at the clock's UTC instant. */
-  public QueryResult query(TrackQuery query) {
+  /**
+   * Evaluates {@code query} against the current track store at the clock's UTC instant, for
+   * somebody with this clearance.
+   */
+  public QueryResult query(TrackQuery query, ReleaseLabel clearance) {
     Objects.requireNonNull(query, "query must not be null");
     Instant evaluatedAt = clock.instant();
 
     Map<Integer, SystemTrack> systemTracks =
-        trackStore.systemTracks().stream()
+        trackStore.systemTracks(clearance).stream()
             .collect(Collectors.toMap(SystemTrack::number, Function.identity()));
     List<TrackSnapshot> matched =
-        trackStore.findAll().stream()
+        trackStore.findAll(clearance).stream()
             .filter(entry -> matches(entry, query, evaluatedAt))
             .map(entry -> toSnapshot(entry, systemTracks.get(entry.systemTrackNumber()), evaluatedAt))
             .sorted(STABLE_ORDER)
@@ -129,7 +133,8 @@ public final class TrackQueryService {
         ageSeconds,
         freshness,
         fused,
-        identityService.identityOf(entry.systemTrackNumber(), state.icao24()));
+        identityService.identityOf(entry.systemTrackNumber(), state.icao24()),
+        entry.label());
   }
 
   /** Query response snapshot paired with its UTC evaluation timestamp. */
@@ -167,5 +172,6 @@ public final class TrackQueryService {
       long dataAgeSeconds,
       TrackFreshness freshness,
       SystemTrack fused,
-      TrackIdentity identity) {}
+      TrackIdentity identity,
+      ReleaseLabel label) {}
 }

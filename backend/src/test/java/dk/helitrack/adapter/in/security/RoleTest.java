@@ -28,6 +28,19 @@ class RoleTest {
   }
 
   @Test
+  @DisplayName("3.6.3: whoever sees records or handles traffic sees everything")
+  void recordsAreNotFiltered() {
+    for (Role role : Role.values()) {
+      if (role.permissions().contains(Permission.SEE_RECORDS)
+          || role.permissions().contains(Permission.HANDLE_TRAFFIC)) {
+        assertThat(role.permissions()).as("%s", role).contains(Permission.SEE_RESTRICTED);
+      }
+    }
+    assertThat(Role.OBSERVER.permissions()).doesNotContain(Permission.SEE_RESTRICTED);
+    assertThat(Role.ADMINISTRATOR.permissions()).doesNotContain(Permission.SEE_RESTRICTED);
+  }
+
+  @Test
   @DisplayName("The sign-in service has the same roles, and puts them into the tokens")
   void realmHasTheSameRoles() {
     JsonNode realm =

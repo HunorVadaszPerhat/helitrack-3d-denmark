@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.offshore.OffshoreAlertingService;
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.offshore.OffshoreFlightService;
@@ -20,7 +21,6 @@ import dk.helitrack.domain.offshore.Place;
 import dk.helitrack.domain.offshore.Progress;
 import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.terrain.Helideck;
-import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -286,8 +287,8 @@ public class OffshoreFlightController {
   }
 
   @GetMapping
-  public List<OffshoreFlightView> list() {
-    return service.list().stream().map(this::view).toList();
+  public List<OffshoreFlightView> list(Authentication user) {
+    return service.list().stream().map(flight -> view(flight, user)).toList();
   }
 
   /** Flights that are in an alerting phase, for every page (Sub-Task 3.5.3). */
@@ -310,47 +311,47 @@ public class OffshoreFlightController {
   }
 
   @PostMapping
-  public OffshoreFlightView file(@RequestBody FileFlightRequest request, Principal operator) {
-    return view(service.file(plan(request.plan()), operator.getName()));
+  public OffshoreFlightView file(@RequestBody FileFlightRequest request, Authentication operator) {
+    return view(service.file(plan(request.plan()), operator.getName()), operator);
   }
 
   @PostMapping("/{id}/revise")
   public OffshoreFlightView revise(
-      @PathVariable UUID id, @RequestBody ReviseFlightRequest request, Principal operator) {
+      @PathVariable UUID id, @RequestBody ReviseFlightRequest request, Authentication operator) {
     return view(
-        service.revise(id, request.version(), plan(request.plan()), operator.getName()));
+        service.revise(id, request.version(), plan(request.plan()), operator.getName()), operator);
   }
 
   @PostMapping("/{id}/depart")
   public OffshoreFlightView depart(
-      @PathVariable UUID id, @RequestBody FlightTimeRequest request, Principal operator) {
+      @PathVariable UUID id, @RequestBody FlightTimeRequest request, Authentication operator) {
     return view(
-        service.depart(id, request.version(), request.at(), operator.getName()));
+        service.depart(id, request.version(), request.at(), operator.getName()), operator);
   }
 
   /** What the crew reported on the way (Sub-Task 3.5.2). */
   @PostMapping("/{id}/report")
   public OffshoreFlightView report(
-      @PathVariable UUID id, @RequestBody FlightReportRequest request, Principal operator) {
+      @PathVariable UUID id, @RequestBody FlightReportRequest request, Authentication operator) {
     return view(
-        service.report(id, request.version(), report(request), operator.getName()));
+        service.report(id, request.version(), report(request), operator.getName()), operator);
   }
 
   @PostMapping("/{id}/arrive")
   public OffshoreFlightView arrive(
-      @PathVariable UUID id, @RequestBody FlightTimeRequest request, Principal operator) {
+      @PathVariable UUID id, @RequestBody FlightTimeRequest request, Authentication operator) {
     return view(
-        service.arrive(id, request.version(), request.at(), operator.getName()));
+        service.arrive(id, request.version(), request.at(), operator.getName()), operator);
   }
 
   @PostMapping("/{id}/cancel")
   public OffshoreFlightView cancel(
-      @PathVariable UUID id, @RequestBody CancelFlightRequest request, Principal operator) {
-    return view(service.cancel(id, request.version(), operator.getName()));
+      @PathVariable UUID id, @RequestBody CancelFlightRequest request, Authentication operator) {
+    return view(service.cancel(id, request.version(), operator.getName()), operator);
   }
 
-  private OffshoreFlightView view(OffshoreFlight flight) {
-    return OffshoreFlightView.of(flight, progress.view(flight));
+  private OffshoreFlightView view(OffshoreFlight flight, Authentication user) {
+    return OffshoreFlightView.of(flight, progress.view(flight, Clearance.of(user)));
   }
 
   private static FlightReport report(FlightReportRequest request) {

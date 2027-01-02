@@ -1,5 +1,6 @@
 package dk.helitrack.application.replay;
 
+import static dk.helitrack.domain.release.ReleaseLabel.OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -175,7 +176,7 @@ class ReplayComparisonTest {
             "CRITICAL"));
 
     return new ReplaySession(
-        "rpl-s6-kastrup", T0, T0.plus(Duration.ofMinutes(10)), events, (dest, env) -> {});
+        "rpl-s6-kastrup", T0, T0.plus(Duration.ofMinutes(10)), events, OPEN, (dest, env) -> {});
   }
 
   private static RecordedSurveillanceEvent pos(String id, Instant t, double distNm, double altFt) {
@@ -185,7 +186,8 @@ class ReplayComparisonTest {
         t,
         "458101",
         "{\"distNm\":" + distNm + ",\"correctedAltFt\":" + altFt + "}",
-        "helitrack-simulator");
+        "helitrack-simulator",
+        OPEN);
   }
 
   private static RecordedSurveillanceEvent alert(
@@ -202,7 +204,8 @@ class ReplayComparisonTest {
             + "\",\"severity\":\""
             + severity
             + "\"}",
-        "alert-engine");
+        "alert-engine",
+        OPEN);
   }
 
   private ReplayAlertRecord extractAsSeen(

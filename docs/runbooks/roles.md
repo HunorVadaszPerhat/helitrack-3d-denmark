@@ -6,14 +6,14 @@ Give users a role, and change what a role may do (Sub-Task 3.6.2). Why it works 
 
 | Role | Sees | Does |
 |---|---|---|
-| `observer` | The present picture: aircraft, flights, alarms, search areas | Nothing |
+| `observer` | The present picture: aircraft, flights, alarms, search areas. **Nothing that is restricted** | Nothing |
 | `operator` | The picture and the records: log, handovers, who changed what | Works on alarms, flights, searches and identities. Writes the log |
 | `supervisor` | The same as an operator | The same, and approves exceptions: a hoist at a turbine, an airspace switched on or off |
 | `investigator` | The same as an operator | Nothing |
 | `administrator` | The state of the system. **No aircraft, no records** | Imports turbine data |
 | `auditor` | The records. **No picture** | Nothing |
 
-[Every endpoint with every role](../verification/access-matrix.md)
+[Every endpoint with every role](../verification/access-matrix.md). Which aircraft and areas are restricted: [Labels Runbook](labels.md)
 
 **Everybody has one role.** Somebody with two functions, for example an operator who also runs the system, gets two users. With two roles in one user, nothing works at all.
 
@@ -51,6 +51,7 @@ If you change roles in the Keycloak console instead: **remove the old role first
    ```
 3. Look at every changed line with `git diff docs/verification/access-matrix.md`. Is that what you wanted?
 4. Run it again without the last option. `duties` may fail: then the change gives one role two duties that should be apart.
+5. If the observer gets a new endpoint, `RestrictedTrackTest` fails until you say what it must not tell ([Labels Runbook](labels.md#check-it)).
 
 ## If something does not work
 | What you see | Reason |

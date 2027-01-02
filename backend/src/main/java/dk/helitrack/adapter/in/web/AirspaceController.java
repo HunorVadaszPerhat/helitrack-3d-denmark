@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.adapter.out.airspace.AirspaceDatasetLoader;
 import dk.helitrack.application.airspace.AirspaceCatalogService;
 import dk.helitrack.application.airspace.TemporaryActivationRegistry;
@@ -7,6 +8,7 @@ import dk.helitrack.domain.airspace.AirspaceVolume;
 import dk.helitrack.domain.airspace.PolygonRing;
 import dk.helitrack.domain.airspace.TemporaryActivation;
 import dk.helitrack.domain.airspace.VerticalLimit;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -15,6 +17,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,21 +57,24 @@ public class AirspaceController {
    */
   @GetMapping("/volumes")
   public ResponseEntity<AirspaceVolumesResponse> volumes(
-      @RequestParam(required = false) String at, @RequestParam(required = false) String date) {
+      @RequestParam(required = false) String at,
+      @RequestParam(required = false) String date,
+      Authentication user) {
+    ReleaseLabel clearance = Clearance.of(user);
     List<AirspaceVolume> volumes;
     String queriedAt;
     try {
       if (date != null && !date.isBlank()) {
         LocalDate parsed = LocalDate.parse(date.trim());
-        volumes = catalogService.volumesValidOn(parsed);
+        volumes = catalogService.volumesValidOn(parsed, clearance);
         queriedAt = parsed.toString();
       } else if (at != null && !at.isBlank()) {
         Instant parsed = Instant.parse(at.trim());
-        volumes = catalogService.volumesValidAt(parsed);
+        volumes = catalogService.volumesValidAt(parsed, clearance);
         queriedAt = parsed.toString();
       } else {
         Instant now = clock.instant();
-        volumes = catalogService.volumesValidAt(now);
+        volumes = catalogService.volumesValidAt(now, clearance);
         queriedAt = now.toString();
       }
     } catch (DateTimeParseException ex) {
@@ -85,7 +91,8 @@ public class AirspaceController {
    */
   @GetMapping("/volumes/3d")
   public ResponseEntity<List<AirspaceVolume3dView>> volumesFor3d(
-      @RequestParam(required = false) String at) {
+      @RequestParam(required = false) String at, Authentication user) {
+    ReleaseLabel clearance = Clearance.of(user);
     Instant evaluatedAt;
     try {
       evaluatedAt = (at != null && !at.isBlank()) ? Instant.parse(at.trim()) : clock.instant();
@@ -93,12 +100,12 @@ public class AirspaceController {
       return ResponseEntity.badRequest().build();
     }
 
-    List<AirspaceVolume> volumes = catalogService.volumesValidAt(evaluatedAt);
+    List<AirspaceVolume> volumes = catalogService.volumesValidAt(evaluatedAt, clearance);
     if (volumes.isEmpty()) {
       LocalDate date = evaluatedAt.atZone(ZoneOffset.UTC).toLocalDate();
       volumes =
           datasetLoader.loadDefaultSyntheticDataset().stream()
-              .filter(v -> v.validity().isValidOn(date))
+              .filter(v -> v.validity().isValidOn(date) && v.label().isReleasedTo(clearance))
               .toList();
     }
 
@@ -125,7 +132,8 @@ public class AirspaceController {
                       active,
                       notes,
                       v.validity().airacCycle(),
-                      v.synthetic());
+                      v.synthetic(),
+                      v.label());
                 })
             .toList();
     return ResponseEntity.ok(views);
@@ -191,8 +199,8 @@ public class AirspaceController {
   }
 
   @GetMapping("/cycles")
-  public List<String> cycles() {
-    return catalogService.loadedCycles();
+  public List<String> cycles(Authentication user) {
+    return catalogService.loadedCycles(Clearance.of(user));
   }
 
   public record ManualActivationRequest(
@@ -216,5 +224,6 @@ public class AirspaceController {
       boolean active,
       String activityNotes,
       String airacCycle,
-      boolean synthetic) {}
+      boolean synthetic,
+      ReleaseLabel label) {}
 }

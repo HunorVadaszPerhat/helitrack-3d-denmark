@@ -19,6 +19,7 @@ import dk.helitrack.application.traffic.TrackQueryService.TrackSnapshot;
 import dk.helitrack.domain.classification.AircraftClass;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.SurveillanceSource;
+import dk.helitrack.domain.release.ReleaseLabel;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -125,7 +126,7 @@ class OwnReceiverToTrackApiTest {
 
       Instant deadline = Instant.now().plusSeconds(30);
       while (Instant.now().isBefore(deadline)) {
-        List<TrackSnapshot> found = tracks.query(everything).tracks();
+        List<TrackSnapshot> found = tracks.query(everything, ReleaseLabel.OPEN).tracks();
         if (!found.isEmpty()) {
           return found.getFirst();
         }

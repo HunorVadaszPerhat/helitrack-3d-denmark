@@ -8,7 +8,12 @@ import dk.helitrack.application.traffic.TrackQueryService;
 import dk.helitrack.application.traffic.TrackStore;
 import dk.helitrack.domain.classification.AircraftClassification;
 import dk.helitrack.domain.classification.HelicopterClassifier;
+import dk.helitrack.domain.model.Icao24;
+import dk.helitrack.domain.release.AircraftLabels;
 import java.time.Clock;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,10 +22,21 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class TrafficApiConfiguration {
 
+  /** A wrong address stops the backend: somebody believes that this aircraft is protected. */
+  @Bean
+  AircraftLabels aircraftLabels(
+      @Value("${helitrack.labels.restricted-addresses}") List<String> restrictedAddresses) {
+    return new AircraftLabels(
+        restrictedAddresses.stream()
+            .filter(address -> !address.isBlank())
+            .map(address -> Icao24.of(address.strip()))
+            .collect(Collectors.toSet()));
+  }
+
   @Bean
   @ConditionalOnMissingBean
-  TrackStore trackStore(Clock clock) {
-    return new InMemoryTrackStore(clock);
+  TrackStore trackStore(Clock clock, AircraftLabels labels) {
+    return new InMemoryTrackStore(clock, labels);
   }
 
   @Bean

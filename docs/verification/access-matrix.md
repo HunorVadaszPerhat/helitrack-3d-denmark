@@ -1,4 +1,4 @@
-# Access Matrix — Sub-Task 3.6.2
+# Access Matrix — Sub-Tasks 3.6.2 and 3.6.3
 
 **Question:** who gets an answer from which endpoint?  
 **Measured, not written:** `AccessMatrixTest` starts the server, asks every endpoint with a token of every role, and fails if an answer is not as in this table. How to change it: [Roles Runbook](../runbooks/roles.md#change-who-may-do-what).
@@ -67,12 +67,16 @@
 | GET | `/error` | – | – | – | – | – | – |
 | POST | `/error` | – | – | – | – | – | – |
 | SUBSCRIBE | `/app/airspace.{region}/snapshot` | yes | yes | yes | yes | – | – |
+| SUBSCRIBE | `/app/restricted.airspace.{region}/snapshot` | – | yes | yes | yes | – | – |
 | SUBSCRIBE | `/app/airspace.{region}/resume.{lastSequence}` | yes | yes | yes | yes | – | – |
+| SUBSCRIBE | `/app/restricted.airspace.{region}/resume.{lastSequence}` | – | yes | yes | yes | – | – |
 | SUBSCRIBE | `/topic/airspace.{region}` | yes | yes | yes | yes | – | – |
+| SUBSCRIBE | `/topic/restricted.airspace.{region}` | – | yes | yes | yes | – | – |
 <!-- end -->
 
 - **yes:** the endpoint itself answered. **–:** refused with 403 `HT_NOT_ALLOWED`, before the endpoint was asked.
 - **Without a role, or with more than one:** refused everywhere, except `GET /api/v1/access`, which says that there is no role. The same test checks this.
 - **Without a valid token:** refused everywhere with 401, see `NothingAnswersWithoutTokenTest`. Open for everybody are only `GET /actuator/health/liveness` and `/readiness`, which say up or down. In this table they belong to `/actuator/health/**`.
 - **SUBSCRIBE:** the destinations of the WebSocket, asked for every region.
+- **yes** does not mean the same answer for everybody. What is restricted is only in the answers for operator, supervisor, investigator and auditor, see `RestrictedTrackTest` and [ADR-0028](../adr/0028-release-labels.md).
 - `/error` is the page that the server itself uses after a mistake. Nobody can ask for it.

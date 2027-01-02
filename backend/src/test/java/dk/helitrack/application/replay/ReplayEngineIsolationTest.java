@@ -1,8 +1,10 @@
 package dk.helitrack.application.replay;
 
+import static dk.helitrack.domain.release.ReleaseLabel.OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.replay.RecordedEventType;
 import dk.helitrack.domain.replay.RecordedSurveillanceEvent;
 import dk.helitrack.domain.replay.ReplayChannelGuard;
@@ -62,7 +64,8 @@ class ReplayEngineIsolationTest {
             T0.plusSeconds(5),
             "458101",
             "{\"lat\":55.6,\"lon\":12.6}",
-            "helitrack-simulator");
+            "helitrack-simulator",
+            OPEN);
 
     ReplayEnvelope validEnvelope =
         new ReplayEnvelope(
@@ -106,7 +109,13 @@ class ReplayEngineIsolationTest {
     InMemoryRecordedEventStore store = new InMemoryRecordedEventStore();
     store.record(
         new RecordedSurveillanceEvent(
-            "pos-1", RecordedEventType.POSITION_REPORT, T0.plusMillis(0), "458101", "{}", "sim"));
+            "pos-1",
+            RecordedEventType.POSITION_REPORT,
+            T0.plusMillis(0),
+            "458101",
+            "{}",
+            "sim",
+            OPEN));
     store.record(
         new RecordedSurveillanceEvent(
             "alt-1",
@@ -114,7 +123,8 @@ class ReplayEngineIsolationTest {
             T0.plusMillis(1200),
             "ALT-001",
             "{\"type\":\"AIRSPACE_APPROACHING\"}",
-            "alert-engine"));
+            "alert-engine",
+            OPEN));
     store.record(
         new RecordedSurveillanceEvent(
             "alt-2",
@@ -122,7 +132,8 @@ class ReplayEngineIsolationTest {
             T0.plusMillis(3750),
             "ALT-002",
             "{\"type\":\"AIRSPACE_ENTERED\"}",
-            "alert-engine"));
+            "alert-engine",
+            OPEN));
     store.record(
         new RecordedSurveillanceEvent(
             "alt-3",
@@ -130,7 +141,8 @@ class ReplayEngineIsolationTest {
             T0.plusMillis(9400),
             "ALT-003",
             "{\"type\":\"AIRSPACE_EXITED\"}",
-            "alert-engine"));
+            "alert-engine",
+            OPEN));
 
     List<String> publishedDestinations = new ArrayList<>();
     List<ReplayEnvelope> publishedEnvelopes = new ArrayList<>();
@@ -142,7 +154,7 @@ class ReplayEngineIsolationTest {
               publishedEnvelopes.add(env);
             });
 
-    ReplaySession session = engine.openSession(T0, T0.plusSeconds(15));
+    ReplaySession session = engine.openSession(T0, T0.plusSeconds(15), ReleaseLabel.RESTRICTED);
     assertThat(session.destination()).startsWith("/topic/replay/");
     assertThat(session.clock().currentTime()).isEqualTo(T0);
 
@@ -165,6 +177,53 @@ class ReplayEngineIsolationTest {
       long diffMs = Math.abs(replayedAlerts.get(i).relativeOffsetMillis() - expectedRelativeMs[i]);
       assertThat(diffMs).isLessThanOrEqualTo(100L);
     }
+  }
+
+  @Test
+  @DisplayName("3.6.3: a replay has only what its viewer may see, and its counts do not tell more")
+  void replayIsReleased() {
+    InMemoryRecordedEventStore store = new InMemoryRecordedEventStore();
+    store.record(
+        new RecordedSurveillanceEvent(
+            "alt-1", RecordedEventType.ALERT_EVENT, T0, "458801", "{}", "sim", OPEN));
+    store.record(
+        new RecordedSurveillanceEvent(
+            "alt-2",
+            RecordedEventType.ALERT_EVENT,
+            T0.plusSeconds(1),
+            "458806",
+            "{}",
+            "sim",
+            ReleaseLabel.RESTRICTED));
+    List<ReplayEnvelope> published = new ArrayList<>();
+    ReplayEngineService engine =
+        new ReplayEngineService(store, (destination, envelope) -> published.add(envelope));
+
+    ReplaySession open = engine.openSession(T0, T0.plusSeconds(5), OPEN);
+    open.publishAll();
+    assertThat(published).extracting(each -> each.event().eventId()).containsExactly("alt-1");
+    assertThat(open.totalEvents()).isEqualTo(1);
+    assertThat(open.totalAlerts()).isEqualTo(1);
+    assertThat(open.label()).isEqualTo(OPEN);
+
+    ReplaySession all = engine.openSession(T0, T0.plusSeconds(5), ReleaseLabel.RESTRICTED);
+    assertThat(all.totalEvents()).isEqualTo(2);
+    assertThat(all.label()).isEqualTo(ReleaseLabel.RESTRICTED);
+    // Somebody else's session is not a way around it.
+    assertThat(engine.getSession(all.sessionId(), OPEN)).isEmpty();
+    assertThat(engine.getSession(all.sessionId(), ReleaseLabel.RESTRICTED)).contains(all);
+    assertThat(engine.getSession(open.sessionId(), ReleaseLabel.RESTRICTED)).contains(open);
+    assertThatThrownBy(
+            () ->
+                new ReplaySession(
+                    "rpl-x",
+                    T0,
+                    T0.plusSeconds(5),
+                    all.recordedEvents(),
+                    OPEN,
+                    (destination, envelope) -> {}))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("above the clearance");
   }
 
   private static final class InMemoryRecordedEventStore implements RecordedEventStore {

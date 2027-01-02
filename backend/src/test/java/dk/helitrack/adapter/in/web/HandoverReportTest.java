@@ -141,6 +141,7 @@ class HandoverReportTest {
     assertThat(text(report))
         .contains("Shift handover 1")
         .contains("TRAINING ONLY")
+        .contains("Label RESTRICTED")
         .contains("Some of these flights are SIMULATED")
         .contains("Handed over by: op-7")
         .contains("Taken over by: op-8")

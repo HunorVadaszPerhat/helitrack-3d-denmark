@@ -120,6 +120,11 @@ class AccessMatrixTest extends RunningServer {
                 .as("No need to know where aircraft are: %s", endpoint)
                 .doesNotContain(ADMINISTRATOR, AUDITOR);
           }
+          if (endpoint.path().contains("/restricted.")) {
+            assertThat(roles)
+                .as("No need to know of restricted aircraft: %s", endpoint)
+                .containsExactlyInAnyOrder(OPERATOR, SUPERVISOR, INVESTIGATOR);
+          }
           if (endpoint.path().matches(".*/(offshore-log|history|alerts|report\\.pdf)")) {
             assertThat(roles)
                 .as("No need to know what colleagues have done: %s", endpoint)

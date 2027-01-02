@@ -10,6 +10,7 @@ const warning: TerrainWarning = {
   icao24: '458821',
   callsign: 'SIMTWS1',
   provenance: 'SIMULATED',
+  label: 'OPEN',
   kind: 'TERRAIN',
   level: 'WARNING',
   state: 'ACTIVE',
@@ -24,7 +25,9 @@ const status: TerrainWarningStatus = {
   terrainLoaded: true,
   obstaclesKnown: true,
   watched: 3,
-  gaps: [{ icao24: '458822', callsign: null, provenance: 'LIVE', gap: 'NO_HEIGHT' }],
+  gaps: [
+    { icao24: '458822', callsign: null, provenance: 'LIVE', label: 'OPEN', gap: 'NO_HEIGHT' },
+  ],
   warnings: [],
 };
 
@@ -55,6 +58,14 @@ describe('Terrain warnings (3.4.3)', () => {
     render(<TerrainWarningsBar view={{ status, current: true }} />);
     expect(text()).toContain('[ON] 3 of 4 airborne aircraft watched');
     expect(text()).toContain('458822 [LIVE]: no height above sea level');
+  });
+
+  it('3.6.3: says which aircraft are restricted', () => {
+    const gaps = status.gaps.map((gap) => ({ ...gap, label: 'RESTRICTED' as const }));
+    const warnings = [{ ...warning, label: 'RESTRICTED' as const }];
+    render(<TerrainWarningsBar view={{ status: { ...status, gaps, warnings }, current: true }} />);
+    expect(text()).toContain('WARNING SIMTWS1 [LABEL RESTRICTED] [SIMULATED]');
+    expect(text()).toContain('458822 [LABEL RESTRICTED] [LIVE]');
   });
 
   it('does not confuse "no danger" with "not checked"', () => {

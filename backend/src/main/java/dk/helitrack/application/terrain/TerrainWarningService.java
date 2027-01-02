@@ -23,6 +23,7 @@ import dk.helitrack.domain.model.ReportQuality;
 import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.obstacle.ClearanceMargins;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.surveillance.SurveillanceQuality;
 import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.PathAhead;
@@ -37,6 +38,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -100,7 +102,8 @@ public final class TerrainWarningService {
     NO_WIND
   }
 
-  public record GapView(String icao24, String callsign, DataProvenance provenance, Gap gap) {}
+  public record GapView(
+      String icao24, String callsign, DataProvenance provenance, ReleaseLabel label, Gap gap) {}
 
   public enum WarningState {
     ACTIVE,
@@ -120,6 +123,7 @@ public final class TerrainWarningService {
       String icao24,
       String callsign,
       DataProvenance provenance,
+      ReleaseLabel label,
       Kind kind,
       Level level,
       WarningState state,
@@ -129,7 +133,7 @@ public final class TerrainWarningService {
       boolean acknowledged) {}
 
   /**
-   * Result of one round.
+   * Result of one round, for one clearance: number and lists have only what is released to it.
    *
    * @param evaluatedAt null before the first round
    * @param obstaclesKnown false if the wind turbines could not be read
@@ -156,7 +160,7 @@ public final class TerrainWarningService {
   private final Map<DataProvenance, DoubleAdder> secondsWatched = new ConcurrentHashMap<>();
   private final Map<AlertType, LongAdder> alertsRaised = new ConcurrentHashMap<>();
   private boolean obstaclesKnown;
-  private volatile Status status;
+  private volatile Map<ReleaseLabel, Status> statuses;
 
   public TerrainWarningService(
       TrackStore trackStore,
@@ -175,11 +179,18 @@ public final class TerrainWarningService {
     this.obstacles = Objects.requireNonNull(obstacles, "obstacles must not be null");
     this.alerts = Objects.requireNonNull(alerts, "alerts must not be null");
     this.clock = Objects.requireNonNull(clock, "clock must not be null");
-    this.status = new Status(null, !terrain.isEmpty(), false, 0, List.of(), List.of());
+    this.statuses =
+        forEachClearance(
+            clearance -> new Status(null, !terrain.isEmpty(), false, 0, List.of(), List.of()));
   }
 
-  public Status status() {
-    return status;
+  public Status status(ReleaseLabel clearance) {
+    return statuses.get(clearance);
+  }
+
+  private static Map<ReleaseLabel, Status> forEachClearance(Function<ReleaseLabel, Status> status) {
+    return Arrays.stream(ReleaseLabel.values())
+        .collect(Collectors.toUnmodifiableMap(clearance -> clearance, status));
   }
 
   /** Flight time of fully watched aircraft since the start, in hours (Sub-Task 3.4.5). */
@@ -197,10 +208,8 @@ public final class TerrainWarningService {
   /** Judges every aircraft once. Call this about once per second. */
   public synchronized void update() {
     Instant now = clock.instant();
-    Duration sinceLast =
-        status.evaluatedAt() == null
-            ? Duration.ZERO
-            : Duration.between(status.evaluatedAt(), now);
+    Instant last = status(ReleaseLabel.RESTRICTED).evaluatedAt();
+    Duration sinceLast = last == null ? Duration.ZERO : Duration.between(last, now);
     double seconds = Math.min(sinceLast.toMillis(), LONGEST_ROUND.toMillis()) / 1e3;
     if (!obstaclesKnown) {
       loadObstacles();
@@ -208,19 +217,15 @@ public final class TerrainWarningService {
     watches.values().forEach(watch -> watch.state = WarningState.NO_DATA);
 
     Map<Integer, FusedEstimate> estimates =
-        trackStore.systemTracks().stream()
+        trackStore.systemTracks(ReleaseLabel.RESTRICTED).stream()
             .collect(Collectors.toMap(SystemTrack::number, SystemTrack::estimate));
-    Map<Integer, List<PositionReport>> reports =
-        trackStore.findAll().stream()
-            .collect(
-                Collectors.groupingBy(
-                    TrackedAircraft::systemTrackNumber,
-                    Collectors.mapping(
-                        tracked -> tracked.trackState().latestReport(), Collectors.toList())));
+    Map<Integer, List<TrackedAircraft>> aircraft =
+        trackStore.findAll(ReleaseLabel.RESTRICTED).stream()
+            .collect(Collectors.groupingBy(TrackedAircraft::systemTrackNumber));
 
-    int watched = 0;
+    List<ReleaseLabel> watched = new ArrayList<>();
     List<GapView> gaps = new ArrayList<>();
-    for (Map.Entry<Integer, List<PositionReport>> entry : reports.entrySet()) {
+    for (Map.Entry<Integer, List<TrackedAircraft>> entry : aircraft.entrySet()) {
       Subject subject = Subject.of(entry.getKey(), entry.getValue(), this::heightAboveSea);
       if (subject.newest.quality().onGround()) {
         watch(subject, ON_GROUND, now);
@@ -228,7 +233,7 @@ public final class TerrainWarningService {
       }
       Optional<Gap> gap = judge(subject, estimates.get(entry.getKey()), now);
       if (gap.isEmpty()) {
-        watched++;
+        watched.add(subject.label);
         secondsWatched
             .computeIfAbsent(subject.newest.source().provenance(), ignored -> new DoubleAdder())
             .add(seconds);
@@ -238,13 +243,22 @@ public final class TerrainWarningService {
                 subject.newest.icao24().hex(),
                 subject.callsign,
                 subject.newest.source().provenance(),
+                subject.label,
                 gap.get()));
       }
     }
     gaps.sort(Comparator.comparing(GapView::icao24));
-    status =
-        new Status(
-            now, !terrain.isEmpty(), obstaclesKnown, watched, List.copyOf(gaps), warnings());
+    List<Warning> warnings = warnings();
+    statuses =
+        forEachClearance(
+            clearance ->
+                new Status(
+                    now,
+                    !terrain.isEmpty(),
+                    obstaclesKnown,
+                    (int) watched.stream().filter(each -> each.isReleasedTo(clearance)).count(),
+                    gaps.stream().filter(each -> each.label.isReleasedTo(clearance)).toList(),
+                    warnings.stream().filter(each -> each.label.isReleasedTo(clearance)).toList()));
   }
 
   private Optional<Gap> judge(Subject subject, FusedEstimate estimate, Instant now) {
@@ -418,6 +432,7 @@ public final class TerrainWarningService {
               report.icao24().hex(),
               watch.subject.callsign,
               report.source().provenance(),
+              watch.subject.label,
               entry.getKey().kind,
               watch.level,
               watch.state,
@@ -439,6 +454,7 @@ public final class TerrainWarningService {
     Map<String, String> values = new LinkedHashMap<>();
     values.put("icao24", report.icao24().hex());
     values.put("provenance", report.source().provenance().name());
+    values.put("label", subject.label.name());
     if (threat.secondsLeft() != null) {
       values.put("secondsLeft", String.format(Locale.ROOT, "%.1f", threat.secondsLeft()));
     }
@@ -583,18 +599,25 @@ public final class TerrainWarningService {
    *
    * @param height from the newest report that has one, or null
    */
-  private record Subject(int trackNumber, PositionReport newest, Height height, String callsign) {
+  private record Subject(
+      int trackNumber,
+      ReleaseLabel label,
+      PositionReport newest,
+      Height height,
+      String callsign) {
 
     static Subject of(
         int trackNumber,
-        List<PositionReport> reports,
+        List<TrackedAircraft> sources,
         Function<PositionReport, Optional<Height>> heightAboveSea) {
       List<PositionReport> newestFirst =
-          reports.stream()
+          sources.stream()
+              .map(source -> source.trackState().latestReport())
               .sorted(Comparator.comparing(PositionReport::timeOfApplicability).reversed())
               .toList();
       return new Subject(
           trackNumber,
+          sources.getFirst().label(),
           newestFirst.getFirst(),
           newestFirst.stream()
               .flatMap(report -> heightAboveSea.apply(report).stream())

@@ -30,6 +30,7 @@ function makeTrack(overrides: Partial<TrackView> = {}): TrackView {
     timeOfReceipt: '2026-12-30T10:00:00Z',
     dataAgeSeconds: 0.2,
     freshness: 'FRESH',
+    label: 'OPEN',
     fused: null,
     identity: {
       identity: 'NEUTRAL',

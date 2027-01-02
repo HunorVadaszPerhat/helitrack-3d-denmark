@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.simulator;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dk.helitrack.adapter.in.opensky.GeoBoundingBox;
@@ -84,7 +85,7 @@ class TerrainWarningScenarioTest {
         .extracting(Warning::level)
         .containsExactly(Level.CAUTION, Level.WARNING);
     // It climbed away. But it reports no integrity, so an operator has to clear the warnings.
-    assertThat(picture.service.status().warnings())
+    assertThat(picture.service.status(RESTRICTED).warnings())
         .hasSize(2)
         .allMatch(warning -> warning.state() == WarningState.ENDED);
   }
@@ -100,7 +101,7 @@ class TerrainWarningScenarioTest {
     int watched = 0;
     for (int second = 1; second <= 3_600; second++) {
       assertThat(next(picture, client)).isEmpty();
-      watched += picture.service.status().watched();
+      watched += picture.service.status(RESTRICTED).watched();
     }
     assertThat(watched).isGreaterThan(3_000);
   }
@@ -126,7 +127,7 @@ class TerrainWarningScenarioTest {
         firstAlert = picture.clock.instant();
       }
       // Receivers on the coast lose it shortly before. The last report tells when it gets there.
-      for (TrackedAircraft tracked : picture.store.findAll()) {
+      for (TrackedAircraft tracked : picture.store.findAll(RESTRICTED)) {
         PositionReport report = tracked.trackState().latestReport();
         double sink = -report.verticalRate().inFeetPerMinute();
         if (sink > 1_000) {
@@ -137,7 +138,7 @@ class TerrainWarningScenarioTest {
     }
     assertThat(firstAlert).isNotNull();
     // Nobody has seen how it ended, so the warnings must still be there.
-    assertThat(picture.service.status().warnings())
+    assertThat(picture.service.status(RESTRICTED).warnings())
         .isNotEmpty()
         .allMatch(warning -> warning.state() == WarningState.NO_DATA);
     assertThat(Duration.between(firstAlert, impact)).isGreaterThanOrEqualTo(Duration.ofSeconds(10));
@@ -159,7 +160,7 @@ class TerrainWarningScenarioTest {
     int watched = 0;
     for (int second = 1; second <= 4_500; second++) {
       assertThat(next(picture, client)).isEmpty();
-      watched += picture.service.status().watched();
+      watched += picture.service.status(RESTRICTED).watched();
     }
     assertThat(watched).isGreaterThan(300);
   }

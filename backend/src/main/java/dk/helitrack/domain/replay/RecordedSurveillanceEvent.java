@@ -1,11 +1,14 @@
 package dk.helitrack.domain.replay;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 import java.util.Objects;
 
 /**
  * Immutable historical surveillance or alert event persisted for incident replay (Sub-Task 3.1.1;
  * {@code HT-RPL-01}).
+ *
+ * @param label who may see it, now and in every replay (Sub-Task 3.6.3)
  */
 public record RecordedSurveillanceEvent(
     String eventId,
@@ -13,7 +16,8 @@ public record RecordedSurveillanceEvent(
     Instant occurredAt,
     String subjectId,
     String payloadJson,
-    String originalSource) {
+    String originalSource,
+    ReleaseLabel label) {
 
   public RecordedSurveillanceEvent {
     if (eventId == null || eventId.isBlank()) {
@@ -30,5 +34,6 @@ public record RecordedSurveillanceEvent(
     if (originalSource == null || originalSource.isBlank()) {
       throw new IllegalArgumentException("originalSource must not be blank");
     }
+    Objects.requireNonNull(label, "label must not be null");
   }
 }

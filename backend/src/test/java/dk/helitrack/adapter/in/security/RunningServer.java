@@ -98,12 +98,17 @@ abstract class RunningServer {
   }
 
   final HttpResponse<String> send(Endpoint endpoint, String authorization) throws Exception {
+    return send(endpoint, authorization, "{}");
+  }
+
+  final HttpResponse<String> send(Endpoint endpoint, String authorization, String body)
+      throws Exception {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + filled(endpoint.path())))
             .method(
                 endpoint.method(),
                 endpoint.method().matches("POST|PUT|PATCH")
-                    ? BodyPublishers.ofString("{}")
+                    ? BodyPublishers.ofString(body)
                     : BodyPublishers.noBody())
             .header("Content-Type", "application/json");
     if (authorization != null) {
@@ -118,7 +123,10 @@ abstract class RunningServer {
         messageHandler.getHandlerMethods().keySet().stream()
             .flatMap(info -> info.getDestinationConditions().getPatterns().stream())
             .map(pattern -> "/app" + pattern);
-    return Stream.concat(handled, Stream.of("/topic/airspace.{region}")).toList();
+    return Stream.concat(
+            handled,
+            Stream.of("/topic/airspace.{region}", "/topic/restricted.airspace.{region}"))
+        .toList();
   }
 
   static List<String> inEachRegion(String pattern) {

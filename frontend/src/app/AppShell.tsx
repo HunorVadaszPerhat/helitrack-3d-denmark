@@ -16,6 +16,7 @@ interface AppShellProps {
  */
 export function AppShell({ children }: AppShellProps) {
   const seesPicture = useMay('SEE_PICTURE');
+  const seesRestricted = useMay('SEE_RESTRICTED');
   const views = useViews();
   return (
     <div className="ht-shell">
@@ -51,6 +52,12 @@ export function AppShell({ children }: AppShellProps) {
         <>
           <OffshoreAlarms />
           <TerrainWarnings />
+          {/* Always, so that it never tells whether there is something right now. */}
+          {!seesRestricted && (
+            <p className="ht-release-note">
+              You see open data only. There may be more aircraft and areas than these pages show.
+            </p>
+          )}
         </>
       )}
 

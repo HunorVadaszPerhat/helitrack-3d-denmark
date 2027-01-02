@@ -1,5 +1,6 @@
 package dk.helitrack.application.terrain;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dk.helitrack.application.terrain.TerrainWarningService.Gap;
@@ -26,6 +27,7 @@ import dk.helitrack.domain.model.VerticalRate;
 import dk.helitrack.domain.model.Wgs84Position;
 import dk.helitrack.domain.obstacle.Utm32Projection;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.terrain.TerrainGrid;
 import dk.helitrack.domain.terrain.TerrainRule.Kind;
 import dk.helitrack.domain.terrain.TerrainRule.Level;
@@ -105,7 +107,7 @@ class TerrainWarningServiceTest {
         flight.height = 44.5 + Math.min(600, distance * slope);
         flight.report();
         assertThat(picture.evaluate()).as("%d m before the aerodrome", (int) distance).isEmpty();
-        watched += picture.service.status().watched();
+        watched += picture.service.status(RESTRICTED).watched();
       }
       assertThat(watched).isGreaterThan(50);
       assertThat(picture.alerts.listAll()).isEmpty();
@@ -355,9 +357,9 @@ class TerrainWarningServiceTest {
     TerrainWarningPicture picture = new TerrainWarningPicture(START, ridge);
     Flight flight = climbsAwayAfterWarning(picture);
     flight.fly(5);
-    assertThat(picture.service.status().warnings()).hasSize(1);
+    assertThat(picture.service.status(RESTRICTED).warnings()).hasSize(1);
     flight.fly(20);
-    assertThat(picture.service.status().warnings()).isEmpty();
+    assertThat(picture.service.status(RESTRICTED).warnings()).isEmpty();
     assertThat(picture.alerts.listOpen()).isEmpty();
   }
 
@@ -370,14 +372,14 @@ class TerrainWarningServiceTest {
       Flight flight = climbsAwayAfterWarning(picture);
       flight.quality = quality;
       flight.fly(60);
-      List<Warning> warnings = picture.service.status().warnings();
+      List<Warning> warnings = picture.service.status(RESTRICTED).warnings();
       assertThat(warnings).hasSize(1);
       assertThat(warnings.getFirst().state()).isEqualTo(WarningState.ENDED);
       assertThat(warnings.getFirst().secondsLeft()).isNull();
 
       picture.alerts.clear(warnings.getFirst().alertId(), picture.clock.instant());
       flight.fly(2);
-      assertThat(picture.service.status().warnings()).isEmpty();
+      assertThat(picture.service.status(RESTRICTED).warnings()).isEmpty();
       assertThat(picture.alerts.listOpen()).isEmpty();
     }
   }
@@ -391,7 +393,7 @@ class TerrainWarningServiceTest {
       picture.advance(1);
       picture.evaluate();
     }
-    assertThat(picture.service.status().warnings())
+    assertThat(picture.service.status(RESTRICTED).warnings())
         .singleElement()
         .satisfies(
             warning -> {
@@ -399,7 +401,7 @@ class TerrainWarningServiceTest {
               assertThat(warning.level()).isEqualTo(Level.WARNING);
               assertThat(warning.secondsLeft()).isNull();
             });
-    assertThat(picture.service.status().gaps()).extracting(GapView::gap).containsExactly(Gap.TOO_OLD);
+    assertThat(picture.service.status(RESTRICTED).gaps()).extracting(GapView::gap).containsExactly(Gap.TOO_OLD);
   }
 
   @Test
@@ -410,7 +412,7 @@ class TerrainWarningServiceTest {
     OperationalAlert caution = flight.untilAlerts(1).getFirst();
     picture.alerts.acknowledge(caution.id(), "AB", picture.clock.instant());
     flight.fly(3);
-    assertThat(picture.service.status().warnings())
+    assertThat(picture.service.status(RESTRICTED).warnings())
         .singleElement()
         .satisfies(
             warning -> {
@@ -426,9 +428,9 @@ class TerrainWarningServiceTest {
     // Suppressing holds for the caution, but not for the warning that follows.
     picture.alerts.suppress(again.id(), "Crew is aware", picture.clock.instant());
     flight.fly(3);
-    assertThat(picture.service.status().warnings()).isEmpty();
+    assertThat(picture.service.status(RESTRICTED).warnings()).isEmpty();
     flight.fly(20);
-    assertThat(picture.service.status().warnings())
+    assertThat(picture.service.status(RESTRICTED).warnings())
         .singleElement()
         .satisfies(
             warning -> {
@@ -453,8 +455,8 @@ class TerrainWarningServiceTest {
     none.qnh = null;
     Flight pressureOnly = new Flight(none, 90).at(-7_000, 150).flying(100, 0);
     pressureOnly.fly(5);
-    assertThat(none.service.status().watched()).isZero();
-    assertThat(none.service.status().gaps()).extracting(GapView::gap).containsExactly(Gap.NO_HEIGHT);
+    assertThat(none.service.status(RESTRICTED).watched()).isZero();
+    assertThat(none.service.status(RESTRICTED).gaps()).extracting(GapView::gap).containsExactly(Gap.NO_HEIGHT);
 
     pressureOnly.satelliteHeight = true;
     assertThat(pressureOnly.untilAlerts(1).getFirst().causingValues())
@@ -468,24 +470,25 @@ class TerrainWarningServiceTest {
     Flight noRate = new Flight(picture, 90).at(0, 400).flying(100, 0);
     noRate.reportsRate = false;
     noRate.fly(3);
-    assertThat(picture.service.status().gaps())
+    assertThat(picture.service.status(RESTRICTED).gaps())
         .containsExactly(
             new GapView(
                 "458899",
                 null,
                 noRate.source.provenance(),
+                ReleaseLabel.OPEN,
                 Gap.NO_VERTICAL_RATE));
 
     Flight outside = new Flight(picture, 90).at(40_000, 400).flying(100, 0);
     outside.address = "458896";
     outside.fly(3);
-    assertThat(picture.service.status().gaps()).extracting(GapView::gap).contains(Gap.NO_TERRAIN);
+    assertThat(picture.service.status(RESTRICTED).gaps()).extracting(GapView::gap).contains(Gap.NO_TERRAIN);
 
     Flight parked = new Flight(picture, 90).at(0, 50).flying(0, 0);
     parked.address = "458895";
     parked.quality = ReportQuality.unknown(true);
     parked.fly(3);
-    assertThat(picture.service.status().gaps())
+    assertThat(picture.service.status(RESTRICTED).gaps())
         .extracting(GapView::icao24)
         .doesNotContain("458895");
   }
@@ -519,7 +522,7 @@ class TerrainWarningServiceTest {
         "3.4.3: 1,000 aircraft, one round: median {} ms, longest {} ms",
         sorted.get(4).intValue(),
         sorted.get(7).intValue());
-    assertThat(picture.service.status().watched()).isGreaterThan(900);
+    assertThat(picture.service.status(RESTRICTED).watched()).isGreaterThan(900);
     assertThat(sorted.get(4)).isLessThan(500);
   }
 

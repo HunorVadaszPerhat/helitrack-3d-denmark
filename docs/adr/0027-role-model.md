@@ -45,7 +45,7 @@ The roadmap names six roles, "with duties kept apart". Done when: "A generated m
 - **Rules in Keycloak or a policy engine:** useful with many applications. For one, it is a second system that must be up for each request.
 
 ## Consequences
-- **A role decides about kinds of data, not about single aircraft.** Whoever sees the picture sees all of it. Labels come with Sub-Task 3.6.3.
+- **A role decides about kinds of data, not about single aircraft.** Whoever sees the picture sees all of it. Labels came with Sub-Task 3.6.3 ([ADR-0028](0028-release-labels.md)).
 - **The Keycloak administrator can give every role to everybody, also to themselves.** This is a different account than the role `administrator`, which cannot do that. It is written into the events of Keycloak, which the same account can delete. Sub-Task 3.6.4 deals with records that nobody can change.
 - One person with two users is not noticed.
 - After a change of role, an access token that is out already works with the old one, for up to 6 minutes.

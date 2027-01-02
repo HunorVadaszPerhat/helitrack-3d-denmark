@@ -7,6 +7,7 @@ import type {
   TerrainWarningStatus,
 } from '../../api/generated/model';
 import { useMay } from '../../auth/access';
+import { withLabel } from '../../shared/releaseLabel';
 import { useCurrentStatus, type StatusView } from '../alerting/useCurrentStatus';
 
 type TerrainWarningsView = StatusView<TerrainWarningStatus>;
@@ -71,7 +72,7 @@ export function TerrainWarningsBar({ view }: { view: TerrainWarningsView | undef
               >
                 <span aria-hidden="true">{warning.level === 'WARNING' ? '▲▲' : '▲'} </span>
                 <strong>
-                  {warning.level} {warning.callsign ?? warning.icao24}
+                  {warning.level} {withLabel(warning.callsign ?? warning.icao24, warning.label)}
                 </strong>{' '}
                 [{warning.provenance}] · {warning.reason}{' '}
                 <Situation warning={warning} />
@@ -137,7 +138,7 @@ function Summary({ view }: { view: TerrainWarningsView | undefined }) {
           <ul>
             {gaps.map((gap) => (
               <li key={`${gap.provenance}-${gap.icao24}`}>
-                {gap.callsign ?? gap.icao24} [{gap.provenance}]: {GAP_TEXT[gap.gap]}
+                {withLabel(gap.callsign ?? gap.icao24, gap.label)} [{gap.provenance}]: {GAP_TEXT[gap.gap]}
               </li>
             ))}
           </ul>

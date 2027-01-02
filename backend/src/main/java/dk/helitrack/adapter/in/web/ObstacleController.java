@@ -1,8 +1,10 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.obstacle.HoistExceptionRegistry;
 import dk.helitrack.application.obstacle.ObstacleCatalogService;
 import dk.helitrack.application.obstacle.ObstacleClearanceService;
+import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.obstacle.AircraftObstacleClearance;
 import dk.helitrack.domain.obstacle.ClearanceMargins;
 import dk.helitrack.domain.obstacle.HoistException;
@@ -11,6 +13,7 @@ import dk.helitrack.domain.obstacle.RejectedTurbineRow;
 import dk.helitrack.domain.obstacle.TurbineImportReport;
 import dk.helitrack.domain.obstacle.TurbineObstacleGeometry;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import dk.helitrack.domain.release.AircraftLabels;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +21,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,16 +43,19 @@ public class ObstacleController {
   private final ObstacleCatalogService catalogService;
   private final ObstacleClearanceService clearanceService;
   private final HoistExceptionRegistry hoistExceptionRegistry;
+  private final AircraftLabels labels;
   private final Clock clock;
 
   public ObstacleController(
       ObstacleCatalogService catalogService,
       ObstacleClearanceService clearanceService,
       HoistExceptionRegistry hoistExceptionRegistry,
+      AircraftLabels labels,
       Clock clock) {
     this.catalogService = catalogService;
     this.clearanceService = clearanceService;
     this.hoistExceptionRegistry = hoistExceptionRegistry;
+    this.labels = labels;
     this.clock = clock;
   }
 
@@ -124,13 +131,20 @@ public class ObstacleController {
       @RequestParam double altMslM,
       @RequestParam(required = false) String at,
       @RequestParam(required = false) Double horizMarginM,
-      @RequestParam(required = false) Double vertMarginM) {
+      @RequestParam(required = false) Double vertMarginM,
+      Authentication user) {
     try {
       Instant evaluatedAt =
           (at != null && !at.isBlank()) ? Instant.parse(at.trim()) : clock.instant();
+      // An exception says what somebody plans with this aircraft (Sub-Task 3.6.3).
+      boolean mayKnow = labels.of(Icao24.of(icao24.strip())).isReleasedTo(Clearance.of(user));
       return ResponseEntity.ok(
-          clearanceService.evaluateTrackForAircraft(
-              icao24, lat, lon, altMslM, evaluatedAt, buildMargins(horizMarginM, vertMarginM)));
+          clearanceService
+              .evaluateTrackForAircraft(
+                  icao24, lat, lon, altMslM, evaluatedAt, buildMargins(horizMarginM, vertMarginM))
+              .stream()
+              .map(each -> mayKnow ? each : each.withoutException())
+              .toList());
     } catch (DateTimeParseException | IllegalArgumentException ex) {
       return ResponseEntity.badRequest().build();
     }

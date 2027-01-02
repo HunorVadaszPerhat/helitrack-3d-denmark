@@ -6,6 +6,7 @@ import static dk.helitrack.adapter.in.security.Permission.RUN_SYSTEM;
 import static dk.helitrack.adapter.in.security.Permission.SEE_FEEDS;
 import static dk.helitrack.adapter.in.security.Permission.SEE_PICTURE;
 import static dk.helitrack.adapter.in.security.Permission.SEE_RECORDS;
+import static dk.helitrack.adapter.in.security.Permission.SEE_RESTRICTED;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -20,14 +21,19 @@ import java.util.Set;
  *
  * <p>A user has exactly one. This keeps the duties apart: nobody can investigate their own work, or
  * check the records of a system that they run.
+ *
+ * <p>Whoever has SEE_RECORDS or HANDLE_TRAFFIC needs SEE_RESTRICTED, too. Nobody can separate
+ * aircraft that they do not see, and a record with gaps that it does not mention is worse than none.
+ * So the endpoints for these do not filter, and {@code RoleTest} holds the roles to it.
  */
 enum Role {
   OBSERVER(SEE_PICTURE, SEE_FEEDS),
-  OPERATOR(SEE_PICTURE, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC),
-  SUPERVISOR(SEE_PICTURE, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC, APPROVE_EXCEPTIONS),
-  INVESTIGATOR(SEE_PICTURE, SEE_FEEDS, SEE_RECORDS),
+  OPERATOR(SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC),
+  SUPERVISOR(
+      SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS, HANDLE_TRAFFIC, APPROVE_EXCEPTIONS),
+  INVESTIGATOR(SEE_PICTURE, SEE_RESTRICTED, SEE_FEEDS, SEE_RECORDS),
   ADMINISTRATOR(SEE_FEEDS, RUN_SYSTEM),
-  AUDITOR(SEE_RECORDS);
+  AUDITOR(SEE_RECORDS, SEE_RESTRICTED);
 
   private final Set<Permission> permissions;
 

@@ -9,6 +9,7 @@ import dk.helitrack.application.live.LiveTrackMessages.DeltaType;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackDelta;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackItem;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackSnapshot;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.lang.reflect.Type;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -179,7 +180,7 @@ class LivePictureStompConvergenceTest {
       StompSession session, String region, ClientPictureState state) {
     // Subscribe to delta topic FIRST so no change between snapshot and stream can be missed.
     session.subscribe(
-        LiveAirspaceStompController.deltaDestination(region),
+        LiveAirspaceStompController.deltaDestination(ReleaseLabel.OPEN, region),
         new StompFrameHandler() {
           @Override
           public Type getPayloadType(StompHeaders headers) {
@@ -223,7 +224,7 @@ class LivePictureStompConvergenceTest {
         130.0,
         276.0,
         ts,
-        ts.plusMillis(100));
+        ts.plusMillis(100), ReleaseLabel.OPEN);
   }
 
   /** Reference client-side snapshot + strict sequential numbered-delta convergence state machine. */

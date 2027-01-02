@@ -1,10 +1,12 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.interference.InterferenceService;
 import dk.helitrack.domain.interference.InterferenceArea;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -52,8 +54,8 @@ public class InterferenceController {
   }
 
   @GetMapping
-  public InterferenceResponse interference() {
-    InterferenceService.Status status = interferenceService.status();
+  public InterferenceResponse interference(Authentication user) {
+    InterferenceService.Status status = interferenceService.status(Clearance.of(user));
     return new InterferenceResponse(
         status.evaluatedAt(), status.areas().stream().map(InterferenceAreaView::from).toList());
   }

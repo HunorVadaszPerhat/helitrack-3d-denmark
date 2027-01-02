@@ -8,6 +8,9 @@ import java.util.List;
 /**
  * Outbound port for 3D airspace geofence detection using horizontal intersection, geography-based
  * approach proximity, and datum-accurate vertical checks (Sub-Task 2.5.3; {@code HT-AIR-02}).
+ *
+ * <p>For the system itself, so it knows all volumes. Whoever shows a result to a person has to look
+ * at the label of its volume, and at that of the aircraft (Sub-Task 3.6.3).
  */
 public interface AirspaceDetectionPort {
 

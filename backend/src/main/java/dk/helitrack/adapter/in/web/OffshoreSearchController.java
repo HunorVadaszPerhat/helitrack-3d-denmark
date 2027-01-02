@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.offshore.OffshoreFlightException;
 import dk.helitrack.application.offshore.OffshoreSearchService;
 import dk.helitrack.application.offshore.OffshoreSearchService.FlownOn;
@@ -14,6 +15,7 @@ import dk.helitrack.domain.offshore.OffshoreFlight;
 import dk.helitrack.domain.offshore.SearchConditions;
 import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchRules;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
@@ -22,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -131,23 +134,33 @@ public class OffshoreSearchController {
   }
 
   public record HelicopterInRangeView(
-      String callsign, String icao24, double nauticalMiles, int minutes, boolean onGround) {
+      String callsign,
+      String icao24,
+      ReleaseLabel label,
+      double nauticalMiles,
+      int minutes,
+      boolean onGround) {
 
     static HelicopterInRangeView of(HelicopterInRange each) {
       return new HelicopterInRangeView(
           each.callsign(),
           each.icao24(),
+          each.label(),
           Math.round(each.nauticalMiles() * 10) / 10.0,
           (int) Math.ceil(each.flightTime().toSeconds() / 60.0),
           each.onGround());
     }
   }
 
+  /**
+   * @param label of the last position, and of the area that follows from it (Sub-Task 3.6.3)
+   */
   public record SearchAreaView(
       UUID flightId,
       String callsign,
       DataProvenance provenance,
       int peopleOnBoard,
+      ReleaseLabel label,
       LastPositionView lastPosition,
       FlownOnView flownOn,
       SearchObject object,
@@ -167,6 +180,7 @@ public class OffshoreSearchController {
           flight.plan().callsign().value(),
           flight.plan().provenance(),
           flight.plan().peopleOnBoard(),
+          area.label(),
           new LastPositionView(
               last.source(),
               degrees(last.position().latitudeDegrees()),
@@ -203,8 +217,8 @@ public class OffshoreSearchController {
 
   /** One area for each flight in an alerting phase. Empty if nobody is missing. */
   @GetMapping("/search-areas")
-  public OffshoreSearchAreas areas() {
-    OffshoreSearchService.Areas result = service.areas();
+  public OffshoreSearchAreas areas(Authentication user) {
+    OffshoreSearchService.Areas result = service.areas(Clearance.of(user));
     return new OffshoreSearchAreas(
         result.evaluatedAt(),
         result.areas().stream()

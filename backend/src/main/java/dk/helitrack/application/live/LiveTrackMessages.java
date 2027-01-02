@@ -1,5 +1,6 @@
 package dk.helitrack.application.live;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 import java.util.List;
 
@@ -29,7 +30,8 @@ public final class LiveTrackMessages {
       Double groundSpeedKnots,
       Double trueTrackDegrees,
       Instant timeOfApplicability,
-      Instant timeOfReceipt) {}
+      Instant timeOfReceipt,
+      ReleaseLabel label) {}
 
   /** Full point-in-time picture for one region at exact monotonic sequence {@code sequence}. */
   public record LiveTrackSnapshot(

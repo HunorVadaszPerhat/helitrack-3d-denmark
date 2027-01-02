@@ -9,6 +9,7 @@ import {
 } from '../../api/generated/model';
 import { useMay } from '../../auth/access';
 import { formatWgs84Position } from '../../shared/aviationFormat';
+import { withLabel } from '../../shared/releaseLabel';
 import { useCurrentStatus } from '../alerting/useCurrentStatus';
 import { Field, UtcInput } from './FlightPlanForm';
 import { formatUtcMinute } from './flightPlanModel';
@@ -56,6 +57,9 @@ function SearchAreaFacts({ area }: { area: SearchAreaView }) {
   return (
     <>
       <dl className="ht-flight-progress">
+        {/* Of the last position, and so of the whole area. */}
+        <dt>Label (training)</dt>
+        <dd>{area.label}</dd>
         <dt>Last position</dt>
         <dd>
           {describeLastPosition(lastPosition)}, {Math.floor(lastPosition.ageSeconds / 60)} min ago
@@ -88,7 +92,7 @@ function SearchAreaFacts({ area }: { area: SearchAreaView }) {
         <ol aria-label="Helicopters in range">
           {helicopters.map((each) => (
             <li key={each.icao24}>
-              <strong>{each.callsign ?? each.icao24}</strong> {each.nauticalMiles.toFixed(1)} NM,
+              <strong>{withLabel(each.callsign ?? each.icao24, each.label)}</strong> {each.nauticalMiles.toFixed(1)} NM,
               about {each.minutes} min{each.onGround && ', on the ground'}
             </li>
           ))}
@@ -218,6 +222,7 @@ function ConditionsForm({ area }: { area: SearchAreaView }) {
         </fieldset>
         <fieldset>
           <legend>Last position from a beacon or a call (empty: none)</legend>
+          <p className="ht-muted">Everybody sees it, also who may not see restricted aircraft.</p>
           {number('Latitude', 'latitude', position, [-90, 90])}
           {number('Longitude', 'longitude', position, [-180, 180])}
           <Field label="Time of the position (UTC)">

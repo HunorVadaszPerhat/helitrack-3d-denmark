@@ -12,6 +12,7 @@ export type Permission = typeof Permission[keyof typeof Permission];
 
 export const Permission = {
   SEE_PICTURE: 'SEE_PICTURE',
+  SEE_RESTRICTED: 'SEE_RESTRICTED',
   SEE_RECORDS: 'SEE_RECORDS',
   SEE_FEEDS: 'SEE_FEEDS',
   HANDLE_TRAFFIC: 'HANDLE_TRAFFIC',

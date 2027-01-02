@@ -60,6 +60,7 @@ export * from './pointOfNoReturnView';
 export * from './problemDetail';
 export * from './releasedTrack';
 export * from './releaseIdentityRequest';
+export * from './releaseLabel';
 export * from './returnState';
 export * from './reviseFlightRequest';
 export * from './role';

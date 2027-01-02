@@ -33,7 +33,8 @@ final class SearchPatternGpx {
     String description =
         String.format(
             Locale.ROOT,
-            "TRAINING ONLY. For %s, track spacing %.2f NM, %.0f kt. Courses are true",
+            "TRAINING ONLY. Label %s. For %s, track spacing %.2f NM, %.0f kt. Courses are true",
+            planned.area().label(),
             planned.circle().at().truncatedTo(ChronoUnit.MINUTES),
             pattern.trackSpacingNm(),
             planned.knots());

@@ -10,6 +10,7 @@ import type { DataProvenance } from './dataProvenance';
 import type { FlownOnView } from './flownOnView';
 import type { HelicopterInRangeView } from './helicopterInRangeView';
 import type { LastPositionView } from './lastPositionView';
+import type { ReleaseLabel } from './releaseLabel';
 import type { SearchCircleView } from './searchCircleView';
 import type { SearchConditionsView } from './searchConditionsView';
 import type { SearchDriftView } from './searchDriftView';
@@ -21,6 +22,8 @@ export interface SearchAreaView {
   callsign: string;
   provenance: DataProvenance;
   peopleOnBoard: number;
+  /** Of the last position, and of everything that is calculated from it. */
+  label: ReleaseLabel;
   lastPosition: LastPositionView;
   /** Null if it was seen after the missed call, or if an operator has entered the position. */
   flownOn: FlownOnView | null;

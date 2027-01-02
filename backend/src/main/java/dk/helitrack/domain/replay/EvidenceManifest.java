@@ -1,5 +1,6 @@
 package dk.helitrack.domain.replay;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Collections;
@@ -15,6 +16,10 @@ import java.util.TreeMap;
  * <p>Records the airspace version, software version, signing algorithm, public key, and a sorted
  * SHA-256 hash list of every payload file so the package can be verified offline without access to
  * HeliTrack.
+ *
+ * @param label the highest label in the package (Sub-Task 3.6.3). The signature covers it, together
+ *     with the hashes, so nobody can take it off or put it on other data. STANAG 4778 calls this a
+ *     cryptographic binding
  */
 public record EvidenceManifest(
     String packageId,
@@ -23,6 +28,7 @@ public record EvidenceManifest(
     Instant exportedAt,
     String airspaceVersion,
     String softwareVersion,
+    ReleaseLabel label,
     String signingAlgorithm,
     String publicKeyBase64,
     Map<String, String> fileSha256Hashes) {
@@ -46,6 +52,7 @@ public record EvidenceManifest(
     if (softwareVersion == null || softwareVersion.isBlank()) {
       throw new IllegalArgumentException("softwareVersion must not be blank");
     }
+    Objects.requireNonNull(label, "label must not be null");
     if (signingAlgorithm == null || signingAlgorithm.isBlank()) {
       throw new IllegalArgumentException("signingAlgorithm must not be blank");
     }
@@ -72,6 +79,7 @@ public record EvidenceManifest(
     sb.append("exportedAt=").append(exportedAt).append('\n');
     sb.append("airspaceVersion=").append(airspaceVersion).append('\n');
     sb.append("softwareVersion=").append(softwareVersion).append('\n');
+    sb.append("label=").append(label).append('\n');
     sb.append("signingAlgorithm=").append(signingAlgorithm).append('\n');
     sb.append("publicKeyBase64=").append(publicKeyBase64).append('\n');
     for (Map.Entry<String, String> entry : fileSha256Hashes.entrySet()) {
@@ -111,6 +119,7 @@ public record EvidenceManifest(
         Instant.parse(Objects.requireNonNull(props.get("exportedAt"), "missing exportedAt")),
         props.get("airspaceVersion"),
         props.get("softwareVersion"),
+        ReleaseLabel.valueOf(Objects.requireNonNull(props.get("label"), "missing label")),
         props.get("signingAlgorithm"),
         props.get("publicKeyBase64"),
         hashes);

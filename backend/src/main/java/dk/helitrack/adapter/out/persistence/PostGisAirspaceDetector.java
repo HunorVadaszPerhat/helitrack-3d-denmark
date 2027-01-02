@@ -15,6 +15,7 @@ import dk.helitrack.domain.airspace.VerticalDatum;
 import dk.helitrack.domain.airspace.VerticalLimit;
 import dk.helitrack.domain.airspace.VerticalLimitEvaluator;
 import dk.helitrack.domain.airspace.VerticalRelation;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -53,7 +54,7 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
         v.lower_limit_value, v.lower_limit_datum,
         v.upper_limit_value, v.upper_limit_datum,
         v.always_active, v.active_from_utc, v.active_until_utc, v.active_days, v.activity_notes,
-        v.airac_cycle, v.effective_from, v.effective_until, v.synthetic,
+        v.airac_cycle, v.effective_from, v.effective_until, v.synthetic, v.label,
         ST_Intersects(v.boundary, pt.geom) AS is_inside,
         ST_DWithin(v.boundary::geography, pt.geom::geography, ?) AS is_approaching,
         ST_Distance(v.boundary::geography, pt.geom::geography) AS distance_m
@@ -75,7 +76,7 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
         v.lower_limit_value, v.lower_limit_datum,
         v.upper_limit_value, v.upper_limit_datum,
         v.always_active, v.active_from_utc, v.active_until_utc, v.active_days, v.activity_notes,
-        v.airac_cycle, v.effective_from, v.effective_until, v.synthetic,
+        v.airac_cycle, v.effective_from, v.effective_until, v.synthetic, v.label,
         ST_Intersects(v.boundary, pt.geom) AS is_inside,
         ST_DWithin(v.boundary::geography, pt.geom::geography, ?) AS is_approaching,
         ST_Distance(v.boundary::geography, pt.geom::geography) AS distance_m
@@ -250,7 +251,8 @@ public class PostGisAirspaceDetector implements AirspaceDetectionPort {
         upperLimit,
         activity,
         validity,
-        rs.getBoolean("synthetic"));
+        rs.getBoolean("synthetic"),
+        ReleaseLabel.valueOf(rs.getString("label")));
   }
 
   private static Set<DayOfWeek> parseDays(String csv) {

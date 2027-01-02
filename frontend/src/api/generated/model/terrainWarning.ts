@@ -7,6 +7,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DataProvenance } from './dataProvenance';
+import type { ReleaseLabel } from './releaseLabel';
 import type { TerrainWarningKind } from './terrainWarningKind';
 import type { TerrainWarningLevel } from './terrainWarningLevel';
 import type { TerrainWarningState } from './terrainWarningState';
@@ -18,6 +19,7 @@ export interface TerrainWarning {
   /** @nullable */
   callsign: string | null;
   provenance: DataProvenance;
+  label: ReleaseLabel;
   kind: TerrainWarningKind;
   level: TerrainWarningLevel;
   state: TerrainWarningState;

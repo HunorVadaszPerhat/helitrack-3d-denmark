@@ -3,6 +3,7 @@
   "effectiveFrom": "2026-12-24",
   "effectiveUntil": null,
   "synthetic": true,
+  "label": "OPEN",
   "notice": "Invented synthetic Danish airspace polygons for training and public builds (not AIP Denmark; not for navigation).",
   "volumes": [
     {
@@ -89,6 +90,7 @@
     },
     {
       "designator": "EKM-301-SYN",
+      "label": "RESTRICTED",
       "name": "Synthetic Skrydstrup Military Exercise Area",
       "type": "MILITARY",
       "airspaceClass": "UNCLASSIFIED",

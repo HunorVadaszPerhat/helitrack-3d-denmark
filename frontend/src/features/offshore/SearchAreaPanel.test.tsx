@@ -19,6 +19,7 @@ const AREA: SearchAreaView = {
   callsign: 'SIMSHU1',
   provenance: 'SIMULATED',
   peopleOnBoard: 12,
+  label: 'RESTRICTED',
   lastPosition: {
     source: 'TRACK',
     latitude: 56,
@@ -48,7 +49,14 @@ const AREA: SearchAreaView = {
     driftNm: 0.33,
   })),
   helicopters: [
-    { callsign: 'SIMRES1', icao24: '458804', nauticalMiles: 16.5, minutes: 8, onGround: true },
+    {
+      callsign: 'SIMRES1',
+      icao24: '458804',
+      label: 'RESTRICTED',
+      nauticalMiles: 16.5,
+      minutes: 8,
+      onGround: true,
+    },
   ],
 };
 const ENTERED: SearchConditionsView = {
@@ -102,7 +110,9 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
       expect.stringContaining('+30 min'),
       expect.stringContaining('+60 min'),
     ]);
-    expect(screen.getByText(/16\.5 NM, about 8 min, on the ground/)).toBeTruthy();
+    const helicopter = screen.getByText(/16\.5 NM, about 8 min, on the ground/);
+    expect(helicopter.textContent).toContain('SIMRES1 [LABEL RESTRICTED]');
+    expect(screen.getByText('Label (training)').nextSibling?.textContent).toBe('RESTRICTED');
   });
 
   it('says that there is no area without wind, and no helicopter', async () => {
@@ -166,9 +176,10 @@ describe('SearchAreaPanel (Sub-Task 3.5.4)', () => {
 
 describe('search area on the globe', () => {
   it('describes it in one line', () => {
-    expect(describeSearchArea({ ...AREA, flownOn: null })).toBe(
+    expect(describeSearchArea({ ...AREA, label: 'OPEN', flownOn: null })).toBe(
       'SEARCH AREA SIMSHU1 [SIMULATED] · 12 on board · Life raft · radius 1.8 NM now, 2.4 NM in 60 min'
     );
+    expect(describeSearchArea(AREA)).toContain('SIMSHU1 [LABEL RESTRICTED] [SIMULATED]');
     expect(describeSearchArea({ ...AREA, circles: [] })).toContain('the wind is unknown. It may');
   });
 

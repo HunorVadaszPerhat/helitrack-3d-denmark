@@ -25,6 +25,7 @@ export function ShiftLogPanel({ flights }: { flights: OffshoreFlightView[] }) {
   return (
     <section className="ht-shift-log" aria-labelledby="ht-shift-log-title">
       <h2 id="ht-shift-log-title">Log and handover</h2>
+      <p className="ht-muted">Label RESTRICTED (training), together with its reports.</p>
       {error && <Problem text={error} />}
       {log ? (
         <div className="ht-traffic-layout">

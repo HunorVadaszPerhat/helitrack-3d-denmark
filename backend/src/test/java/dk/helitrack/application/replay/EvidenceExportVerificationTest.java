@@ -1,7 +1,9 @@
 package dk.helitrack.application.replay;
 
+import static dk.helitrack.domain.release.ReleaseLabel.OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.replay.EvidencePackage;
 import dk.helitrack.domain.replay.EvidenceVerificationResult;
 import dk.helitrack.domain.replay.RecordedEventType;
@@ -116,6 +118,66 @@ class EvidenceExportVerificationTest {
     assertThat(injectedRes.errors()).anyMatch(e -> e.contains("Unexpected unlisted file"));
   }
 
+  @Test
+  @Tag("HT-RPL-03")
+  @DisplayName("3.6.3: the label is in every line and under the signature, so nobody can change it")
+  void labelIsBoundToTheData() throws IOException {
+    KeyPair signingKey = EvidenceExportService.generateSigningKeyPair();
+    List<RecordedSurveillanceEvent> events =
+        List.of(
+            new RecordedSurveillanceEvent(
+                "pos-1", RecordedEventType.POSITION_REPORT, T0, "458801", "{}", "sim", OPEN),
+            new RecordedSurveillanceEvent(
+                "pos-2",
+                RecordedEventType.POSITION_REPORT,
+                T0,
+                "458806",
+                "{}",
+                "sim",
+                ReleaseLabel.RESTRICTED));
+    EvidencePackage pkg =
+        exportService.exportSignedPackage(
+            "EVD-2026-003",
+            "CASE-2026-001",
+            new ReplaySession(
+                "rpl-label",
+                T0,
+                T0.plusSeconds(60),
+                events,
+                ReleaseLabel.RESTRICTED,
+                (dest, env) -> {}),
+            "AIRAC-2026-13",
+            "0.2.0",
+            T0.plusSeconds(60),
+            signingKey);
+    assertThat(pkg.manifest().label()).isEqualTo(ReleaseLabel.RESTRICTED);
+    assertThat(new String(pkg.manifestBytes(), StandardCharsets.UTF_8))
+        .contains("\nlabel=RESTRICTED\n");
+    assertThat(text(pkg, EvidenceExportService.POSITIONS_FILE).lines())
+        .satisfiesExactly(
+            line -> assertThat(line).contains("458801").contains("\"label\":\"OPEN\""),
+            line -> assertThat(line).contains("458806").contains("\"label\":\"RESTRICTED\""));
+    assertThat(text(pkg, EvidenceExportService.METADATA_FILE))
+        .contains("\"label\": \"RESTRICTED\"", "\"clearance\": \"RESTRICTED\"");
+
+    for (String label : List.of("label=OPEN\n", "")) {
+      byte[] changed =
+          new String(pkg.manifestBytes(), StandardCharsets.UTF_8)
+              .replace("label=RESTRICTED\n", label)
+              .getBytes(StandardCharsets.UTF_8);
+      EvidencePackage forged =
+          new EvidencePackage(pkg.manifest(), changed, pkg.manifestSignatureBase64(), pkg.payloadFiles());
+      assertThat(
+              StandaloneEvidenceVerifier.verifyZip(forged.toZipBytes(), signingKey.getPublic())
+                  .valid())
+          .isFalse();
+    }
+  }
+
+  private static String text(EvidencePackage pkg, String file) {
+    return new String(pkg.payloadFiles().get(file), StandardCharsets.UTF_8);
+  }
+
   private static ReplaySession buildScenarioS6Session() {
     List<RecordedSurveillanceEvent> events =
         List.of(
@@ -125,23 +187,26 @@ class EvidenceExportVerificationTest {
                 T0,
                 "458101",
                 "{\"lat\":55.605,\"lon\":12.480,\"altFt\":1250}",
-                "helitrack-simulator"),
+                "helitrack-simulator",
+                OPEN),
             new RecordedSurveillanceEvent(
                 "alt-1",
                 RecordedEventType.ALERT_EVENT,
                 T0.plusSeconds(120),
                 "458101",
                 "{\"alertType\":\"APPROACHING_EKCH_CTR\",\"severity\":\"WARNING\"}",
-                "alert-engine"),
+                "alert-engine",
+                OPEN),
             new RecordedSurveillanceEvent(
                 "alt-2",
                 RecordedEventType.ALERT_EVENT,
                 T0.plusSeconds(180),
                 "458101",
                 "{\"alertType\":\"ENTRY_EKCH_CTR\",\"severity\":\"CRITICAL\"}",
-                "alert-engine"));
+                "alert-engine",
+                OPEN));
     return new ReplaySession(
-        "rpl-s6-export", T0, T0.plus(Duration.ofMinutes(10)), events, (dest, env) -> {});
+        "rpl-s6-export", T0, T0.plus(Duration.ofMinutes(10)), events, OPEN, (dest, env) -> {});
   }
 
   private static byte[] flipOneByteInZipEntry(byte[] zipBytes, String targetEntry)

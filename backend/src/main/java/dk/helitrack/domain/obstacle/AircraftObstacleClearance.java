@@ -31,4 +31,9 @@ public record AircraftObstacleClearance(
           "alertActive must be false when mutedByHoistException is true");
     }
   }
+
+  /** As it would be if nobody had approved an exception (Sub-Task 3.6.3). */
+  public AircraftObstacleClearance withoutException() {
+    return new AircraftObstacleClearance(icao24, clearance, clearance.breached(), false, null);
+  }
 }

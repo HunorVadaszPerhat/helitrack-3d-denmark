@@ -142,7 +142,7 @@ class NothingAnswersWithoutTokenTest extends RunningServer {
   void everyDestination() throws Exception {
     assertThat(webSocketEndpoints()).containsExactly("/ws/airspace");
     List<String> patterns = destinationPatterns();
-    assertThat(patterns).hasSize(3);
+    assertThat(patterns).hasSize(6);
     List<String> destinations =
         patterns.stream().flatMap(pattern -> inEachRegion(pattern).stream()).toList();
 

@@ -12,6 +12,7 @@ Architecture decision records (ADRs), operational runbooks, traceability matrice
 - [Local Infrastructure Start-Up Runbook](runbooks/local-startup.md) — Clean-clone setup, health verification, and troubleshooting (`HT-PLT-01`).
 - [Sign-in Runbook](runbooks/sign-in.md) — Create users, sign in with a second factor, get a token for the terminal (`HT-SEC-01`).
 - [Roles Runbook](runbooks/roles.md) — The six roles, how to give them, and how to change what they may do (`HT-SEC-01`).
+- [Labels Runbook](runbooks/labels.md) — Decide which aircraft and areas are restricted, and check that an observer does not see them (`HT-SEC-01`).
 - [Own 1090 MHz Receiver Runbook](runbooks/own-receiver.md) — Optional: show aircraft heard by your own antenna (`HT-SUR-03`).
 - [Track Identity Runbook](runbooks/track-identity.md) — Set friend, neutral, unknown or suspect, and read the record of changes.
 - [Interference Runbook](runbooks/interference.md) — Read and test the marks for suspected jamming and spoofing.

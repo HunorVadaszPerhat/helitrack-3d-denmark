@@ -97,6 +97,11 @@ helitrack:
   traffic:
     # Single switch between live and simulated surveillance: "simulator" (default) or "opensky" (Sub-Task 1.4.3).
     source: "${HELITRACK_TRAFFIC_SOURCE:simulator}"
+  labels:
+    # ICAO addresses of aircraft that are RESTRICTED, comma-separated (Sub-Task 3.6.3). The label is
+    # invented for training. The default is a simulated helicopter. Which real aircraft need
+    # protection is sensitive itself: set it in the environment, never commit it.
+    restricted-addresses: "${HELITRACK_RESTRICTED_ADDRESSES:458806}"
   identity:
     # ICAO addresses of your own aircraft, comma-separated; they are shown as FRIEND (Sub-Task 3.3.3).
     # Which aircraft are yours may be sensitive: set it in the environment, never commit it.

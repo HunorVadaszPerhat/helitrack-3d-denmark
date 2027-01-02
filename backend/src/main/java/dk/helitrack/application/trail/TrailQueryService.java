@@ -3,6 +3,8 @@ package dk.helitrack.application.trail;
 import dk.helitrack.application.trail.TrailPositionReader.PositionObservation;
 import dk.helitrack.domain.model.AltitudeReference;
 import dk.helitrack.domain.model.Icao24;
+import dk.helitrack.domain.release.AircraftLabels;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.trail.FlightTrailBuilder;
 import dk.helitrack.domain.trail.TrailSegment;
 import dk.helitrack.domain.trail.TrailSimplifier;
@@ -30,16 +32,24 @@ public class TrailQueryService {
   public static final Duration MAX_QUERY_WINDOW = Duration.ofHours(24);
 
   private final TrailPositionReader positionReader;
+  private final AircraftLabels labels;
   private final Duration defaultMaxGap;
 
   public TrailQueryService(
       TrailPositionReader positionReader,
+      AircraftLabels labels,
       @Value("${helitrack.trails.max-gap:PT2M}") Duration defaultMaxGap) {
     this.positionReader = Objects.requireNonNull(positionReader, "positionReader must not be null");
+    this.labels = Objects.requireNonNull(labels, "labels must not be null");
     this.defaultMaxGap = Objects.requireNonNull(defaultMaxGap, "defaultMaxGap must not be null");
   }
 
+  /**
+   * @param clearance of the person who asks. For an aircraft above it, the answer is the same as for
+   *     one that was never seen
+   */
   public TrailQueryResult queryTrail(
+      ReleaseLabel clearance,
       Icao24 icao24,
       Instant fromInclusive,
       Instant toInclusive,
@@ -64,7 +74,9 @@ public class TrailQueryService {
     }
 
     List<PositionObservation> observations =
-        positionReader.findPositions(icao24, fromInclusive, toInclusive);
+        labels.of(icao24).isReleasedTo(clearance)
+            ? positionReader.findPositions(icao24, fromInclusive, toInclusive)
+            : List.of();
     if (observations.isEmpty()) {
       return new TrailQueryResult(
           icao24,

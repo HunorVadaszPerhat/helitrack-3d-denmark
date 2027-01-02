@@ -6,6 +6,7 @@ import dk.helitrack.application.live.LiveTrackMessages.LiveTrackDelta;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackItem;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackSnapshot;
 import dk.helitrack.application.live.LiveTrackMessages.ResumeMode;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -17,12 +18,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 
 /**
  * Authoritative per-region live air picture maintaining strictly monotonic delta sequence numbers,
  * atomic snapshot capture, and a bounded delta replay buffer for reconnect gap recovery (Sub-Tasks
  * 2.3.1 &amp; 2.3.3, ADR-0008, {@code HT-LIV-03}).
+ *
+ * <p>Each clearance has pictures of its own, with their own numbers. In a common series, every
+ * missing number would tell of a change that somebody may not see (Sub-Task 3.6.3).
  */
 @Service
 public class LiveAirspacePicture {
@@ -30,7 +35,11 @@ public class LiveAirspacePicture {
   /** Maximum number of recent deltas kept per region for fast gap-only reconnect replay. */
   public static final int DEFAULT_REPLAY_BUFFER_SIZE = 500;
 
-  private final EnumMap<AirspaceRegion, RegionState> regions = new EnumMap<>(AirspaceRegion.class);
+  /** A change, and the picture that it belongs to. */
+  public record Change(ReleaseLabel clearance, LiveTrackDelta delta) {}
+
+  private final Map<ReleaseLabel, Map<AirspaceRegion, RegionState>> pictures =
+      new EnumMap<>(ReleaseLabel.class);
   private final Clock clock;
 
   public LiveAirspacePicture() {
@@ -42,50 +51,56 @@ public class LiveAirspacePicture {
       throw new IllegalArgumentException("replayBufferSize must be >= 1");
     }
     this.clock = Clock.systemUTC();
-    for (AirspaceRegion region : AirspaceRegion.values()) {
-      regions.put(region, new RegionState(region, replayBufferSize));
+    for (ReleaseLabel clearance : ReleaseLabel.values()) {
+      Map<AirspaceRegion, RegionState> regions = new EnumMap<>(AirspaceRegion.class);
+      for (AirspaceRegion region : AirspaceRegion.values()) {
+        regions.put(region, new RegionState(region, replayBufferSize));
+      }
+      pictures.put(clearance, regions);
     }
   }
 
   /**
    * Applies an aircraft track update across all matching regions (and emits a {@code REMOVE} delta
-   * for any region the aircraft just exited).
+   * for any region the aircraft just exited). An aircraft above the clearance of a picture is outside
+   * of all its regions.
    */
-  public List<LiveTrackDelta> applyUpsert(LiveTrackItem item) {
+  public List<Change> applyUpsert(LiveTrackItem item) {
     Objects.requireNonNull(item, "item must not be null");
     Instant now = Instant.now(clock);
-    List<LiveTrackDelta> emitted = new ArrayList<>();
-
-    for (AirspaceRegion region : AirspaceRegion.values()) {
-      RegionState state = regions.get(region);
-      boolean inside = region.contains(item.latitude(), item.longitude());
-      LiveTrackDelta delta = state.applyUpsertOrExit(item, inside, now);
-      if (delta != null) {
-        emitted.add(delta);
-      }
-    }
-    return List.copyOf(emitted);
+    return change(
+        (clearance, state) ->
+            state.applyUpsertOrExit(
+                item,
+                item.label().isReleasedTo(clearance)
+                    && state.region.contains(item.latitude(), item.longitude()),
+                now));
   }
 
   /** Removes a track from every region currently holding it, returning numbered {@code REMOVE} deltas. */
-  public List<LiveTrackDelta> applyRemove(String trackKey) {
+  public List<Change> applyRemove(String trackKey) {
     Objects.requireNonNull(trackKey, "trackKey must not be null");
     Instant now = Instant.now(clock);
-    List<LiveTrackDelta> emitted = new ArrayList<>();
+    return change((clearance, state) -> state.applyRemove(trackKey, now));
+  }
 
-    for (AirspaceRegion region : AirspaceRegion.values()) {
-      LiveTrackDelta delta = regions.get(region).applyRemove(trackKey, now);
-      if (delta != null) {
-        emitted.add(delta);
-      }
-    }
+  private List<Change> change(BiFunction<ReleaseLabel, RegionState, LiveTrackDelta> update) {
+    List<Change> emitted = new ArrayList<>();
+    pictures.forEach(
+        (clearance, regions) -> {
+          for (RegionState state : regions.values()) {
+            LiveTrackDelta delta = update.apply(clearance, state);
+            if (delta != null) {
+              emitted.add(new Change(clearance, delta));
+            }
+          }
+        });
     return List.copyOf(emitted);
   }
 
   /** Atomically captures the complete picture and current sequence number for {@code region}. */
-  public LiveTrackSnapshot snapshot(AirspaceRegion region) {
-    Objects.requireNonNull(region, "region must not be null");
-    return regions.get(region).snapshot(Instant.now(clock));
+  public LiveTrackSnapshot snapshot(ReleaseLabel clearance, AirspaceRegion region) {
+    return state(clearance, region).snapshot(Instant.now(clock));
   }
 
   /**
@@ -93,16 +108,20 @@ public class LiveAirspacePicture {
    * when still inside the replay window, or falls back to a fresh atomic snapshot ({@code
    * HT-LIV-03}).
    */
-  public LiveResumeResponse resume(AirspaceRegion region, long lastSeenSequence) {
+  public LiveResumeResponse resume(
+      ReleaseLabel clearance, AirspaceRegion region, long lastSeenSequence) {
+    return state(clearance, region).resume(lastSeenSequence, Instant.now(clock));
+  }
+
+  private RegionState state(ReleaseLabel clearance, AirspaceRegion region) {
+    Objects.requireNonNull(clearance, "clearance must not be null");
     Objects.requireNonNull(region, "region must not be null");
-    return regions.get(region).resume(lastSeenSequence, Instant.now(clock));
+    return pictures.get(clearance).get(region);
   }
 
   /** Resets all regions to empty state at sequence 0 (primarily for clean test isolation). */
   public void clear() {
-    for (RegionState state : regions.values()) {
-      state.clear();
-    }
+    pictures.values().forEach(regions -> regions.values().forEach(RegionState::clear));
   }
 
   private static final class RegionState {

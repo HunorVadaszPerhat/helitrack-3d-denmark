@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.out.persistence;
 
+import static dk.helitrack.domain.release.ReleaseLabel.OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dk.helitrack.adapter.in.web.AirspaceController;
@@ -98,29 +99,29 @@ class PostGisAirspaceCycleRepositoryTest {
     assertThat(catalogService.loadCycle(cycle202701)).isEqualTo(6);
 
     // All three cycles remain stored in chronological order.
-    assertThat(catalogService.loadedCycles()).containsExactly("2026-12", "2026-13", "2027-01");
+    assertThat(catalogService.loadedCycles(OPEN)).containsExactly("2026-12", "2026-13", "2027-01");
 
     // Query for LAST MONTH (2026-11-30) returns cycle 2026-12 (1,500 ft AMSL).
     AirspaceVolume lastMonthCtr =
-        findCtr(catalogService.volumesValidOn(LocalDate.of(2026, 11, 30)));
+        findCtr(catalogService.volumesValidOn(LocalDate.of(2026, 11, 30), OPEN));
     assertThat(lastMonthCtr.validity().airacCycle()).isEqualTo("2026-12");
     assertThat(lastMonthCtr.upperLimit().value()).isEqualTo(1500.0);
 
     // Query for TODAY (2026-12-30) returns current cycle 2026-13 (2,000 ft AMSL) — NOT pre-loaded 2027-01.
     AirspaceVolume todayCtr =
-        findCtr(catalogService.volumesValidAt(Instant.parse("2026-12-30T12:00:00Z")));
+        findCtr(catalogService.volumesValidAt(Instant.parse("2026-12-30T12:00:00Z"), OPEN));
     assertThat(todayCtr.validity().airacCycle()).isEqualTo("2026-13");
     assertThat(todayCtr.upperLimit().value()).isEqualTo(2000.0);
 
     // Query on NEXT cycle's effective date (2027-01-21) switches automatically to 2027-01 (2,500 ft AMSL).
     AirspaceVolume nextCycleCtr =
-        findCtr(catalogService.volumesValidOn(LocalDate.of(2027, 1, 21)));
+        findCtr(catalogService.volumesValidOn(LocalDate.of(2027, 1, 21), OPEN));
     assertThat(nextCycleCtr.validity().airacCycle()).isEqualTo("2027-01");
     assertThat(nextCycleCtr.upperLimit().value()).isEqualTo(2500.0);
 
     // Verify REST API returns last month's exact version via /api/v1/airspace/volumes?date=2026-11-30.
     ResponseEntity<AirspaceController.AirspaceVolumesResponse> apiResponse =
-        airspaceController.volumes(null, "2026-11-30");
+        airspaceController.volumes(null, "2026-11-30", null);
     assertThat(apiResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(apiResponse.getBody()).isNotNull();
     assertThat(findCtr(apiResponse.getBody().volumes()).validity().airacCycle())
@@ -175,7 +176,7 @@ class PostGisAirspaceCycleRepositoryTest {
     assertThat(alert.get().transition()).isEqualTo(AirspaceAlertTransition.ENTERED);
 
     List<AirspaceController.AirspaceVolume3dView> views3d =
-        airspaceController.volumesFor3d(inside.toString()).getBody();
+        airspaceController.volumesFor3d(inside.toString(), null).getBody();
     assertThat(views3d).isNotNull();
     assertThat(
             views3d.stream()
@@ -213,7 +214,7 @@ class PostGisAirspaceCycleRepositoryTest {
                         : v.upperLimit(),
                     v.activity(),
                     window,
-                    v.synthetic()))
+                    v.synthetic(), v.label()))
         .toList();
   }
 

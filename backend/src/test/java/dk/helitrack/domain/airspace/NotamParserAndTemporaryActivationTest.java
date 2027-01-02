@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import dk.helitrack.application.airspace.TemporaryActivationRegistry;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,7 +52,7 @@ class NotamParserAndTemporaryActivationTest {
                   java.time.DayOfWeek.FRIDAY),
               "MON-FRI 0700-1700 UTC"),
           new ValidityWindow("2026-13", LocalDate.of(2026, 12, 24), null),
-          true);
+          true, ReleaseLabel.OPEN);
 
   @Test
   @DisplayName("Parses an ICAO NOTAM Q-line into FIR, Q-code, FL limits, coordinates, and radius")

@@ -1,6 +1,7 @@
 package dk.helitrack.application.airspace;
 
 import dk.helitrack.domain.airspace.AirspaceVolume;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -24,14 +25,17 @@ public interface AirspaceRepository {
    */
   int loadCycle(List<AirspaceVolume> volumes);
 
-  /** Returns all airspace volumes valid on the given UTC calendar date ({@code HT-AIR-03}). */
-  List<AirspaceVolume> findValidOn(LocalDate date);
+  /**
+   * Returns the airspace volumes valid on the given UTC calendar date ({@code HT-AIR-03}) that are
+   * released to {@code clearance} (Sub-Task 3.6.3).
+   */
+  List<AirspaceVolume> findValidOn(LocalDate date, ReleaseLabel clearance);
 
-  /** Returns all airspace volumes valid at the given UTC instant ({@code HT-AIR-03}). */
-  default List<AirspaceVolume> findValidAt(Instant instant) {
-    return findValidOn(instant.atZone(ZoneOffset.UTC).toLocalDate());
+  /** As {@link #findValidOn}, at the given UTC instant ({@code HT-AIR-03}). */
+  default List<AirspaceVolume> findValidAt(Instant instant, ReleaseLabel clearance) {
+    return findValidOn(instant.atZone(ZoneOffset.UTC).toLocalDate(), clearance);
   }
 
-  /** Lists all distinct AIRAC cycle identifiers stored in chronological order. */
-  List<String> listLoadedCycles();
+  /** Lists the AIRAC cycles that have a volume for this clearance, in chronological order. */
+  List<String> listLoadedCycles(ReleaseLabel clearance);
 }

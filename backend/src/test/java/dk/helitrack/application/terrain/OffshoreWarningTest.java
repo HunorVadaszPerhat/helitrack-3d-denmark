@@ -1,10 +1,12 @@
 package dk.helitrack.application.terrain;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dk.helitrack.application.terrain.TerrainWarningService.Gap;
 import dk.helitrack.application.terrain.TerrainWarningService.GapView;
+import dk.helitrack.domain.airpicture.GridNorth;
 import dk.helitrack.domain.alert.AlertSeverity;
 import dk.helitrack.domain.alert.OperationalAlert;
 import dk.helitrack.domain.altimetry.Aerodrome;
@@ -20,7 +22,6 @@ import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.VerticalRate;
 import dk.helitrack.domain.model.Wgs84Position;
-import dk.helitrack.domain.airpicture.GridNorth;
 import dk.helitrack.domain.obstacle.Utm32Projection;
 import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.TerrainGrid;
@@ -67,7 +68,7 @@ class OffshoreWarningTest {
       flight.wind(random.nextDouble() * 40, approach.course + random.nextGaussian() * 30, 8);
       approach.fly(flight, Double.NaN);
       assertThat(flight.picture.alerts.listAll()).as("run %d: %s", run, approach).isEmpty();
-      assertThat(flight.picture.service.status().gaps()).isEmpty();
+      assertThat(flight.picture.service.status(RESTRICTED).gaps()).isEmpty();
     }
   }
 
@@ -185,7 +186,7 @@ class OffshoreWarningTest {
   @DisplayName("A level flight into the limit has no seconds left, and says so")
   void noSecondsLeft() {
     Flight flight = steady(130, 120, 0);
-    assertThat(flight.picture.service.status().warnings().getFirst().secondsLeft()).isNull();
+    assertThat(flight.picture.service.status(RESTRICTED).warnings().getFirst().secondsLeft()).isNull();
     assertThat(flight.alerts().getFirst().reason()).startsWith("Only 1").contains("level.");
     assertThat(flight.alerts().getFirst().causingValues()).doesNotContainKey("secondsLeft");
   }
@@ -202,14 +203,14 @@ class OffshoreWarningTest {
         flight.picture.evaluate();
       }
       // The satellites still give a height, but without wind there is no airspeed.
-      assertThat(flight.picture.service.status().gaps())
+      assertThat(flight.picture.service.status(RESTRICTED).gaps())
           .extracting(GapView::gap)
           .containsExactly(Gap.NO_WIND);
 
       flight.satelliteHeight = false;
       flight.report(0, 4_000, 300, 60, 0);
       flight.picture.evaluate();
-      assertThat(flight.picture.service.status().gaps())
+      assertThat(flight.picture.service.status(RESTRICTED).gaps())
           .extracting(GapView::gap)
           .containsExactly(Gap.NO_HEIGHT);
     }
@@ -276,7 +277,7 @@ class OffshoreWarningTest {
       flight.report(90, -towardsEast - 60 * second, 300, 60, 0);
       flight.picture.evaluate();
     }
-    assertThat(flight.picture.service.status().gaps())
+    assertThat(flight.picture.service.status(RESTRICTED).gaps())
         .extracting(GapView::gap)
         .containsExactly(Gap.NO_TERRAIN);
   }

@@ -40,6 +40,10 @@ public final class EvidenceExportService {
 
   /**
    * Builds and signs a self-contained {@link EvidencePackage} from a replay session.
+   *
+   * <p>Outside of this system nobody checks a role, so the labels go with the data: one in every
+   * line, and the highest in the signed manifest. The metadata says for which clearance the events
+   * were chosen. Below the highest one, the package may be incomplete (Sub-Task 3.6.3).
    */
   public EvidencePackage exportSignedPackage(
       String packageId,
@@ -67,6 +71,8 @@ public final class EvidenceExportService {
               + escapeJson(evt.subjectId())
               + "\",\"source\":\""
               + escapeJson(evt.originalSource())
+              + "\",\"label\":\""
+              + evt.label()
               + "\",\"payload\":"
               + evt.payloadJson()
               + "}\n";
@@ -85,6 +91,8 @@ public final class EvidenceExportService {
             + "  \"exportedAt\": \"" + exportedAt + "\",\n"
             + "  \"airspaceVersion\": \"" + escapeJson(airspaceVersion) + "\",\n"
             + "  \"softwareVersion\": \"" + escapeJson(softwareVersion) + "\",\n"
+            + "  \"label\": \"" + session.label() + "\",\n"
+            + "  \"clearance\": \"" + session.clearance() + "\",\n"
             + "  \"totalEvents\": " + session.totalEvents() + ",\n"
             + "  \"totalAlerts\": " + session.totalAlerts() + "\n"
             + "}\n";
@@ -110,6 +118,7 @@ public final class EvidenceExportService {
             exportedAt,
             airspaceVersion,
             softwareVersion,
+            session.label(),
             EvidenceManifest.SIGNING_ALGORITHM_ED25519,
             publicKeyBase64,
             hashes);

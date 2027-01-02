@@ -1,4 +1,6 @@
 import { Cartesian3, Color } from 'cesium';
+import type { ReleaseLabel } from '../../api/generated/model';
+import { withLabel } from '../../shared/releaseLabel';
 import { HeightReferenceService } from './heightReferenceService';
 
 export interface AirspaceVertexDto {
@@ -25,6 +27,8 @@ export interface AirspaceVolume3dDto {
   activityNotes: string;
   airacCycle: string;
   synthetic: boolean;
+  /** Who may see it. Not to be confused with the type RESTRICTED. */
+  label: ReleaseLabel;
 }
 
 export interface AirspaceExtrusionDescriptor {
@@ -135,7 +139,7 @@ export function buildAirspaceExtrusion(
       : volume.type;
   const activityBadge = volume.active ? '[ACTIVE]' : '[INACTIVE]';
   const labelText = [
-    `${volume.designator} [${classTag}]`,
+    withLabel(`${volume.designator} [${classTag}]`, volume.label),
     `${volume.lowerLimitLabel} – ${volume.upperLimitLabel}`,
     `${activityBadge} ${volume.activityNotes}`,
   ].join('\n');

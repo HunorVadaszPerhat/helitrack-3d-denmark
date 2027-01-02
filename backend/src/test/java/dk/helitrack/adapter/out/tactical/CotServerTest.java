@@ -23,6 +23,7 @@ import dk.helitrack.domain.model.SpeedUnit;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.TrueTrack;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.StringReader;
@@ -118,7 +119,7 @@ class CotServerTest {
     try (TakClient client = new TakClient(server.port())) {
       client.readUntil(() -> client.map.size() == 1);
 
-      int number = store.findAll().iterator().next().systemTrackNumber();
+      int number = store.findAll(ReleaseLabel.RESTRICTED).iterator().next().systemTrackNumber();
       identities.setByHand(
           number, "458802", Identity.SUSPECT, "Does not answer", "op-1");
       client.readUntil(client.map::isEmpty);
@@ -139,7 +140,7 @@ class CotServerTest {
           .extracting(ExternalContact::callsign)
           .containsExactly("RØNNE 1");
       assertThat(exchange.clients()).hasSize(2);
-      assertThat(store.findAll()).isEmpty();
+      assertThat(store.findAll(ReleaseLabel.RESTRICTED)).isEmpty();
       other.readEvents(3);
       assertThat(other.received.toString()).doesNotContain("ANDROID-1");
     }

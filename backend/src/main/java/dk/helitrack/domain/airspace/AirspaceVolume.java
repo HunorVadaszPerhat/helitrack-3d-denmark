@@ -1,5 +1,6 @@
 package dk.helitrack.domain.airspace;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.util.Objects;
 
 /**
@@ -8,6 +9,9 @@ import java.util.Objects;
  *
  * <p>Both {@link #lowerLimit()} and {@link #upperLimit()} carry mandatory {@link VerticalDatum}
  * instances so limits can never be evaluated in the wrong vertical reference.
+ *
+ * @param label who may see it (Sub-Task 3.6.3). Not the same as {@link AirspaceType#RESTRICTED},
+ *     which is for pilots
  */
 public record AirspaceVolume(
     String designator,
@@ -19,7 +23,8 @@ public record AirspaceVolume(
     VerticalLimit upperLimit,
     ActivitySchedule activity,
     ValidityWindow validity,
-    boolean synthetic) {
+    boolean synthetic,
+    ReleaseLabel label) {
 
   public AirspaceVolume {
     if (designator == null || designator.isBlank()) {
@@ -35,6 +40,7 @@ public record AirspaceVolume(
     Objects.requireNonNull(upperLimit, "upperLimit must not be null");
     Objects.requireNonNull(activity, "activity must not be null");
     Objects.requireNonNull(validity, "validity must not be null");
+    Objects.requireNonNull(label, "label must not be null");
     if (lowerLimit.datum() == VerticalDatum.UNL) {
       throw new IllegalArgumentException("Lower limit cannot have datum UNL");
     }

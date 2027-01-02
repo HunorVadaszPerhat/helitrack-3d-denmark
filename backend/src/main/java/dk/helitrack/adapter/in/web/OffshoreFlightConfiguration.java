@@ -18,6 +18,7 @@ import dk.helitrack.domain.offshore.MonitoringRules;
 import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchRules;
 import dk.helitrack.domain.offshore.SearchRules.Leeway;
+import dk.helitrack.domain.release.AircraftLabels;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
@@ -109,6 +110,7 @@ public class OffshoreFlightConfiguration {
       OffshoreFlightLog flights,
       SearchLog searches,
       TrackStore tracks,
+      AircraftLabels labels,
       RegionalAltimetryService weather,
       SearchRules rules,
       @Value("${helitrack.offshore.search.tracked-error-nm}") double trackedError,
@@ -121,6 +123,7 @@ public class OffshoreFlightConfiguration {
         flights,
         searches,
         tracks,
+        labels,
         weather,
         rules,
         new OffshoreSearchService.Settings(

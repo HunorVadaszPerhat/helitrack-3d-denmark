@@ -1,5 +1,6 @@
 import type { TrackView } from '../../api/generated/model';
 import { formatAltitudeFeet, formatSpeedKnots } from '../../shared/aviationFormat';
+import { withLabel } from '../../shared/releaseLabel';
 import { IdentityBadge } from '../identity/IdentityBadge';
 import { EmergencySquawkBadge, FreshnessBadge, ProvenanceBadge } from './FreshnessBadge';
 import {
@@ -104,7 +105,7 @@ export function TrafficTable({
                 >
                   <td>
                     <div className="ht-callsign-cell">
-                      <strong>{track.callsign ?? '—'}</strong>
+                      <strong>{withLabel(track.callsign ?? '—', track.label)}</strong>
                       <span className="ht-icao">{track.icao24}</span>
                       <EmergencySquawkBadge
                         squawk={track.squawk}

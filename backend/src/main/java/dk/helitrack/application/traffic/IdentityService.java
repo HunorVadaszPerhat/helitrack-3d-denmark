@@ -10,6 +10,7 @@ import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.Squawk;
 import dk.helitrack.domain.model.TrackState;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -237,7 +238,7 @@ public final class IdentityService {
   /** Brings the entries of all sources together: newest value wins, but any 7500 counts. */
   private Map<Integer, Aircraft> currentAircraft() {
     Map<Integer, List<TrackState>> states = new HashMap<>();
-    for (TrackedAircraft tracked : trackStore.findAll()) {
+    for (TrackedAircraft tracked : trackStore.findAll(ReleaseLabel.RESTRICTED)) {
       states
           .computeIfAbsent(tracked.systemTrackNumber(), number -> new ArrayList<>())
           .add(tracked.trackState());

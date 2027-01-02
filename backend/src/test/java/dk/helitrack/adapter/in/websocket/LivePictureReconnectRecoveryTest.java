@@ -11,6 +11,7 @@ import dk.helitrack.application.live.LiveTrackMessages.LiveTrackDelta;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackItem;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackSnapshot;
 import dk.helitrack.application.live.LiveTrackMessages.ResumeMode;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.lang.reflect.Type;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -185,7 +186,7 @@ class LivePictureReconnectRecoveryTest {
         lastSeenSequence = delta.sequence();
       }
 
-      LiveTrackSnapshot authoritative = picture.snapshot(AirspaceRegion.NORTH_SEA);
+      LiveTrackSnapshot authoritative = picture.snapshot(ReleaseLabel.OPEN, AirspaceRegion.NORTH_SEA);
       Map<String, LiveTrackItem> expectedTracks = new LinkedHashMap<>();
       for (LiveTrackItem item : authoritative.tracks()) {
         expectedTracks.put(item.trackKey(), item);
@@ -252,6 +253,6 @@ class LivePictureReconnectRecoveryTest {
         130.0,
         276.0,
         ts,
-        ts.plusMillis(80));
+        ts.plusMillis(80), ReleaseLabel.OPEN);
   }
 }

@@ -86,8 +86,9 @@ class TrackCorrelatorTest {
       List<CorrelationResult> results =
           correlator.correlate(List.of(radar(t, 0, 1_500), radar(t, 100, 2_500)));
       if (t >= 8) {
-        assertThat(results.get(0).systemTrackNumber()).hasValue(1);
-        assertThat(results.get(1).systemTrackNumber()).hasValue(2);
+        // Found without an address, so the numbers are from the other series (Sub-Task 3.6.3).
+        assertThat(results.get(0).systemTrackNumber()).hasValue(32_768);
+        assertThat(results.get(1).systemTrackNumber()).hasValue(32_769);
       }
     }
   }
@@ -199,7 +200,7 @@ class TrackCorrelatorTest {
     assertThat(send(adsb(0)).systemTrackNumber()).hasValue(1);
     SensorPlot other = adsb(0, Icao24.of("458802"), 50_000);
     int last = 1;
-    for (int i = 1; i <= TrackCorrelator.MAX_TRACK_NUMBER; i++) {
+    for (int i = 1; i <= TrackCorrelator.LAST_OPEN_NUMBER; i++) {
       // Keep number 1 alive, and let the other aircraft be forgotten each time.
       clock.set(clock.instant().plusSeconds(200));
       correlator.correlate(adsb(0));
@@ -207,7 +208,7 @@ class TrackCorrelatorTest {
       correlator.correlate(adsb(0));
       last = correlator.correlate(other).systemTrackNumber().orElseThrow();
     }
-    assertThat(last).as("1 is in use, so 65,535 is followed by 2").isEqualTo(2);
+    assertThat(last).as("1 is in use, so 32,767 is followed by 2").isEqualTo(2);
   }
 
   @Test

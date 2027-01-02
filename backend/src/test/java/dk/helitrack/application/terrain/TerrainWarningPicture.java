@@ -11,6 +11,7 @@ import dk.helitrack.domain.altimetry.DanishGeoidService;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.obstacle.Utm32Projection;
 import dk.helitrack.domain.obstacle.WindTurbine;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.terrain.Helideck;
 import dk.helitrack.domain.terrain.TerrainBlock;
 import dk.helitrack.domain.terrain.TerrainGrid;
@@ -111,7 +112,7 @@ public final class TerrainWarningPicture {
   /** Runs one round and returns the warnings. */
   public List<TerrainWarningService.Warning> evaluate() {
     service.update();
-    return service.status().warnings();
+    return service.status(ReleaseLabel.RESTRICTED).warnings();
   }
 
   private Map<String, WeatherObservation> weather() {

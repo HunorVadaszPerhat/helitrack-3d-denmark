@@ -52,7 +52,9 @@ public class SimulatorTrackFeeder {
   public void pollSimulator() {
     OpenSkyPollResult result = stateClient.fetchStates(DENMARK_AND_NORTH_SEA);
     ingestor.ingest(result);
-    if (result.acceptedCount() > 0) {
+    // An empty sky is no fault. And if all aircraft were restricted, the state of the feed would
+    // tell everybody that there are some (Sub-Task 3.6.3).
+    if (result.acceptedCount() > 0 || result.rejectedCount() == 0) {
       feedHealthMonitor.recordSuccess(result.receivedAt());
     }
   }

@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.simulator;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dk.helitrack.adapter.in.opensky.GeoBoundingBox;
@@ -63,7 +64,7 @@ class InterferenceScenarioTest {
         store.upsert(o.report(), null);
       }
       service.update();
-      return service.status().areas();
+      return service.status(RESTRICTED).areas();
     }
   }
 
@@ -94,7 +95,7 @@ class InterferenceScenarioTest {
 
     assertThat(flaggedAt).isBetween(start + 1, start + 60);
     assertThat(sawSpoofing).isTrue();
-    assertThat(picture.service.status().areas()).as("over after the interference").isEmpty();
+    assertThat(picture.service.status(RESTRICTED).areas()).as("over after the interference").isEmpty();
   }
 
   @ParameterizedTest
@@ -108,7 +109,7 @@ class InterferenceScenarioTest {
       for (int second = 1; second <= 3_600 / speed; second++) {
         assertThat(picture.nextSecond()).isEmpty();
       }
-      assertThat(picture.store.findAll()).hasSizeGreaterThan(5);
+      assertThat(picture.store.findAll(RESTRICTED)).hasSizeGreaterThan(5);
     }
   }
 
@@ -124,7 +125,7 @@ class InterferenceScenarioTest {
     for (int second = 1; second <= 30; second++) {
       picture.nextSecond();
     }
-    assertThat(picture.service.status().areas()).isNotEmpty();
+    assertThat(picture.service.status(RESTRICTED).areas()).isNotEmpty();
   }
 
   /** Same flights and the same good integrity, but the interference comes too late to matter. */

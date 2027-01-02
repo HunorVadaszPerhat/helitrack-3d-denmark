@@ -5,6 +5,7 @@ import dk.helitrack.application.offshore.ShiftReport;
 import dk.helitrack.application.offshore.ShiftReport.Event;
 import dk.helitrack.application.offshore.ShiftReport.OpenFlight;
 import dk.helitrack.domain.offshore.Handover;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +28,9 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 /**
  * The shift handover report on A4 (Sub-Task 3.5.6). It writes down what the report says, and adds
  * nothing of its own, such as the time of printing. So the same report gives the same file.
+ *
+ * <p>Its label is always RESTRICTED (Sub-Task 3.6.3). It has last positions and notes in free text,
+ * and nobody can prove that these are open.
  */
 final class HandoverPdf implements AutoCloseable {
 
@@ -35,6 +39,8 @@ final class HandoverPdf implements AutoCloseable {
 
   /** Part of PDFBox. Embedded in the file, so it looks the same everywhere. */
   private static final String FONT = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
+
+  private static final ReleaseLabel LABEL = ReleaseLabel.RESTRICTED;
 
   private static final float MARGIN = 42;
   private static final float BOTTOM = 56;
@@ -74,7 +80,7 @@ final class HandoverPdf implements AutoCloseable {
       pdf.openFlights(report.report().open(), report.handover().until());
       pdf.log(report.report().events());
       pdf.page.close();
-      pdf.footers(title(report.handover()));
+      pdf.footers(title(report.handover()) + ", label " + LABEL);
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       pdf.document.save(bytes);
       return bytes.toByteArray();
@@ -96,6 +102,7 @@ final class HandoverPdf implements AutoCloseable {
     write(title(handover), 18, MARGIN);
     y -= 20;
     paragraph("Offshore flight following. TRAINING ONLY, it is not for a real operation.", 0);
+    paragraph("Label " + LABEL + ", invented for training. Only for those who may see it.", 0);
     if (report.hasSimulated()) {
       paragraph("[!] Some of these flights are SIMULATED. Each one is marked.", 0);
     }

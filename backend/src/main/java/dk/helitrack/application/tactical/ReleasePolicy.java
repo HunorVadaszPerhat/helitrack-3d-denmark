@@ -5,6 +5,7 @@ import dk.helitrack.domain.airpicture.Identity;
 import dk.helitrack.domain.model.DataProvenance;
 import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.TrackFreshness;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -15,7 +16,8 @@ import java.util.function.BinaryOperator;
 
 /**
  * Decides which tracks may leave HeliTrack (Sub-Task 3.3.5, {@code HT-RAP-03}). What is not
- * explicitly allowed is not released.
+ * explicitly allowed is not released. What is not open never leaves, whatever the settings say
+ * (Sub-Task 3.6.3).
  *
  * @param provenance the only kind of data that is released. Live and simulated tracks never share a
  *     channel (Design Rule 6).
@@ -50,7 +52,8 @@ public record ReleasePolicy(
   }
 
   private boolean allows(TrackSnapshot track) {
-    return track.provenance() == provenance
+    return track.label() == ReleaseLabel.OPEN
+        && track.provenance() == provenance
         && track.identity().since() != null // Until then, UNKNOWN only means "not looked at yet".
         && identities.contains(track.identity().identity())
         && !withheld.contains(Icao24.of(track.icao24()))

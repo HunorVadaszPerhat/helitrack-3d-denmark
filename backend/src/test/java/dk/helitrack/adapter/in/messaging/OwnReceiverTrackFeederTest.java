@@ -14,6 +14,7 @@ import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.ReportQuality;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.release.ReleaseLabel;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.time.Clock;
@@ -70,7 +71,7 @@ class OwnReceiverTrackFeederTest {
 
     feeder.dropLostTracks();
 
-    assertThat(store.findAll())
+    assertThat(store.findAll(ReleaseLabel.RESTRICTED))
         .extracting((TrackedAircraft t) -> t.trackState().icao24().hex())
         .containsExactlyInAnyOrder("458F02", "458F03");
   }

@@ -1,5 +1,6 @@
 package dk.helitrack.application.replay;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.replay.RecordedEventType;
 import dk.helitrack.domain.replay.RecordedSurveillanceEvent;
 import dk.helitrack.domain.replay.ReplayChannelGuard;
@@ -31,6 +32,7 @@ public final class ReplaySession {
   private final List<RecordedSurveillanceEvent> alerts;
   private final List<Map<String, RecordedSurveillanceEvent>> checkpoints;
   private final ReplayPublisher publisher;
+  private final ReleaseLabel clearance;
   private int cursor = 0;
 
   public ReplaySession(
@@ -38,12 +40,17 @@ public final class ReplaySession {
       Instant windowStart,
       Instant windowEnd,
       List<RecordedSurveillanceEvent> events,
+      ReleaseLabel clearance,
       ReplayPublisher publisher) {
     this.sessionId = Objects.requireNonNull(sessionId, "sessionId must not be null");
     this.destination = ReplayChannelGuard.sessionDestination(sessionId);
     this.clock = new ReplayClock(windowStart, windowEnd);
     this.events = List.copyOf(Objects.requireNonNull(events, "events must not be null"));
     this.publisher = new GuardedReplayPublisher(publisher);
+    this.clearance = Objects.requireNonNull(clearance, "clearance must not be null");
+    if (!label().isReleasedTo(clearance)) {
+      throw new IllegalArgumentException("The session has events above the clearance " + clearance);
+    }
 
     List<RecordedSurveillanceEvent> alertList = new ArrayList<>();
     List<Map<String, RecordedSurveillanceEvent>> cpList = new ArrayList<>();
@@ -71,6 +78,16 @@ public final class ReplaySession {
 
   public String destination() {
     return destination;
+  }
+
+  /** What the events were chosen for. There may be more above it, and the session does not tell. */
+  public ReleaseLabel clearance() {
+    return clearance;
+  }
+
+  /** The highest label of its events (Sub-Task 3.6.3). */
+  public ReleaseLabel label() {
+    return ReleaseLabel.highest(events.stream().map(RecordedSurveillanceEvent::label).toList());
   }
 
   public ReplayClock clock() {

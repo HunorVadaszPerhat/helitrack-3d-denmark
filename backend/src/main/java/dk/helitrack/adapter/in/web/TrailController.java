@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.trail.TrailQueryService;
 import dk.helitrack.application.trail.TrailQueryService.TrailQueryResult;
 import dk.helitrack.domain.model.Icao24;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,7 +53,8 @@ public class TrailController {
           double horizontalToleranceMetres,
       @RequestParam(name = "verticalToleranceFeet", defaultValue = "50.0")
           double verticalToleranceFeet,
-      @RequestParam(name = "format", defaultValue = "geojson") String format) {
+      @RequestParam(name = "format", defaultValue = "geojson") String format,
+      Authentication user) {
 
     Icao24 icao24 = Icao24.of(rawIcao24);
     Instant effectiveTo = to != null ? to : Instant.now();
@@ -65,7 +68,12 @@ public class TrailController {
 
     TrailQueryResult result =
         trailQueryService.queryTrail(
-            icao24, effectiveFrom, effectiveTo, horizontalToleranceMetres, verticalToleranceFeet);
+            Clearance.of(user),
+            icao24,
+            effectiveFrom,
+            effectiveTo,
+            horizontalToleranceMetres,
+            verticalToleranceFeet);
 
     if (normalizedFormat.equals("geojson")) {
       return ResponseEntity.ok()

@@ -1,5 +1,6 @@
 package dk.helitrack.application.replay;
 
+import static dk.helitrack.domain.release.ReleaseLabel.OPEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -31,7 +32,7 @@ class ReplayTimeControlTest {
   @DisplayName("3.1.2: play, pause, and 0.5x-60x speed control scale virtual clock and reject out-of-range speeds")
   void playbackSpeedAndPauseControl() {
     ReplaySession session =
-        new ReplaySession("rpl-speed-01", T0, T0.plus(SIX_HOURS), List.of(), (dest, env) -> {});
+        new ReplaySession("rpl-speed-01", T0, T0.plus(SIX_HOURS), List.of(), OPEN, (dest, env) -> {});
 
     assertThat(session.clock().isPaused()).isTrue();
     assertThat(session.clock().playbackSpeed()).isEqualTo(1.0);
@@ -81,7 +82,13 @@ class ReplayTimeControlTest {
     List<RecordedSurveillanceEvent> events = new ArrayList<>();
     events.add(
         new RecordedSurveillanceEvent(
-            "pos-0", RecordedEventType.POSITION_REPORT, T0.plusSeconds(2), "458101", "{}", "sim"));
+            "pos-0",
+            RecordedEventType.POSITION_REPORT,
+            T0.plusSeconds(2),
+            "458101",
+            "{}",
+            "sim",
+            OPEN));
     for (int i = 0; i < alertTimes.size(); i++) {
       events.add(
           new RecordedSurveillanceEvent(
@@ -90,11 +97,12 @@ class ReplayTimeControlTest {
               alertTimes.get(i),
               "ALT-" + i,
               "{\"severity\":\"WARNING\"}",
-              "alert-engine"));
+              "alert-engine",
+              OPEN));
     }
 
     ReplaySession session =
-        new ReplaySession("rpl-alerts-01", T0, T0.plus(SIX_HOURS), events, (dest, env) -> {});
+        new ReplaySession("rpl-alerts-01", T0, T0.plus(SIX_HOURS), events, OPEN, (dest, env) -> {});
 
     assertThat(session.totalAlerts()).isEqualTo(4);
 
@@ -146,7 +154,8 @@ class ReplayTimeControlTest {
                 ts,
                 icao,
                 "{\"lat\":55.6,\"lon\":12.6,\"altFt\":1500}",
-                "helitrack-simulator"));
+                "helitrack-simulator",
+                OPEN));
       }
       if (nextAlertIdx <= alertCount && sec >= nextAlertIdx * alertIntervalSeconds) {
         events.add(
@@ -156,7 +165,8 @@ class ReplayTimeControlTest {
                 ts.plusMillis(500),
                 "ALT-" + nextAlertIdx,
                 "{\"type\":\"AIRSPACE_ENTRY\"}",
-                "alert-engine"));
+                "alert-engine",
+                OPEN));
         nextAlertIdx++;
       }
     }
@@ -164,7 +174,7 @@ class ReplayTimeControlTest {
     assertThat(events).hasSize(108_025);
 
     ReplaySession session =
-        new ReplaySession("rpl-6h-bench", T0, T0.plus(SIX_HOURS), events, (dest, env) -> {});
+        new ReplaySession("rpl-6h-bench", T0, T0.plus(SIX_HOURS), events, OPEN, (dest, env) -> {});
 
     // Warm up JIT
     for (int w = 0; w < 10; w++) {

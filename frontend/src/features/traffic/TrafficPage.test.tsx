@@ -25,6 +25,7 @@ const track = (icao24: string, callsign: string, pressureAltitudeFeet: number): 
   timeOfReceipt: '2027-01-01T08:00:01Z',
   dataAgeSeconds: 1,
   freshness: 'FRESH',
+  label: 'OPEN',
   fused: null,
   identity: {
     identity: 'NEUTRAL',

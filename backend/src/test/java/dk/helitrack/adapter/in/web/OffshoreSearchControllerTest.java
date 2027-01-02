@@ -30,6 +30,7 @@ import dk.helitrack.domain.offshore.RouteStop;
 import dk.helitrack.domain.offshore.SearchConditions;
 import dk.helitrack.domain.offshore.SearchObject;
 import dk.helitrack.domain.offshore.SearchRules;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +40,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -53,7 +55,7 @@ class OffshoreSearchControllerTest {
       MockMvcBuilders.standaloneSetup(
               new OffshoreSearchController(service, Clock.fixed(NOW, ZoneOffset.UTC)))
           .setControllerAdvice(new ApiProblemExceptionHandler())
-          .defaultRequest(get("/").principal(() -> "op-7"))
+          .defaultRequest(get("/").principal(new TestingAuthenticationToken("op-7", null)))
           .build();
 
   @Test
@@ -69,6 +71,7 @@ class OffshoreSearchControllerTest {
     SearchArea area =
         new SearchArea(
             new FlightInPhase("a", false, flight(), null, null),
+            ReleaseLabel.OPEN,
             last,
             new FlownOn(29.2, "EKEB", NOW.minusSeconds(300)),
             SearchObject.LIFE_RAFT,
@@ -79,8 +82,10 @@ class OffshoreSearchControllerTest {
                 new SearchRules.Circle(NOW, Wgs84Position.of(56.2, 7.1), 1.7001, 0.3327),
                 new SearchRules.Circle(
                     NOW.plusSeconds(600), Wgs84Position.of(56.2, 7.1), 1.75, 0.5)),
-            List.of(new HelicopterInRange("FIRST", "458804", 16.52, Duration.ofSeconds(425), true)));
-    when(service.areas()).thenReturn(new Areas(NOW, List.of(area)));
+            List.of(
+                new HelicopterInRange(
+                    "FIRST", "458804", ReleaseLabel.OPEN, 16.52, Duration.ofSeconds(425), true)));
+    when(service.areas(ReleaseLabel.OPEN)).thenReturn(new Areas(NOW, List.of(area)));
     mockMvc
         .perform(get("/api/v1/offshore-flights/search-areas"))
         .andExpect(status().isOk())

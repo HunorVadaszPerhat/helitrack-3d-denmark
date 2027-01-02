@@ -144,6 +144,13 @@ body {
   color: var(--ht-text-muted);
 }
 
+.ht-release-note {
+  margin: 0;
+  padding: 0.35rem 1.25rem;
+  border-bottom: 1px solid var(--ht-border);
+  color: var(--ht-text-muted);
+}
+
 .ht-error-panel {
   background: rgba(255, 107, 107, 0.1);
   border: 1px solid var(--ht-danger);

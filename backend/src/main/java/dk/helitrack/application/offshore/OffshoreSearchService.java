@@ -6,6 +6,7 @@ import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.TrackStore;
 import dk.helitrack.application.traffic.TrackedAircraft;
 import dk.helitrack.domain.model.DataProvenance;
+import dk.helitrack.domain.model.Icao24;
 import dk.helitrack.domain.model.PositionReport;
 import dk.helitrack.domain.model.TrackFreshness;
 import dk.helitrack.domain.model.TrackState;
@@ -23,11 +24,14 @@ import dk.helitrack.domain.offshore.SearchPattern;
 import dk.helitrack.domain.offshore.SearchRules;
 import dk.helitrack.domain.offshore.SearchRules.Circle;
 import dk.helitrack.domain.offshore.SearchRules.Drift;
+import dk.helitrack.domain.release.AircraftLabels;
+import dk.helitrack.domain.release.ReleaseLabel;
 import dk.helitrack.domain.weather.WeatherObservation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -96,13 +100,21 @@ public final class OffshoreSearchService {
   public record WindUsed(Wind wind, WeatherObservation station) {}
 
   /**
+   * @param label of the track of this helicopter
    * @param nauticalMiles to the centre of the area now
    * @param flightTime at the assumed speed. Nobody knows its fuel or whether it can help
    */
   public record HelicopterInRange(
-      String callsign, String icao24, double nauticalMiles, Duration flightTime, boolean onGround) {}
+      String callsign,
+      String icao24,
+      ReleaseLabel label,
+      double nauticalMiles,
+      Duration flightTime,
+      boolean onGround) {}
 
   /**
+   * @param label of the last position, and so of everything that was calculated from it. Each
+   *     helicopter has its own
    * @param flownOn null if the last position is not older than the missed call, or was entered
    * @param conditions null if nobody has entered anything
    * @param wind null if it is unknown; then there is no drift and no circle either
@@ -110,6 +122,7 @@ public final class OffshoreSearchService {
    */
   public record SearchArea(
       FlightInPhase flight,
+      ReleaseLabel label,
       LastPosition last,
       FlownOn flownOn,
       SearchObject object,
@@ -147,12 +160,22 @@ public final class OffshoreSearchService {
   private final OffshoreFlightLog flights;
   private final SearchLog searches;
   private final TrackStore tracks;
+  private final AircraftLabels labels;
   private final RegionalAltimetryService weather;
   private final SearchRules rules;
   private final Settings settings;
   private final Clock clock;
 
-  private final Map<UUID, SeenPosition> seen = new ConcurrentHashMap<>();
+  /**
+   * For each clearance, the newest position of the aircraft that are released to it. A restricted one
+   * must not even replace an older open one (Sub-Task 3.6.3). The database has those of the highest
+   * clearance.
+   */
+  private final Map<ReleaseLabel, Map<UUID, SeenPosition>> seen =
+      Map.copyOf(
+          Arrays.stream(ReleaseLabel.values())
+              .collect(Collectors.toMap(each -> each, each -> new ConcurrentHashMap<>())));
+
   private final Map<UUID, SearchConditions> conditions = new ConcurrentHashMap<>();
 
   /** What the database has of each flight that was read from it. Only for {@link #synchronize()}. */
@@ -163,6 +186,7 @@ public final class OffshoreSearchService {
       OffshoreFlightLog flights,
       SearchLog searches,
       TrackStore tracks,
+      AircraftLabels labels,
       RegionalAltimetryService weather,
       SearchRules rules,
       Settings settings,
@@ -171,6 +195,7 @@ public final class OffshoreSearchService {
     this.flights = Objects.requireNonNull(flights, "flights must not be null");
     this.searches = Objects.requireNonNull(searches, "searches must not be null");
     this.tracks = Objects.requireNonNull(tracks, "tracks must not be null");
+    this.labels = Objects.requireNonNull(labels, "labels must not be null");
     this.weather = Objects.requireNonNull(weather, "weather must not be null");
     this.rules = Objects.requireNonNull(rules, "rules must not be null");
     this.settings = Objects.requireNonNull(settings, "settings must not be null");
@@ -181,8 +206,10 @@ public final class OffshoreSearchService {
   public void observe() {
     Instant now = clock.instant();
     for (OffshoreFlight flight : alerting.activeFlights()) {
-      FlightTracks.lastSeen(tracks, flight, now)
-          .ifPresent(report -> remember(flight.id(), seen(report)));
+      seen.forEach(
+          (clearance, positions) ->
+              FlightTracks.lastSeen(tracks, clearance, flight, now)
+                  .ifPresent(report -> remember(positions, flight.id(), seen(report))));
     }
   }
 
@@ -197,26 +224,40 @@ public final class OffshoreSearchService {
     for (UUID id : active) {
       if (!stored.containsKey(id)) {
         Optional<SeenPosition> before = searches.findSeen(id);
-        before.ifPresent(position -> remember(id, position));
+        before.ifPresent(
+            position ->
+                seen.forEach(
+                    (clearance, positions) -> {
+                      if (label(position).isReleasedTo(clearance)) {
+                        remember(positions, id, position);
+                      }
+                    }));
         searches.findNewestConditions(id).ifPresent(entry -> remember(id, entry));
         stored.put(id, before.map(SeenPosition::at).orElse(Instant.MIN));
       }
-      SeenPosition newest = seen.get(id);
+      SeenPosition newest = seen.get(ReleaseLabel.RESTRICTED).get(id);
       if (newest != null && newest.at().isAfter(stored.get(id))) {
         searches.saveSeen(id, newest);
         stored.put(id, newest.at());
       }
     }
-    for (Map<UUID, ?> each : List.of(seen, conditions, stored)) {
+    seen.values().forEach(positions -> positions.keySet().retainAll(active));
+    for (Map<UUID, ?> each : List.of(conditions, stored)) {
       each.keySet().retainAll(active);
     }
   }
 
-  /** One area for each flight in an alerting phase, in the order of the alarms. */
-  public Areas areas() {
+  /**
+   * One area for each flight in an alerting phase, in the order of the alarms.
+   *
+   * @param clearance of the person who asks. What is above it counts for nothing here, so two people
+   *     can get different areas for the same flight
+   */
+  public Areas areas(ReleaseLabel clearance) {
     Instant now = clock.instant();
     return new Areas(
-        now, alerting.status().inPhase().stream().map(flight -> area(flight, now)).toList());
+        now,
+        alerting.status().inPhase().stream().map(flight -> area(flight, clearance, now)).toList());
   }
 
   /**
@@ -226,9 +267,14 @@ public final class OffshoreSearchService {
    * @param trackSpacingNm what the crew can see to both sides, decided by people
    */
   public PlannedPattern pattern(
-      UUID flightId, SearchPattern.Kind kind, Duration ahead, double trackSpacingNm, double knots) {
+      ReleaseLabel clearance,
+      UUID flightId,
+      SearchPattern.Kind kind,
+      Duration ahead,
+      double trackSpacingNm,
+      double knots) {
     SearchArea area =
-        areas().areas().stream()
+        areas(clearance).areas().stream()
             .filter(each -> each.flight().flight().id().equals(flightId))
             .findFirst()
             .orElseThrow(
@@ -319,7 +365,8 @@ public final class OffshoreSearchService {
           "The time of the position is in the future. Times are in UTC",
           null);
     }
-    LastPosition known = lastPosition(flight, null);
+    SeenPosition track = seen.get(ReleaseLabel.RESTRICTED).get(flight.id());
+    LastPosition known = lastPosition(flight, null, track);
     if (at.isBefore(known.at())) {
       throw new OffshoreFlightException(
           ApiErrorCode.HT_INVALID_FLIGHT_PLAN,
@@ -328,11 +375,12 @@ public final class OffshoreSearchService {
     }
   }
 
-  private SearchArea area(FlightInPhase missing, Instant now) {
+  private SearchArea area(FlightInPhase missing, ReleaseLabel clearance, Instant now) {
     OffshoreFlight flight = missing.flight();
     SearchConditions entered = conditions.get(flight.id());
     SearchObject object = entered == null ? SearchObject.LIFE_RAFT : entered.object();
-    LastPosition last = lastPosition(flight, entered);
+    SeenPosition track = seen.get(clearance).get(flight.id());
+    LastPosition last = lastPosition(flight, entered, track);
     WindUsed wind =
         entered != null && entered.wind() != null
             ? new WindUsed(entered.wind(), null)
@@ -348,6 +396,7 @@ public final class OffshoreSearchService {
     Wgs84Position centre = circles.isEmpty() ? last.position() : circles.getFirst().centre();
     return new SearchArea(
         missing,
+        last.source() == LastPosition.Source.TRACK ? label(track) : ReleaseLabel.OPEN,
         last,
         flownOn(missing, last),
         object,
@@ -355,11 +404,12 @@ public final class OffshoreSearchService {
         wind,
         drift,
         circles,
-        helicopters(flight, centre, now));
+        helicopters(flight, centre, track, clearance, now));
   }
 
   /** The newest of what the air picture, the crew and the operator have said. */
-  private LastPosition lastPosition(OffshoreFlight flight, SearchConditions entered) {
+  private LastPosition lastPosition(
+      OffshoreFlight flight, SearchConditions entered, SeenPosition track) {
     Progress progress = flight.progress();
     Place place = flight.place(progress.reached());
     LastPosition reported =
@@ -370,7 +420,6 @@ public final class OffshoreSearchService {
             place.name(),
             null,
             settings.reportedErrorNm());
-    SeenPosition track = seen.get(flight.id());
     LastPosition tracked =
         track == null
             ? null
@@ -439,10 +488,13 @@ public final class OffshoreSearchService {
   }
 
   private List<HelicopterInRange> helicopters(
-      OffshoreFlight missing, Wgs84Position centre, Instant now) {
-    SeenPosition itself = seen.get(missing.id());
+      OffshoreFlight missing,
+      Wgs84Position centre,
+      SeenPosition itself,
+      ReleaseLabel clearance,
+      Instant now) {
     Map<Integer, TrackedAircraft> newest =
-        tracks.findAll().stream()
+        tracks.findAll(clearance).stream()
             .filter(
                 each -> each.classification() != null && each.classification().isHelicopter())
             .filter(
@@ -465,26 +517,32 @@ public final class OffshoreSearchService {
                             ? other
                             : one));
     return newest.values().stream()
-        .map(TrackedAircraft::trackState)
-        .map(track -> inRange(track, centre))
+        .map(each -> inRange(each.trackState(), each.label(), centre))
         .filter(each -> each.flightTime().compareTo(settings.helicopterRange()) <= 0)
         .sorted(Comparator.comparing(HelicopterInRange::nauticalMiles))
         .toList();
   }
 
-  private HelicopterInRange inRange(TrackState track, Wgs84Position centre) {
+  private HelicopterInRange inRange(TrackState track, ReleaseLabel label, Wgs84Position centre) {
     PositionReport report = track.latestReport();
     double miles = FlightPlan.nauticalMiles(report.position(), centre);
     return new HelicopterInRange(
         track.lastKnownCallsign() == null ? null : track.lastKnownCallsign().value(),
         track.icao24().hex(),
+        label,
         miles,
         Duration.ofSeconds(Math.round(miles / settings.helicopterKnots() * 3_600)),
         report.quality() != null && report.quality().onGround());
   }
 
-  private void remember(UUID flightId, SeenPosition position) {
-    seen.merge(flightId, position, (old, other) -> other.at().isAfter(old.at()) ? other : old);
+  private static void remember(
+      Map<UUID, SeenPosition> positions, UUID flightId, SeenPosition position) {
+    positions.merge(
+        flightId, position, (old, other) -> other.at().isAfter(old.at()) ? other : old);
+  }
+
+  private ReleaseLabel label(SeenPosition position) {
+    return labels.of(Icao24.of(position.icao24()));
   }
 
   private void remember(UUID flightId, SearchConditions entry) {

@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.offshore.OffshoreSearchService;
 import dk.helitrack.application.offshore.OffshoreSearchService.PlannedPattern;
 import dk.helitrack.domain.model.Wgs84Position;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -116,9 +118,16 @@ public class SearchPatternController {
       @RequestParam SearchPattern.Kind kind,
       @RequestParam int minutesAhead,
       @RequestParam double trackSpacingNm,
-      @RequestParam double knots) {
+      @RequestParam double knots,
+      Authentication user) {
     return SearchPatternView.of(
-        service.pattern(id, kind, Duration.ofMinutes(minutesAhead), trackSpacingNm, knots),
+        service.pattern(
+            Clearance.of(user),
+            id,
+            kind,
+            Duration.ofMinutes(minutesAhead),
+            trackSpacingNm,
+            knots),
         clock.instant());
   }
 

@@ -70,7 +70,7 @@ class StompTokenGuard
     String region =
         Arrays.stream(AirspaceRegion.values())
             .map(each -> Pattern.quote(each.id()))
-            .collect(Collectors.joining("|", "airspace\\.(", ")"));
+            .collect(Collectors.joining("|", "(restricted\\.)?airspace\\.(", ")"));
     return Pattern.compile(
         "/topic/" + region + "|/app/" + region + "/(snapshot|resume\\.\\d{1,18})");
   }
@@ -89,7 +89,12 @@ class StompTokenGuard
             || !DESTINATIONS.matcher(frame.getDestination()).matches()) {
           throw new MessageDeliveryException(message, "There is no such destination");
         }
-        requirePicture(message, frame);
+        // All destinations have live aircraft (Sub-Task 3.6.2).
+        require(Permission.SEE_PICTURE, message, frame);
+        // Some have the restricted ones, too (Sub-Task 3.6.3).
+        if (frame.getDestination().contains("/restricted.")) {
+          require(Permission.SEE_RESTRICTED, message, frame);
+        }
       }
       case UNSUBSCRIBE -> requireToken(message, frame);
       // The server sends one itself when a connection is lost.
@@ -144,12 +149,12 @@ class StompTokenGuard
     }
   }
 
-  /** All destinations have live aircraft (Sub-Task 3.6.2). */
-  private static void requirePicture(Message<?> message, StompHeaderAccessor frame) {
+  private static void require(
+      Permission permission, Message<?> message, StompHeaderAccessor frame) {
     boolean allowed =
         ((JwtAuthenticationToken) Objects.requireNonNull(frame.getUser()))
             .getAuthorities().stream()
-                .anyMatch(each -> Permission.SEE_PICTURE.name().equals(each.getAuthority()));
+                .anyMatch(each -> permission.name().equals(each.getAuthority()));
     if (!allowed) {
       throw new MessageDeliveryException(message, "Your role does not allow this");
     }

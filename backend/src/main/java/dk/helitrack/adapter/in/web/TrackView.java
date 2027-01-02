@@ -1,6 +1,7 @@
 package dk.helitrack.adapter.in.web;
 
 import dk.helitrack.application.traffic.TrackQueryService;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Instant;
 
 /**
@@ -9,6 +10,8 @@ import java.time.Instant;
  *
  * <p>Units are explicit in field names (feet, knots, degrees true, seconds) and all timestamps are
  * UTC ISO-8601 instants.
+ *
+ * @param label who may see it (Sub-Task 3.6.3)
  */
 public record TrackView(
     int systemTrackNumber,
@@ -32,7 +35,8 @@ public record TrackView(
     long dataAgeSeconds,
     String freshness,
     FusedPositionView fused,
-    TrackIdentityView identity) {
+    TrackIdentityView identity,
+    ReleaseLabel label) {
 
   public static TrackView from(TrackQueryService.TrackSnapshot s) {
     return new TrackView(
@@ -57,6 +61,7 @@ public record TrackView(
         s.dataAgeSeconds(),
         s.freshness().name(),
         s.fused() == null ? null : FusedPositionView.from(s.fused()),
-        TrackIdentityView.from(s.identity()));
+        TrackIdentityView.from(s.identity()),
+        s.label());
   }
 }

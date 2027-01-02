@@ -5,6 +5,7 @@ import { User } from './user';
 test('a role limits the page and the server, and ends when it changes', async ({
   browser,
   playwright,
+  api,
   baseURL,
 }) => {
   test.setTimeout(60_000);
@@ -29,6 +30,18 @@ test('a role limits the page and the server, and ends when it changes', async ({
   const refused = await server.post('/api/v1/offshore-log/notes', { data: { text: 'x' } });
   expect(refused.status()).toBe(403);
   expect((await refused.json()).errorCode).toBe('HT_NOT_ALLOWED');
+
+  // The simulated rescue helicopter is restricted (Sub-Task 3.6.3).
+  await expect
+    .poll(async () => (await api.get('/api/v1/tracks')).text())
+    .toMatch(/"icao24":"458806".*?"label":"RESTRICTED"/);
+  const open = await (await server.get('/api/v1/tracks')).text();
+  expect(open).toContain('"label":"OPEN"');
+  expect(open).not.toMatch(/458806|SIMSAR1|RESTRICTED/);
+  await page.goto('/traffic');
+  await expect(page.getByText('There may be more aircraft and areas')).toBeVisible();
+  await expect(page.getByRole('row')).not.toHaveCount(1);
+  await expect(page.getByRole('row', { name: /SIMSAR1/ })).toHaveCount(0);
   await server.dispose();
 
   user.changeRole('administrator');
@@ -41,6 +54,12 @@ test('a role limits the page and the server, and ends when it changes', async ({
   await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Feed Status']);
   await expect(page.getByRole('region', { name: 'Offshore alerting' })).toHaveCount(0);
   await context.close();
+});
+
+test('an operator sees which aircraft are restricted', async ({ page }) => {
+  await page.goto('/traffic');
+  await expect(page.getByRole('row', { name: /SIMSAR1 \[LABEL RESTRICTED\]/ })).toBeVisible();
+  await expect(page.getByText('There may be more aircraft and areas')).toHaveCount(0);
 });
 
 test('an operator works on flights, but does not approve exceptions', async ({ page, api }) => {

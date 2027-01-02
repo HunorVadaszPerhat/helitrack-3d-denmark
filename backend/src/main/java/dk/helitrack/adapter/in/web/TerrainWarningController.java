@@ -1,7 +1,9 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.terrain.TerrainWarningService;
 import java.util.Objects;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,7 +20,7 @@ public class TerrainWarningController {
   }
 
   @GetMapping
-  public TerrainWarningService.Status terrainWarnings() {
-    return service.status();
+  public TerrainWarningService.Status terrainWarnings(Authentication user) {
+    return service.status(Clearance.of(user));
   }
 }

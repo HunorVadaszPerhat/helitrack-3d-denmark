@@ -2,6 +2,7 @@ package dk.helitrack.application.tactical;
 
 import dk.helitrack.application.traffic.TrackQuery;
 import dk.helitrack.application.traffic.TrackQueryService;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -47,7 +48,9 @@ public final class TacticalExchangeService {
 
   /** The tracks that external systems may see right now. */
   public List<ReleasedTrack> releasedTracks() {
-    return enabled ? policy.release(trackQueryService.query(ALL_TRACKS).tracks()) : List.of();
+    return enabled
+        ? policy.release(trackQueryService.query(ALL_TRACKS, ReleaseLabel.RESTRICTED).tracks())
+        : List.of();
   }
 
   /** Remembers a contact until it expires. Returns false if there is no room for it. */

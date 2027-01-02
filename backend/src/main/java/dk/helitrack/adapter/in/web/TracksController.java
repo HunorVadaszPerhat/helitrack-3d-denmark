@@ -1,5 +1,6 @@
 package dk.helitrack.adapter.in.web;
 
+import dk.helitrack.adapter.in.security.Clearance;
 import dk.helitrack.application.traffic.ApiErrorCode;
 import dk.helitrack.application.traffic.InvalidTrackQueryException;
 import dk.helitrack.application.traffic.TrackQuery;
@@ -10,6 +11,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.Locale;
 import java.util.Objects;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -49,14 +51,16 @@ public class TracksController {
       @RequestParam(required = false) Double maxLon,
       @RequestParam(required = false) String provenance,
       @RequestParam(required = false) String source,
-      @RequestParam(required = false) String freshness) {
+      @RequestParam(required = false) String freshness,
+      Authentication user) {
 
     DataProvenance parsedProvenance = parseProvenance(provenance);
     TrackFreshness parsedFreshness = parseFreshness(freshness);
     TrackQuery query =
         new TrackQuery(minLat, maxLat, minLon, maxLon, parsedProvenance, source, parsedFreshness);
 
-    return queryTimer.record(() -> TracksResponse.from(trackQueryService.query(query)));
+    return queryTimer.record(
+        () -> TracksResponse.from(trackQueryService.query(query, Clearance.of(user))));
   }
 
   private static DataProvenance parseProvenance(String raw) {

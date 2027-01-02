@@ -7,6 +7,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DataProvenance } from './dataProvenance';
+import type { ReleaseLabel } from './releaseLabel';
 import type { TerrainWarningGapReason } from './terrainWarningGapReason';
 
 export interface TerrainWarningGap {
@@ -14,5 +15,6 @@ export interface TerrainWarningGap {
   /** @nullable */
   callsign: string | null;
   provenance: DataProvenance;
+  label: ReleaseLabel;
   gap: TerrainWarningGapReason;
 }

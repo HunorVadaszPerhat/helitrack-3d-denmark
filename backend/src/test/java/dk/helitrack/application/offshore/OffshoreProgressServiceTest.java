@@ -1,5 +1,6 @@
 package dk.helitrack.application.offshore;
 
+import static dk.helitrack.domain.release.ReleaseLabel.RESTRICTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dk.helitrack.application.offshore.OffshoreProgressService.TrackCheck;
@@ -63,7 +64,7 @@ class OffshoreProgressServiceTest {
   void matchingTrack() {
     see(SIMULATOR, "458801", "SIMSHU1", 130.0, 5);
     see(SIMULATOR, "458802", "OTHER", 130.0, 5);
-    OffshoreProgressService.View view = service.view(active);
+    OffshoreProgressService.View view = service.view(active, RESTRICTED);
     assertThat(view.trackCheck()).isEqualTo(TrackCheck.ESTIMATED);
     assertThat(view.trackEstimate().eta()).isAfter(NOW);
     assertThat(view.untilCall()).hasMinutes(5); // 15 min after the take-off
@@ -74,21 +75,21 @@ class OffshoreProgressServiceTest {
   @DisplayName("Rule 6: a real aircraft with the same callsign says nothing about a simulated one")
   void otherProvenance() {
     see(SurveillanceSource.live("opensky"), "458801", "SIMSHU1", 130.0, 5);
-    assertThat(service.view(active).trackCheck()).isEqualTo(TrackCheck.NO_TRACK);
+    assertThat(service.view(active, RESTRICTED).trackCheck()).isEqualTo(TrackCheck.NO_TRACK);
   }
 
   @Test
   void unclearTracks() {
-    assertThat(service.view(active).trackCheck()).isEqualTo(TrackCheck.NO_TRACK);
+    assertThat(service.view(active, RESTRICTED).trackCheck()).isEqualTo(TrackCheck.NO_TRACK);
     see(SIMULATOR, "458801", "SIMSHU1", 130.0, 61);
-    assertThat(service.view(active).trackCheck()).as("too old").isEqualTo(TrackCheck.NO_TRACK);
+    assertThat(service.view(active, RESTRICTED).trackCheck()).as("too old").isEqualTo(TrackCheck.NO_TRACK);
     see(SIMULATOR, "458801", "SIMSHU1", null, 2);
-    assertThat(service.view(active).trackCheck())
+    assertThat(service.view(active, RESTRICTED).trackCheck())
         .as("no speed")
         .isEqualTo(TrackCheck.NOT_APPROACHING);
     see(SIMULATOR, "458801", "SIMSHU1", 130.0, 1);
     see(SIMULATOR, "458802", "SIMSHU1", 130.0, 1);
-    assertThat(service.view(active).trackCheck())
+    assertThat(service.view(active, RESTRICTED).trackCheck())
         .as("two aircraft")
         .isEqualTo(TrackCheck.NO_TRACK);
   }
@@ -98,10 +99,10 @@ class OffshoreProgressServiceTest {
     see(SIMULATOR, "458801", "SIMSHU1", 130.0, 5);
     FlightReport landing =
         new FlightReport(FlightReport.Kind.LANDING, NOW.minusSeconds(10), 1, null);
-    assertThat(service.view(active.report(landing, "op-7", NOW)).trackCheck())
+    assertThat(service.view(active.report(landing, "op-7", NOW), RESTRICTED).trackCheck())
         .isEqualTo(TrackCheck.ON_DECK);
-    assertThat(service.view(planned).nextCall()).isNull();
-    assertThat(service.view(planned).pointOfNoReturn()).isNotNull();
+    assertThat(service.view(planned, RESTRICTED).nextCall()).isNull();
+    assertThat(service.view(planned, RESTRICTED).pointOfNoReturn()).isNotNull();
   }
 
   private void see(

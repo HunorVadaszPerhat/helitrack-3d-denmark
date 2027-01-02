@@ -16,6 +16,7 @@ import dk.helitrack.domain.model.ReportQuality;
 import dk.helitrack.domain.model.Squawk;
 import dk.helitrack.domain.model.SurveillanceSource;
 import dk.helitrack.domain.model.Wgs84Position;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -190,7 +191,7 @@ class IdentityServiceTest {
   }
 
   private int number(String address) {
-    return store.findAll().stream()
+    return store.findAll(ReleaseLabel.RESTRICTED).stream()
         .filter(track -> track.trackState().icao24().hex().equals(address))
         .findFirst()
         .orElseThrow()

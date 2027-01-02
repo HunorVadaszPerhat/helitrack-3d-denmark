@@ -2,6 +2,7 @@ package dk.helitrack.domain.airspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,7 +39,7 @@ class AirspaceAlertStateMachineTest {
           VerticalLimit.amslFeet(1500.0),
           ActivitySchedule.h24(),
           new ValidityWindow("2026-13", LocalDate.of(2026, 12, 24), null),
-          true);
+          true, ReleaseLabel.OPEN);
 
   @Test
   @DisplayName("Boundary-hugging scenario emits exactly one ENTERED and one EXITED event")

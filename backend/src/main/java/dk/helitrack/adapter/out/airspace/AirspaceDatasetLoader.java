@@ -8,12 +8,14 @@ import dk.helitrack.domain.airspace.PolygonRing;
 import dk.helitrack.domain.airspace.ValidityWindow;
 import dk.helitrack.domain.airspace.VerticalDatum;
 import dk.helitrack.domain.airspace.VerticalLimit;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +28,8 @@ import tools.jackson.databind.ObjectMapper;
  * (Sub-Task 2.5.1; {@code HT-AIR-02}).
  *
  * <p>Strictly refuses any volume whose lower or upper vertical limit omits an explicit {@link
- * VerticalDatum}.
+ * VerticalDatum}, and any volume without a label (Sub-Task 3.6.3). A label can also stand at the top
+ * of the file, for all volumes that have none of their own.
  */
 public final class AirspaceDatasetLoader {
 
@@ -77,6 +80,8 @@ public final class AirspaceDatasetLoader {
     boolean synthetic = !root.has("synthetic") || root.get("synthetic").asBoolean();
     ValidityWindow datasetValidity = new ValidityWindow(airacCycle, effectiveFrom, effectiveUntil);
 
+    ReleaseLabel datasetLabel = parseLabel(root, "dataset");
+
     JsonNode volumesNode = root.get("volumes");
     if (volumesNode == null || !volumesNode.isArray() || volumesNode.isEmpty()) {
       throw new IllegalArgumentException("Airspace dataset must contain a non-empty 'volumes' array");
@@ -105,9 +110,35 @@ public final class AirspaceDatasetLoader {
               upperLimit,
               activity,
               datasetValidity,
-              synthetic));
+              synthetic,
+              parseLabel(node, designator, datasetLabel)));
     }
     return List.copyOf(volumes);
+  }
+
+  /** Without a label nobody would know who may see it, and a wrong guess cannot be taken back. */
+  private static ReleaseLabel parseLabel(
+      JsonNode node, String designator, ReleaseLabel datasetLabel) {
+    ReleaseLabel label = parseLabel(node, designator);
+    if (label == null && datasetLabel == null) {
+      throw new IllegalArgumentException(
+          designator
+              + ".label is missing. Expected one of "
+              + Arrays.toString(ReleaseLabel.values()));
+    }
+    return label == null ? datasetLabel : label;
+  }
+
+  private static ReleaseLabel parseLabel(JsonNode node, String where) {
+    if (!node.hasNonNull("label")) {
+      return null;
+    }
+    String label = node.get("label").asString().trim();
+    try {
+      return ReleaseLabel.valueOf(label.toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException(where + ".label is invalid: '" + label + "'", ex);
+    }
   }
 
   private static VerticalLimit parseLimit(JsonNode node, String fieldPath) {

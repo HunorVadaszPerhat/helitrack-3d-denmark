@@ -6,6 +6,7 @@ import dk.helitrack.application.live.ConflatingClientFanOut.ClientStats;
 import dk.helitrack.application.live.LiveTrackMessages.DeltaType;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackDelta;
 import dk.helitrack.application.live.LiveTrackMessages.LiveTrackItem;
+import dk.helitrack.domain.release.ReleaseLabel;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -260,7 +261,7 @@ class ConflatingClientFanOutTest {
             130.0,
             276.0,
             receiptTime.minusMillis(50),
-            receiptTime);
+            receiptTime, ReleaseLabel.OPEN);
     return new LiveTrackDelta(region, seq, DeltaType.UPSERT, item.trackKey(), item, receiptTime);
   }
 }
